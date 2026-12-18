@@ -124,9 +124,10 @@ local function rememberDrive()
   end
 end
 
-function M.fit(slot, option)
+-- editEntry: see partGroup.fitAll
+function M.fit(slot, option, editEntry)
   rememberDrive()
-  group.fit(slot, option)
+  group.fit(slot, option, editEntry)
 end
 
 function M.onSimpleTuneEngineReady(vehicleId)

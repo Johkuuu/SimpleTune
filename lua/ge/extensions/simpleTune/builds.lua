@@ -6,6 +6,7 @@
 --        engine:    the swapped engine, nil if the car had its own (see vehicleConfig.lua)
 --        ownEngine: the car's own engine in the same format, for use in other cars
 --        kits:      turbo and supercharger kits (see boostKits.lua), nil if there are none
+--        gearbox:   the swap gearbox {id} (see swapper.lua), nil for the car's own
 --        carParts:  slot path -> part name, only fits the same model
 --        tires:     grip and pressure settings (see tireTuner.lua), only for the same model
 --        chassis:   suspension and brake settings (see chassisTuner.lua), same here
@@ -85,6 +86,9 @@ local function describe(state, slots, otherSlots)
 
   build.kits = simpleTune_boostKits.getCurrent()
   for _, kit in pairs(build.kits or {}) do table.insert(build.details, "Kit: " .. tostring(kit.name)) end
+  build.gearbox = vehicleConfig.getEntry(vehicleId).gearbox
+  local swapGearbox = build.gearbox and simpleTune_swapper.getSwapGearbox(build.gearbox.id)
+  if swapGearbox then table.insert(build.details, "Swap gearbox: " .. swapGearbox.name) end
 
   if info.deviceType == "electricMotor" then
     build.isElectric = true
@@ -129,6 +133,7 @@ local function fitBuild(vehicleId, build)
     entry.engine = deepcopy(build.engine or build.ownEngine)
   end
   entry.kits = deepcopy(build.kits) -- builds from before 0.20.0 have none
+  entry.gearbox = deepcopy(build.gearbox) -- fits any car; builds from before 1.1.0 have none
   vehicleConfig.save(vehicleId, entry, tree, vars)
 end
 

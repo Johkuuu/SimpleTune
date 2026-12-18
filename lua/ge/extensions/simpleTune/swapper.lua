@@ -1,5 +1,5 @@
--- SimpleTune: engine swaps, and the turbo and supercharger kits fitted on top.
--- The chosen engine is stored in the vehicle's config, so it survives resets.
+-- SimpleTune: engine swaps, the turbo and supercharger kits fitted on top, and the
+-- swap gearbox. The choices are stored in the vehicle's config, so they survive resets.
 -- The game calls onJbeamLoadingPhase1 each time it assembles a vehicle, and the
 -- engine data is replaced there, in memory. No game or vehicle file is changed.
 
@@ -11,11 +11,16 @@ local donorResolver = require("simpleTune/swap/donorResolver")
 local drivetrainMatch = require("simpleTune/swap/drivetrainMatch")
 local engineGraft = require("simpleTune/swap/engineGraft")
 local engineStats = require("simpleTune/swap/engineStats")
+local gearboxGraft = require("simpleTune/swap/gearboxGraft")
+local zf8hp70 = require("simpleTune/swap/zf8hp70")
 local vehicleConfig = require("simpleTune/vehicleConfig")
 
 local logTag = "simpleTune"
 local resultKey = "simpleTuneSwap" -- our entries in the finished vehicle data
 local kitsKey = "simpleTuneKits"
+local gearboxKey = "simpleTuneGearbox"
+
+local swapGearboxes = {[zf8hp70.id] = zf8hp70}
 
 local function hasCombustionEngine(vehicle)
   if type(vehicle.mainEngine) ~= "table" then return false end
@@ -90,12 +95,32 @@ local function fitKits(vehicle, entry)
   vehicle[kitsKey] = boostKit.apply(vehicle, kits)
 end
 
+-- Last, so that the gearbox is set up for the engine the car really ends up with.
+local function fitGearbox(vehicleId, vehicle, entry)
+  local request = entry.gearbox
+  if not request then return end
+  local data = swapGearboxes[request.id]
+  if not data then
+    log("E", logTag, "Ignoring an unknown swap gearbox: " .. tostring(request.id))
+    return
+  end
+  local ok, err = pcall(gearboxGraft.apply, vehicle, data)
+  vehicle[gearboxKey] = {applied = ok, id = data.id, name = data.name, ratedTorque = data.ratedTorque,
+    problem = not ok and tostring(err) or nil}
+  if ok then
+    log("I", logTag, string.format("Vehicle %s now has gearbox %s", tostring(vehicleId), data.id))
+  else
+    log("E", logTag, string.format("Could not fit gearbox %s: %s", data.id, tostring(err)))
+  end
+end
+
 local function onJbeamLoadingPhase1(_, vehicleId, vehicle, _, config)
   if type(config) ~= "table" or type(config[vehicleConfig.key]) ~= "table" then return end
   local entry = vehicleConfig.clean(config[vehicleConfig.key])
   swapFromConfig(vehicleId, vehicle, entry)
   local ok, err = pcall(fitKits, vehicle, entry)
   if not ok then log("E", logTag, "Could not fit the turbo and supercharger kits: " .. tostring(err)) end
+  fitGearbox(vehicleId, vehicle, entry)
 end
 
 -- Called from the window's draw code, so a problem is logged instead of raised.
@@ -131,7 +156,15 @@ local function getSwap(vehicleId) return getResult(vehicleId, resultKey) end
 local noKits = {} -- shared, so that asking every frame creates nothing; never changed
 local function getKits(vehicleId) return getResult(vehicleId, kitsKey) or noKits end
 
+-- nil if the car has its own gearbox, otherwise {applied, id, name, ratedTorque, problem}
+local function getGearbox(vehicleId) return getResult(vehicleId, gearboxKey) end
+
+-- The swap gearboxes there are: {id, name, ...}, see swap/zf8hp70.lua.
+local function getSwapGearbox(id) return swapGearboxes[id] end
+
 M.onJbeamLoadingPhase1 = onJbeamLoadingPhase1
+M.getGearbox = getGearbox
+M.getSwapGearbox = getSwapGearbox
 
 M.swap = swap
 M.restore = restore

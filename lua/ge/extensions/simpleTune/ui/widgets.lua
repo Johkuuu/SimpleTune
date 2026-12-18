@@ -4,6 +4,8 @@ local M = {}
 
 local im = ui_imgui
 local infoCard = require("simpleTune/ui/infoCard")
+local segments = require("simpleTune/ui/segments")
+local slider = require("simpleTune/ui/slider")
 local shapes = require("simpleTune/ui/shapes")
 local theme = require("simpleTune/ui/theme")
 
@@ -37,10 +39,24 @@ function M.formatPeaks(peaks)
   return cached.text
 end
 
-function M.errorText(message)
+-- A status message: a mark and a heading in the status color ("error" or "warning"),
+-- and the text behind it in the normal color. heading may be nil.
+function M.status(color, heading, message)
+  local position, height = im.GetCursorScreenPos(), im.GetTextLineHeight()
+  local radius = math.floor(height * 0.22)
+  shapes.circle(im.GetWindowDrawList(), position.x + radius, position.y + height / 2, radius, color)
+  im.SetCursorPosX(im.GetCursorPosX() + radius * 2 + 7 * theme.scale())
   im.PushTextWrapPos(0) -- wrap at the edge of the window
-  coloredText(message, errorColor)
+  if heading then
+    M.boldText(heading, color)
+    im.SameLine()
+  end
+  im.TextUnformatted(message)
   im.PopTextWrapPos()
+end
+
+function M.errorText(message)
+  M.status("error", nil, message)
 end
 
 function M.mutedText(message)
@@ -56,42 +72,16 @@ function M.button(label, enabled)
   return clicked and enabled
 end
 
--- A button that is lit up while its option is the chosen one.
-function M.optionButton(label, isChosen)
-  if isChosen then im.PushStyleColor2(im.Col_Button, theme.colors.purple) end
-  local clicked = im.Button(label)
-  if isChosen then im.PopStyleColor() end
+-- The one main action of a page, in the accent color.
+function M.primaryButton(label, enabled)
+  local colors = theme.colors
+  im.PushStyleColor2(im.Col_Button, colors.accent)
+  im.PushStyleColor2(im.Col_ButtonHovered, colors.accentHover)
+  im.PushStyleColor2(im.Col_ButtonActive, colors.accentActive)
+  im.PushStyleColor2(im.Col_Text, colors.onAccent)
+  local clicked = M.button(label, enabled)
+  im.PopStyleColor(4)
   return clicked
-end
-
-local sliderValue = im.FloatPtr(0)
-
--- Returns the new value while the player drags, otherwise nil. Display is the
--- number format, for example "%.0f RPM". info adds an info icon behind the label.
-function M.slider(label, value, minimum, maximum, display, info)
-  local position, range = im.GetCursorScreenPos(), maximum - minimum
-  local fraction = range > 0 and math.min(math.max((value - minimum) / range, 0), 1) or 0
-  shapes.sliderTrack(position.x, position.y, im.CalcItemWidth(), im.GetFrameHeight(), fraction, 6, 12)
-  im.PushStyleColor2(im.Col_FrameBg, theme.colors.clear)
-  im.PushStyleColor2(im.Col_FrameBgHovered, theme.colors.clear)
-  im.PushStyleColor2(im.Col_FrameBgActive, theme.colors.clear)
-  im.PushStyleColor2(im.Col_SliderGrab, theme.colors.clear)
-  im.PushStyleColor2(im.Col_SliderGrabActive, theme.colors.clear)
-  sliderValue[0] = value
-  local changed = im.SliderFloat(label, sliderValue, minimum, maximum, display)
-  im.PopStyleColor(5)
-  infoCard.icon(info)
-  if changed then return sliderValue[0] end
-end
-
--- options: list of {id, label}. Returns the id the player picked, otherwise nil.
-function M.choice(options, currentId)
-  local picked
-  for i, option in ipairs(options) do
-    if i > 1 then im.SameLine(0, 4) end
-    if M.optionButton(option.label .. "##choice", option.id == currentId) then picked = option.id end
-  end
-  return picked
 end
 
 -- options: list of {name}. Returns the option the player picked, otherwise nil.
@@ -139,7 +129,9 @@ function M.showTooltip(text)
   im.EndTooltip()
 end
 
-M.pill = shapes.pill
+M.boldText = shapes.boldText
+M.choice = segments.choice
+M.slider = slider.draw
 M.info = infoCard.icon -- info icon behind the item drawn last, see infoCard.lua
 
 -- A small heading with a line to the edge of the window.
@@ -150,11 +142,11 @@ function M.section(title, info)
   shapes.sectionLine()
 end
 
--- A label with its value in a pill, for the number a tab is about.
-function M.labelPill(label, value, color)
+-- A label with its value in bold, for the number a tab is about.
+function M.labelStrong(label, value)
   coloredText(label, mutedColor)
   im.SameLine()
-  shapes.pill(value, color or "cyan")
+  M.boldText(tostring(value))
 end
 
 return M

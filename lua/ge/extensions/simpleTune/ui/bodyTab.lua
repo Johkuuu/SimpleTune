@@ -30,7 +30,7 @@ local function drawSummary(info, settings)
     shown.nowText, shown.stockText = string.format("%.0f kg", now), string.format("%.0f kg", stock)
     shown.frontText = front and string.format("%.0f %%", front)
   end
-  widgets.labelPill("Weight:", shown.nowText)
+  widgets.labelStrong("Weight:", shown.nowText)
   im.SameLine()
   widgets.labelValue("  Stock:", shown.stockText)
   if front then

@@ -1,8 +1,10 @@
+<p align="center"><img src="art/simpletune_logo_dark.png" alt="SimpleTune" width="520"></p>
+
 # SimpleTune
 
 A BeamNG.drive mod for engine swaps and simple tuning, in one in-game window (F4).
 
-**Version 0.20.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
+**Version 0.21.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
 
 ## Read this first: how this mod was made
 
@@ -45,7 +47,7 @@ Aero. Drivetrain and Presets are one page each.
 | Quick Tune | Power, rev limit, limiter style (including Pop & Bang), boost, gearing, and an Indestructible engine option. Electric cars get their own set (power, motor braking, front/rear split). |
 | Presets | Save and load complete builds: engine, parts and all settings. |
 
-Every setting has a small info icon that explains it.
+Every setting has a small info icon that explains it. The window has a flat, dark grey look with one orange accent color.
 
 Sliders work while driving. Changing a part or an alignment value rebuilds the car on
 the spot, which also repairs it.

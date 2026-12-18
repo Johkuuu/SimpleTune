@@ -8,6 +8,7 @@ local settingSliders = require("simpleTune/ui/settingSliders")
 local slotTable = require("simpleTune/ui/slotTable")
 local infoTexts = require("simpleTune/ui/infoTexts")
 local partInfo = require("simpleTune/ui/partInfo").tires
+local segments = require("simpleTune/ui/segments")
 local widgets = require("simpleTune/ui/widgets")
 
 M.id = "tires"
@@ -47,10 +48,14 @@ local function drawTypes()
   local picked
   im.AlignTextToFramePadding()
   widgets.mutedText("Tire type:")
-  for _, tireType in ipairs(tireTypes) do
-    im.SameLine()
+  local width = 0
+  for _, tireType in ipairs(tireTypes) do width = width + segments.width(getTypeLabel(tireType)) end
+  im.SameLine()
+  segments.begin(width, "control")
+  for i, tireType in ipairs(tireTypes) do
+    if i > 1 then im.SameLine(0, 0) end
     local isFitted = simpleTune_tires.isTypeFitted(tireType)
-    if widgets.optionButton(getTypeLabel(tireType) .. "##tireType", isFitted) and not isFitted then picked = tireType end
+    if segments.segment(getTypeLabel(tireType) .. "##tireType", isFitted) and not isFitted then picked = tireType end
     if im.IsItemHovered() then widgets.showTooltip(getTypeHint(tireType)) end -- only made when it is shown
   end
   widgets.info(texts.types)

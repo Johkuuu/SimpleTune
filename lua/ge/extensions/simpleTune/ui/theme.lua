@@ -10,50 +10,53 @@ local function rgb(r, g, b, alpha)
   return im.ImVec4(r / 255, g / 255, b / 255, alpha or 1)
 end
 
--- Dark navy panels with a pink, purple and cyan accent.
+-- Flat dark grey surfaces and one accent color. Success, warning and error are for
+-- status only, never for decoration.
 local colors = {
-  background = rgb(17, 20, 39, 0.98),
-  titleBar = rgb(13, 16, 32),
-  panel = rgb(25, 29, 54),
-  control = rgb(36, 41, 74),
-  controlHover = rgb(48, 54, 96),
-  controlActive = rgb(60, 66, 116),
-  border = rgb(58, 64, 110, 0.6),
-  stripe = rgb(255, 255, 255, 0.03),
-  clear = rgb(0, 0, 0, 0),
-  text = rgb(233, 236, 250),
-  muted = rgb(139, 146, 184),
-  onAccent = rgb(13, 16, 32), -- text on a bright pill
-  pink = rgb(245, 62, 128),
-  pinkLight = rgb(255, 120, 170),
-  purple = rgb(124, 92, 246),
-  purpleHover = rgb(124, 92, 246, 0.6),
-  purpleSoft = rgb(124, 92, 246, 0.35),
-  purpleFaint = rgb(124, 92, 246, 0.18),
-  cyan = rgb(45, 200, 245),
-  error = rgb(255, 110, 110)
+  background = rgb(18, 19, 22, 0.98),
+  titleBar = rgb(14, 15, 17),
+  panel = rgb(26, 28, 32),
+  panelAlt = rgb(32, 35, 40),
+  control = rgb(38, 41, 47),
+  controlHover = rgb(48, 52, 59),
+  controlActive = rgb(58, 63, 71),
+  border = rgb(255, 255, 255, 0.08),
+  stripe = rgb(255, 255, 255, 0.025),
+  clear = rgb(0, 0, 0, 0), -- for the parts of a widget that are drawn by hand instead
+  text = rgb(236, 238, 241),
+  muted = rgb(155, 161, 171),
+  disabled = rgb(107, 114, 128),
+  accent = rgb(255, 122, 26),
+  accentHover = rgb(255, 140, 51),
+  accentActive = rgb(230, 105, 15),
+  onAccent = rgb(20, 20, 20), -- text on the accent color
+  success = rgb(76, 195, 138),
+  warning = rgb(255, 178, 36),
+  error = rgb(255, 107, 107)
 }
 
 local styleColors = {
-  Text = "text", TextDisabled = "muted", WindowBg = "background", ChildBg = "panel", PopupBg = "titleBar",
+  Text = "text", TextDisabled = "disabled", WindowBg = "background", ChildBg = "panel", PopupBg = "titleBar",
   Border = "border", FrameBg = "control", FrameBgHovered = "controlHover", FrameBgActive = "controlActive",
   TitleBg = "titleBar", TitleBgActive = "titleBar", TitleBgCollapsed = "titleBar",
   ScrollbarBg = "clear", ScrollbarGrab = "control", ScrollbarGrabHovered = "controlHover", ScrollbarGrabActive = "controlActive",
-  CheckMark = "cyan", SliderGrab = "pink", SliderGrabActive = "pinkLight",
-  Button = "control", ButtonHovered = "purpleHover", ButtonActive = "purple",
-  Header = "purpleSoft", HeaderHovered = "purpleFaint", HeaderActive = "purpleHover",
-  Separator = "border", ResizeGrip = "clear", ResizeGripHovered = "purpleHover", ResizeGripActive = "purple",
-  PlotHistogram = "purple", TableHeaderBg = "control", TableBorderStrong = "border", TableBorderLight = "border",
-  TableRowBg = "clear", TableRowBgAlt = "stripe", TextSelectedBg = "purpleSoft", NavHighlight = "cyan"
+  CheckMark = "accent", SliderGrab = "accent", SliderGrabActive = "accentActive",
+  Button = "control", ButtonHovered = "controlHover", ButtonActive = "controlActive",
+  Header = "panelAlt", HeaderHovered = "controlHover", HeaderActive = "controlActive",
+  Separator = "border", ResizeGrip = "clear", ResizeGripHovered = "controlHover", ResizeGripActive = "controlActive",
+  PlotHistogram = "accent", TableHeaderBg = "control", TableBorderStrong = "border", TableBorderLight = "border",
+  TableRowBg = "clear", TableRowBgAlt = "stripe", TextSelectedBg = "controlActive", NavHighlight = "accent"
 }
 
 -- At the game's normal UI scale. A number is a single value, a table is a horizontal
--- and a vertical one.
+-- and a vertical one. One rounding scale (4, 6, 8) and one spacing scale for everything.
 local styleSizes = {
-  WindowRounding = 10, ChildRounding = 8, FrameRounding = 6, PopupRounding = 8, GrabRounding = 5, ScrollbarRounding = 8,
-  WindowBorderSize = 0, ChildBorderSize = 0, ScrollbarSize = 11, GrabMinSize = 12,
-  WindowPadding = {12, 12}, FramePadding = {9, 4}, ItemSpacing = {8, 7}, CellPadding = {6, 4}
+  WindowRounding = 8, ChildRounding = 6, FrameRounding = 4, PopupRounding = 6, GrabRounding = 4, ScrollbarRounding = 6,
+  WindowBorderSize = 1, ChildBorderSize = 1, FrameBorderSize = 1, PopupBorderSize = 1, ScrollbarSize = 12, GrabMinSize = 14,
+  WindowPadding = {16, 16}, FramePadding = {10, 6}, ItemSpacing = {10, 10}, CellPadding = {8, 6}
 }
+
+M.grabSize = styleSizes.GrabMinSize -- the width of a slider's handle, at the normal UI scale
 
 local pushedColors, pushedSizes -- lists of {id, value}, made on first use
 local preparedScale -- the UI scale the sizes were made for
@@ -97,8 +100,19 @@ function M.scale()
   return scale and scale > 0 and scale or 1
 end
 
-function M.pushBoldFont()
+local boldScale = 1.08 -- the letters of the game's bold font are a little smaller than its normal ones
+M.baselineShare = 0.78 -- how far down a line of text the letters stand, for both fonts
+
+-- scale makes the text larger than normal text. End with popBoldFont. A line of bold
+-- text is higher than one of normal text, see widgets.boldText.
+function M.pushBoldFont(scale)
   im.PushFont3("cairo_bold")
+  im.SetWindowFontScale(boldScale * (scale or 1))
+end
+
+function M.popBoldFont()
+  im.SetWindowFontScale(1)
+  im.PopFont()
 end
 
 M.colors = colors

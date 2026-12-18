@@ -34,7 +34,7 @@ local function drawSave(state, settings)
   im.SameLine()
   local name = getName()
   local label = name ~= "" and simpleTune_setups.exists(name) and "Overwrite" or "Save this build"
-  if widgets.button(label .. "###simpleTuneSave", name ~= "" and settings ~= nil) then save(name, state, settings) end
+  if widgets.primaryButton(label .. "###simpleTuneSave", name ~= "" and settings ~= nil) then save(name, state, settings) end
   widgets.info(texts.save)
   if errorMessage then widgets.errorText(errorMessage) end
 end
@@ -159,7 +159,7 @@ function M.draw(state)
     widgets.mutedText("No saved builds yet.")
     return
   end
-  if not im.BeginTable("simpleTuneSetups", 3, bit.bor(im.TableFlags_ScrollY, im.TableFlags_RowBg)) then return end
+  if not im.BeginTable("simpleTuneSetups", 3, im.TableFlags_RowBg) then return end -- scrolls with the page
   im.TableSetupColumn("Name", im.TableColumnFlags_WidthStretch, 1)
   im.TableSetupColumn("Engine", im.TableColumnFlags_WidthStretch, 1)
   im.TableSetupColumn("", im.TableColumnFlags_WidthFixed, 235 * im.uiscale[0])

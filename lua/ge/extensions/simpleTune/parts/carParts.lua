@@ -3,12 +3,31 @@
 
 local M = {}
 
+local jbeamIO = require("jbeam/io")
 local originals = require("simpleTune/parts/originals")
 local slotGroups = require("simpleTune/parts/slotGroups")
 local slotTree = require("simpleTune/parts/slotTree")
 
+local loadedDirectories = {} -- directory -> true, since this Lua session started
+
+-- When the game's Lua is reloaded (Ctrl+L), the game forgets the part files of the cars
+-- that already exist. Some of its functions read them again by themselves, but
+-- jbeamIO.getPart raises an error instead, so they are read here once.
+local function ensureLoaded(ioCtx)
+  for _, directory in ipairs(ioCtx.preloadedDirs) do
+    if not loadedDirectories[directory] then
+      jbeamIO.startLoading(ioCtx.preloadedDirs)
+      for _, loaded in ipairs(ioCtx.preloadedDirs) do loadedDirectories[loaded] = true end
+      return
+    end
+  end
+end
+
+-- The game's handle for the car's part files, ready for use with jbeam/io.
 function M.getIoCtx(vehicleId)
-  return core_vehicle_manager.getVehicleData(vehicleId).ioCtx
+  local ioCtx = core_vehicle_manager.getVehicleData(vehicleId).ioCtx
+  if type(ioCtx) == "table" and type(ioCtx.preloadedDirs) == "table" then ensureLoaded(ioCtx) end
+  return ioCtx
 end
 
 -- Changes a config entry and a parts tree that the caller still has to save.

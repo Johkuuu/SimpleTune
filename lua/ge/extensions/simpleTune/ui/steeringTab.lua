@@ -17,10 +17,9 @@ M.order = 29
 
 local texts, common = infoTexts.steering, infoTexts.common
 
-local labelWidth = 190 -- room for the longest label and its info icon next to a slider
+local columnGap = 28 -- between the two columns
 local narrowestSlider = 90
 local displays = {} -- unit -> number format
-local rowStart = im.ImVec2(1, 0) -- reused, so that nothing is created per frame
 
 local function getDisplay(unit)
   if not displays[unit] then
@@ -43,16 +42,17 @@ end
 -- Front settings go on the left and rear ones on the right, the same kind side by side.
 local function drawRows(settings, secondColumn, width)
   local leftKind -- the kind on the left of the current row, while its right side is free
+  local top = 0 -- where the current row starts
   for _, setting in ipairs(settings) do
     if setting.axle == "rear" then
       if leftKind ~= setting.kind then
-        rowStart.y = im.GetFrameHeight()
-        im.Dummy(rowStart) -- nothing on the left
+        top = im.GetCursorPosY() -- nothing on the left
       end
-      im.SameLine(secondColumn)
+      im.SetCursorPosX(secondColumn)
+      im.SetCursorPosY(top) -- level with the left one
       leftKind = nil
     else
-      leftKind = setting.kind
+      leftKind, top = setting.kind, im.GetCursorPosY()
     end
     drawSlider(setting, width)
   end
@@ -68,7 +68,7 @@ local function drawAlignment(settings)
   im.SameLine()
   widgets.mutedText("Letting go of a slider rebuilds the car on the spot.")
   local secondColumn = math.floor(im.GetContentRegionAvailWidth() / 2)
-  local width = math.max(secondColumn - labelWidth * im.uiscale[0], narrowestSlider * im.uiscale[0])
+  local width = math.max(secondColumn - columnGap * im.uiscale[0], narrowestSlider * im.uiscale[0])
   drawRows(settings, secondColumn, width)
   -- The car is rebuilt once, when the player lets go, not on every step of a drag.
   if not im.IsMouseDown(0) then simpleTune_steering.commit() end

@@ -14,7 +14,12 @@ M.group = "engine" -- the menu category, see tabGroups.lua
 M.order = 10
 
 local kwToHp = 1.35962
-local tableFlags = bit.bor(im.TableFlags_ScrollY, im.TableFlags_RowBg, im.TableFlags_BordersInnerV, im.TableFlags_Resizable)
+-- The list scrolls by itself below the search and the buttons, so that they stay in
+-- reach. In a window too low for that it is part of the page, which then scrolls as a
+-- whole. Either way only one area scrolls.
+local pageFlags = bit.bor(im.TableFlags_RowBg, im.TableFlags_BordersInnerV, im.TableFlags_Resizable)
+local listFlags = bit.bor(pageFlags, im.TableFlags_ScrollY)
+local lowestList = 260 -- the least height the list needs to scroll by itself, at the normal UI scale
 
 local searchText = im.ArrayChar(64)
 local showTraffic = false
@@ -77,8 +82,9 @@ local function drawRow(engine)
 end
 
 local function drawTable(engines)
-  if not im.BeginTable("simpleTuneEngines", 5, tableFlags) then return end
-  im.TableSetupScrollFreeze(0, 1)
+  local scrollsItself = im.GetContentRegionAvail().y >= lowestList * im.uiscale[0]
+  if not im.BeginTable(scrollsItself and "simpleTuneEngines" or "simpleTuneEnginesPage", 5, scrollsItself and listFlags or pageFlags) then return end
+  if scrollsItself then im.TableSetupScrollFreeze(0, 1) end
   im.TableSetupColumn("Engine", im.TableColumnFlags_WidthStretch, 3)
   im.TableSetupColumn("From", im.TableColumnFlags_WidthStretch, 3)
   im.TableSetupColumn("Power", im.TableColumnFlags_WidthStretch, 1)

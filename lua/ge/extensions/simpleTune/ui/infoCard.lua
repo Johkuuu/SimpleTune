@@ -17,8 +17,8 @@ local cardWidth, firstHeight = 330, 150
 local edge, gap, slide = 8, 10, 10 -- room to the window's edge, to the icon, and how far the card slides in
 
 local tags = {
-  live = {text = "Works while driving", color = "cyan"},
-  rebuild = {text = "Rebuilds the car on the spot", color = "pink"}
+  live = {text = "Works while driving"},
+  rebuild = {text = "Rebuilds the car on the spot"}
 }
 
 local hovered = {} -- the icon under the mouse this frame: info, title and its corners
@@ -27,14 +27,14 @@ local opacity, waited = 0, 0
 local heights = setmetatable({}, {__mode = "k"}) -- info -> height of its card, known after the first frame
 
 -- Reused, so that nothing is created per frame.
-local size, position, cornerA, cornerB = im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(0, 0)
+local size, position, cornerA = im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(0, 0)
 local paddingX, paddingY = 14, 12
 local padding = im.ImVec2(0, 0)
 
 local function drawIcon(x, y, radius, isLit)
   local drawList = im.GetWindowDrawList()
   local mark = isLit and "text" or "muted"
-  shapes.circle(drawList, x, y, radius, isLit and "purple" or "control")
+  shapes.circle(drawList, x, y, radius, isLit and "controlActive" or "control")
   shapes.circle(drawList, x, y - radius * 0.46, 1.3, mark)
   shapes.rect(drawList, x - 1, y - radius * 0.14, x + 1, y + radius * 0.58, mark, 0)
 end
@@ -70,34 +70,26 @@ end
 local function drawTag(tag)
   local corner, height = im.GetCursorScreenPos(), im.GetTextLineHeight()
   cornerA.x, cornerA.y = corner.x + 4, corner.y + height / 2
-  im.ImDrawList_AddCircleFilled(im.GetWindowDrawList(), cornerA, 3, im.GetColorU322(theme.colors[tag.color]))
+  im.ImDrawList_AddCircleFilled(im.GetWindowDrawList(), cornerA, 3, im.GetColorU322(theme.colors.muted))
   im.SetCursorPosX(im.GetCursorPosX() + 13)
-  coloredText(tag.text, tag.color)
+  im.TextUnformatted(tag.text)
 end
 
-local function drawAccent(width)
-  local corner = im.GetWindowPos()
-  cornerA.x, cornerA.y, cornerB.x, cornerB.y = corner.x + 10, corner.y + 1, corner.x + width - 10, corner.y + 3
-  local left, right = im.GetColorU322(theme.colors.purple), im.GetColorU322(theme.colors.pink)
-  im.ImDrawList_AddRectFilledMultiColor(im.GetWindowDrawList(), cornerA, cornerB, left, right, right, left)
-end
-
-local function drawText(info, title, width)
-  drawAccent(width)
+local function drawText(info, title)
   im.PushTextWrapPos(0) -- wrap at the card's edge
   theme.pushBoldFont()
   im.TextUnformatted(title or "")
-  im.PopFont()
+  theme.popBoldFont()
   local tag = tags[info.tag]
   if tag then drawTag(tag) end
   im.Spacing()
-  im.TextUnformatted(info.text)
+  coloredText(info.text, "muted")
   if info.points then
     im.Spacing()
     for _, point in ipairs(info.points) do
-      coloredText(point[1], "cyan")
+      im.TextUnformatted(point[1])
       im.SameLine()
-      im.TextUnformatted(point[2]) -- wraps under its own first letter
+      coloredText(point[2], "muted") -- wraps under its own first letter
     end
   end
   if info.note then
@@ -142,9 +134,9 @@ local function drawCard()
   im.PushStyleVar1(im.StyleVar_PopupBorderSize, 1)
   padding.x, padding.y = paddingX * scale, paddingY * scale
   im.PushStyleVar2(im.StyleVar_WindowPadding, padding)
-  im.PushStyleColor2(im.Col_Border, theme.colors.purpleHover)
+  im.PushStyleColor2(im.Col_PopupBg, theme.colors.panel)
   if im.BeginTooltip() ~= false then
-    drawText(info, shown.title, width)
+    drawText(info, shown.title)
     heights[info] = im.GetWindowHeight()
     im.EndTooltip()
   end

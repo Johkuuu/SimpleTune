@@ -5,7 +5,8 @@ local M = {}
 local im = ui_imgui
 local widgets = require("simpleTune/ui/widgets")
 
-local tableFlags = bit.bor(im.TableFlags_ScrollY, im.TableFlags_RowBg)
+-- The table does not scroll by itself: the page it is on scrolls as a whole.
+local tableFlags = im.TableFlags_RowBg
 
 -- Returns the picked option, if any.
 local function drawSlot(slot, info)

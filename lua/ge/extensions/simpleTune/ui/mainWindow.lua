@@ -11,6 +11,7 @@ M.dependencies = {"ui_imgui", "simpleTune_bridge", "simpleTune_catalog", "simple
 local im = ui_imgui
 local header = require("simpleTune/ui/header")
 local infoCard = require("simpleTune/ui/infoCard")
+local segments = require("simpleTune/ui/segments")
 local sidebar = require("simpleTune/ui/sidebar")
 local tabGroups = require("simpleTune/ui/tabGroups")
 local tabRegistry = require("simpleTune/ui/tabRegistry")
@@ -72,16 +73,14 @@ local function findTabs(state)
   return activeTab or shownTabs[1]
 end
 
--- A category with several pages gets a row of buttons to choose between them.
+-- A category with several pages gets a segmented control to choose between them.
 -- Returns the page the player clicked, if any.
 local function drawPages(group, activeTab)
   if #group.pages < 2 then return nil end
-  local picked
-  for i, page in ipairs(group.pages) do
-    if i > 1 then im.SameLine(0, 4 * theme.scale()) end
-    if widgets.optionButton(page.title, page == activeTab) then picked = page end
+  local pickedId = segments.choice(group.pages, activeTab and activeTab.id, "title", "panel")
+  for _, page in ipairs(group.pages) do
+    if page.id == pickedId then return page end
   end
-  return picked
 end
 
 -- The page a category opens with: the one last looked at, otherwise its first.

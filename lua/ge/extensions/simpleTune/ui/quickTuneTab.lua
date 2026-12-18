@@ -13,7 +13,7 @@ M.group = "engine" -- the menu category, see tabGroups.lua
 M.order = 30
 
 local barPerPSI = 0.0689476
-local sliderWidth = 300
+local sliderWidth = 420
 
 local presets = {
   {name = "Stock"},
@@ -104,7 +104,7 @@ function M.draw(state)
   end
 
   local isElectric = info.stock.isElectric
-  widgets.labelPill("Peak output:", widgets.formatPeaks(state.result or info.stock))
+  widgets.labelStrong("Peak output:", widgets.formatPeaks(state.result or info.stock))
   im.SameLine()
   widgets.labelValue("  Stock:", widgets.formatPeaks(info.stock))
   if isElectric and info.stock.motorCount > 1 then

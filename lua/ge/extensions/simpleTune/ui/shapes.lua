@@ -16,11 +16,10 @@ function M.rect(drawList, x1, y1, x2, y2, color, rounding, flags)
   im.ImDrawList_AddRectFilled(drawList, cornerA, cornerB, u32[color], rounding, flags)
 end
 
--- Fades from one color on the left to another on the right. Has square corners.
-function M.gradient(drawList, x1, y1, x2, y2, leftColor, rightColor)
+-- An outline of one pixel.
+function M.outline(drawList, x1, y1, x2, y2, color, rounding)
   cornerA.x, cornerA.y, cornerB.x, cornerB.y = x1, y1, x2, y2
-  local left, right = u32[leftColor], u32[rightColor]
-  im.ImDrawList_AddRectFilledMultiColor(drawList, cornerA, cornerB, left, right, right, left)
+  im.ImDrawList_AddRect(drawList, cornerA, cornerB, u32[color], rounding, 0, 1)
 end
 
 function M.circle(drawList, x, y, radius, color)
@@ -33,35 +32,59 @@ function M.text(drawList, x, y, color, text)
   im.ImDrawList_AddText1(drawList, cornerA, u32[color], text)
 end
 
--- The background of a slider: a dark track that is filled up to the handle.
--- fraction goes from 0 to 1. The slider itself is drawn on top without a background
--- and without its own handle, which would hide the number in the middle.
-function M.sliderTrack(x, y, width, height, fraction, rounding, grabSize)
-  local drawList = im.GetWindowDrawList()
-  M.rect(drawList, x, y, x + width, y + height, "control", rounding)
-  local handle = x + 2 + grabSize / 2 + fraction * (width - 4 - grabSize)
-  M.rect(drawList, x, y, x + rounding * 2, y + height, "purple", rounding, im.ImDrawFlags_RoundCornersLeft)
-  if handle > x + rounding then M.gradient(drawList, x + rounding, y, handle, y + height, "purple", "pink") end
-  -- Light pink, not white, so the white number stays readable where it crosses the handle.
-  M.rect(drawList, handle - 2, y + 3, handle + 2, y + height - 3, "pinkLight", 2)
+-- A slider drawn flat: a thin track that is filled up to the handle. fraction goes
+-- from 0 to 1. ImGui's own slider is put on top without anything visible, so it only
+-- takes the mouse. grabSize is the width ImGui gives its handle.
+function M.sliderTrack(x, y, width, height, fraction, grabSize, isLit)
+  local drawList, scale = im.GetWindowDrawList(), theme.scale()
+  local trackTop = math.floor(y + height / 2 - 2 * scale)
+  local trackBottom = trackTop + 4 * scale
+  local handle = math.floor(x + 2 + grabSize / 2 + fraction * (width - 4 - grabSize))
+  local color = isLit and "accentHover" or "accent"
+  M.rect(drawList, x, trackTop, x + width, trackBottom, "control", 2 * scale)
+  if handle > x then M.rect(drawList, x, trackTop, handle, trackBottom, color, 2 * scale) end
+  M.rect(drawList, handle - 3 * scale, y + 3 * scale, handle + 3 * scale, y + height - 3 * scale, color, 2 * scale)
 end
 
 -- A switch that slides to the right when it is on.
 function M.toggle(x, y, width, height, isOn, isHovered)
   local drawList, radius = im.GetWindowDrawList(), height / 2
-  M.rect(drawList, x, y, x + width, y + height, isOn and "cyan" or (isHovered and "controlHover" or "control"), radius)
-  M.circle(drawList, isOn and x + width - radius or x + radius, y + radius, radius - 3, isOn and "text" or "muted")
+  M.rect(drawList, x, y, x + width, y + height, isOn and "accent" or (isHovered and "controlHover" or "control"), radius)
+  M.circle(drawList, isOn and x + width - radius or x + radius, y + radius, radius - 3, isOn and "onAccent" or "muted")
 end
 
--- A rounded label for a number that matters. Takes up space like a text does.
-function M.pill(text, color)
-  local size, position = im.CalcTextSize(text), im.GetCursorScreenPos()
-  local width, height = size.x + 16, size.y + 2
-  local drawList = im.GetWindowDrawList()
-  M.rect(drawList, position.x, position.y, position.x + width, position.y + height, color, height / 2)
-  M.text(drawList, position.x + 8, position.y + 1, "onAccent", text)
-  cornerA.x, cornerA.y = width, height
+-- Bold text that stands on the same baseline as normal text on its line. color is
+-- the name of a color. rightEdge puts it on the line of the item before it, ending there.
+function M.boldText(text, color, rightEdge)
+  local normalHeight = im.GetTextLineHeight()
+  theme.pushBoldFont()
+  local textSize = im.CalcTextSize(text)
+  if rightEdge then im.SameLine(rightEdge - textSize.x) end
+  local position = im.GetCursorScreenPos()
+  M.text(im.GetWindowDrawList(), position.x, position.y - (textSize.y - normalHeight) * theme.baselineShare, color or "text", text)
+  theme.popBoldFont()
+  cornerA.x, cornerA.y = textSize.x, normalHeight
   im.Dummy(cornerA)
+end
+
+-- Where the three sliders of the logo stand: the height of the track and the place of
+-- the handle, as shares of the logo's size. The middle one is in the accent color.
+local logoSliders = {{0.344, 0.62}, {0.5, 0.38, true}, {0.656, 0.55}}
+
+-- The SimpleTune logo, drawn flat so that it is sharp at every size. The image files
+-- are in the mod's art folder.
+function M.logo(drawList, x, y, logoSize)
+  M.rect(drawList, x, y, x + logoSize, y + logoSize, "background", logoSize * 0.19)
+  M.outline(drawList, x, y, x + logoSize, y + logoSize, "border", logoSize * 0.19)
+  local left, right = x + logoSize * 0.235, x + logoSize * 0.765
+  local half = math.max(logoSize * 0.016, 0.75) -- half the thickness of a track
+  local handleWidth, handleHeight = math.max(logoSize * 0.022, 1), logoSize * 0.055
+  for _, slider in ipairs(logoSliders) do
+    local trackY, handleX = math.floor(y + logoSize * slider[1]) + 0.5, math.floor(x + logoSize * slider[2])
+    M.rect(drawList, left, trackY - half, right, trackY + half, "controlActive", half)
+    M.rect(drawList, left, trackY - half, handleX, trackY + half, slider[3] and "accent" or "muted", half)
+    M.rect(drawList, handleX - handleWidth, trackY - handleHeight, handleX + handleWidth, trackY + handleHeight, slider[3] and "accent" or "text", 1)
+  end
 end
 
 -- A round gauge that fills clockwise. fraction goes from 0 to 1.

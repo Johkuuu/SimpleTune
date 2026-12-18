@@ -21,6 +21,7 @@ M.dependencies = {"simpleTune_bridge", "simpleTune_catalog", "simpleTune_parts",
   "simpleTune_suspension", "simpleTune_steering", "simpleTune_body", "simpleTune_tuner", "simpleTune_tireTuner", "simpleTune_chassisTuner",
   "simpleTune_bodyTuner", "simpleTune_boostKits"}
 
+local carParts = require("simpleTune/parts/carParts")
 local partsList = require("simpleTune/parts/partsList")
 local slotTree = require("simpleTune/parts/slotTree")
 local vehicleConfig = require("simpleTune/vehicleConfig")
@@ -121,7 +122,7 @@ local function fitBuild(vehicleId, build)
       vars = simpleTune_steering.getVarsWith(vehicleId, build.alignment)
       entry.originalAlignment = simpleTune_steering.getOriginals()
     end
-    local ioCtx = core_vehicle_manager.getVehicleData(vehicleId).ioCtx
+    local ioCtx = carParts.getIoCtx(vehicleId)
     entry.originalParts = partsList.fit(ioCtx, tree, entry.originalParts, build.carParts or {})
     entry.engine = deepcopy(build.engine)
   else

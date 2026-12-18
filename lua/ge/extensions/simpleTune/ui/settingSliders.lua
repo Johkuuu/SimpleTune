@@ -5,7 +5,7 @@ local M = {}
 local im = ui_imgui
 local widgets = require("simpleTune/ui/widgets")
 
-local labelWidth = 162 -- room for the longest label and its info icon next to a slider
+local columnGap = 28 -- between the two columns
 local narrowestSlider = 90
 
 -- slider: {name, label, display, info, scale}. The value is multiplied with scale to
@@ -22,11 +22,15 @@ end
 -- The two columns share the width of the window.
 function M.drawRow(tuner, ranges, left, right)
   local secondColumn = math.floor(im.GetContentRegionAvailWidth() / 2)
-  local width = math.max(secondColumn - labelWidth * im.uiscale[0], narrowestSlider * im.uiscale[0])
+  local width = math.max(secondColumn - columnGap * im.uiscale[0], narrowestSlider * im.uiscale[0])
   local hasLeft = left and ranges[left.name]
+  local top = im.GetCursorPosY()
   if hasLeft then drawSlider(tuner, left, ranges[left.name], width) end
   if not right or not ranges[right.name] then return end
-  if hasLeft then im.SameLine(secondColumn) end
+  if hasLeft then
+    im.SetCursorPosX(secondColumn)
+    im.SetCursorPosY(top) -- level with the left one
+  end
   drawSlider(tuner, right, ranges[right.name], width)
 end
 

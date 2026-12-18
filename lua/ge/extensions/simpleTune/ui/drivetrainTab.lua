@@ -15,7 +15,7 @@ M.title = "Drivetrain"
 M.group = "drivetrain" -- the menu category, see tabGroups.lua
 M.order = 25
 
-local sliderWidth = 300
+local sliderWidth = 420
 local texts, common = infoTexts.drivetrain, infoTexts.common
 
 local function describeDrivenWheels(driveline)
@@ -64,7 +64,7 @@ local function drawSliders(state)
   local settings, ranges = simpleTune_tuner.getSettings(), simpleTune_tuner.getRanges()
   if not settings or not ranges or not (ranges.gearing or ranges.rearPower) then return end
   widgets.section(ranges.gearing and "GEARING" or "POWER SPLIT")
-  im.PushItemWidth(sliderWidth)
+  im.PushItemWidth(sliderWidth * im.uiscale[0])
   if ranges.gearing then drawGearing(state, settings, ranges) end
   if ranges.rearPower then drawPowerSplit(settings, ranges) end
   im.PopItemWidth()

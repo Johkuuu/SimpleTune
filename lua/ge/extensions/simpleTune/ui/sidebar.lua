@@ -7,21 +7,25 @@ local im = ui_imgui
 local shapes = require("simpleTune/ui/shapes")
 local theme = require("simpleTune/ui/theme")
 
-local width, entryHeight, gaugeRadius = 172, 30, 40
-local redlineShare = 0.9 -- the gauge turns pink above this share of the highest revs
+local width, entryHeight, gaugeRadius = 172, 32, 40
+local redlineShare = 0.9 -- the gauge turns to the warning color above this share of the highest revs
 local size = im.ImVec2(0, 0) -- reused, so that nothing is created per frame
 local entryIds = {} -- tab id -> ImGui id
 local rpmText, shownRPM
 
+-- The logo with its name: "Simple" in bold and "Tune" in the muted color.
 local function drawTitle(scale)
   local position, drawList = im.GetCursorScreenPos(), im.GetWindowDrawList()
-  local radius = 13 * scale
-  shapes.circle(drawList, position.x + radius, position.y + radius, radius, "pink")
+  local logoSize = 38 * scale
+  shapes.logo(drawList, position.x, position.y, logoSize)
+  local x, y = position.x + logoSize + 9 * scale, position.y + (logoSize - im.GetTextLineHeight()) / 2
+  local normalHeight = im.GetTextLineHeight()
   theme.pushBoldFont()
-  shapes.text(drawList, position.x + radius - im.CalcTextSize("S").x / 2, position.y + radius - im.GetTextLineHeight() / 2, "text", "S")
-  shapes.text(drawList, position.x + radius * 2 + 9 * scale, position.y + radius - im.GetTextLineHeight() / 2, "text", "SimpleTune")
-  im.PopFont()
-  size.x, size.y = 1, radius * 2 + 8 * scale
+  local boldSize = im.CalcTextSize("Simple")
+  shapes.text(drawList, x, y - (boldSize.y - normalHeight) * theme.baselineShare, "text", "Simple")
+  theme.popBoldFont()
+  shapes.text(drawList, x + boldSize.x, y, "muted", "Tune")
+  size.x, size.y = 1, logoSize + 10 * scale
   im.Dummy(size)
 end
 
@@ -31,15 +35,16 @@ local function drawEntry(tab, isActive, scale)
   local position = im.GetCursorScreenPos()
   size.x, size.y = im.GetContentRegionAvailWidth(), entryHeight * scale
   local clicked = im.InvisibleButton(entryIds[tab.id], size)
+  local isHovered = im.IsItemHovered()
   local drawList, right, bottom = im.GetWindowDrawList(), position.x + size.x, position.y + size.y
   if isActive then
-    shapes.rect(drawList, position.x, position.y, right, bottom, "control", 6)
-    shapes.rect(drawList, position.x, position.y + 6 * scale, position.x + 3 * scale, bottom - 6 * scale, "pink", 2)
-  elseif im.IsItemHovered() then
-    shapes.rect(drawList, position.x, position.y, right, bottom, "purpleFaint", 6)
+    shapes.rect(drawList, position.x, position.y, right, bottom, "panelAlt", 4 * scale)
+    shapes.rect(drawList, position.x, position.y + 5 * scale, position.x + 3 * scale, bottom - 5 * scale, "accent", 0)
+  elseif isHovered then
+    shapes.rect(drawList, position.x, position.y, right, bottom, "stripe", 4 * scale)
   end
   local textY = position.y + (size.y - im.GetTextLineHeight()) / 2
-  shapes.text(drawList, position.x + 14 * scale, textY, isActive and "text" or "muted", tab.title)
+  shapes.text(drawList, position.x + 14 * scale, textY, (isActive or isHovered) and "text" or "muted", tab.title)
   return clicked
 end
 
@@ -55,13 +60,13 @@ local function drawGauge(rpm, maxRPM, scale)
   local position, drawList = im.GetCursorScreenPos(), im.GetWindowDrawList()
   local x, y = position.x + im.GetContentRegionAvailWidth() / 2, position.y + radius + 4 * scale
   local fraction = maxRPM > 0 and math.min(math.max(rpm / maxRPM, 0), 1) or 0
-  shapes.gauge(x, y, radius, 6 * scale, fraction, fraction > redlineShare and "pink" or "purple")
+  shapes.gauge(x, y, radius, 6 * scale, fraction, fraction > redlineShare and "warning" or "text")
 
   local rounded = math.floor(rpm / 50 + 0.5) * 50
   if rounded ~= shownRPM then shownRPM, rpmText = rounded, string.format("%d", rounded) end
   theme.pushBoldFont()
   shapes.text(drawList, x - im.CalcTextSize(rpmText).x / 2, y - im.GetTextLineHeight() / 2 - 2 * scale, "text", rpmText)
-  im.PopFont()
+  theme.popBoldFont()
   shapes.text(drawList, x - im.CalcTextSize("RPM").x / 2, y + radius * 0.55, "muted", "RPM")
 end
 

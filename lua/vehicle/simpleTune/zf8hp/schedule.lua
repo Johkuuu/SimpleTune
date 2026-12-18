@@ -84,24 +84,29 @@ end
 local function atLimit(av)
   return (engine.revLimiterActive and not engine.isTempRevLimiterActive) or av >= engine.maxAV * 0.99
 end
+M.atLimit = atLimit
 
 local function wantsUp(c, gear, upAV)
   if gear >= gearbox.maxGearIndex then return false end
   local av = gearAV(gear, c.outAV)
-  if av < upAV and not (gear == c.gear and atLimit(av)) then return false end
+  if av < upAV and not (gear == c.gear and c.limitTime > 0) then return false end
   local nextAV = gearAV(gear + 1, c.outAV)
   local _, nextDown = M.getLines(c.mode, gear + 1, c.pedal, c.brake, c.aggression)
   return nextAV > nextDown and nextAV >= (engine.idleAV or 0) * 1.1
 end
 
 local function upshiftAllowed(c)
-  if c.brake > 0.05 or not c.slipUp then return false end
+  if c.brake > 0.05 then return false end
+  -- Sitting on the rev limit, the gearbox shifts up whatever else holds the gear.
+  if c.limitTime >= params.limitHold then return true end
+  if not c.slipUp or c.liftHold > 0 then return false end
   if c.mode == "S" and c.pedal > 0.05 and abs(c.sideAccel) > params.corneringAccel then return false end
-  return c.timeInGear >= params.minGearTime[c.mode] or atLimit(gearAV(c.gear, c.outAV))
+  return c.timeInGear >= params.minGearTime[c.mode]
 end
 
 -- c: {mode = "D"|"S", gear, pedal, rawPedal, brake, aggression, outAV, timeInGear,
---     slipUp, slipDown, sideAccel}. Returns the gear to be in, and the lines used.
+--     slipUp, slipDown, sideAccel, limitTime (seconds at the rev limit), liftHold (seconds
+--     left of the hold after a quick lift of the pedal)}. Returns the gear to be in, and the lines used.
 function M.pickAutomatic(c)
   local gear = c.gear
   local upAV, downAV = M.getLines(c.mode, gear, c.pedal, c.brake, c.aggression)
@@ -141,7 +146,7 @@ end
 -- limit and down near idle, as the real one does [BMW]. Kickdown does nothing here.
 function M.pickManual(c, wanted)
   local gear = wanted
-  if atLimit(gearAV(gear, c.outAV)) and gear < gearbox.maxGearIndex and c.brake <= 0 and c.slipUp then
+  if c.limitTime >= params.limitHold and gear < gearbox.maxGearIndex and c.brake <= 0 then
     gear = gear + 1
   elseif gear > 1 and gearAV(gear, c.outAV) < (engine.idleAV or 0) * params.manualMinRPMIdle and c.slipDown then
     gear = gear - 1

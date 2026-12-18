@@ -53,6 +53,11 @@ M.limitShare = 0.97     -- shift up before the limiter cuts in
 M.downshiftLimitShare = {auto = 0.9, manual = 0.97} -- highest revs a downshift may give
 M.brakeDownshift = 0.15 -- braking raises the downshift line by this share of the limit, per full brake
 M.minGearTime = {D = 0.8, S = 0.4, M = 0} -- seconds in a gear before the next automatic shift
+M.limitHold = 0.25      -- seconds on the rev limit before an upshift is forced. Estimate.
+-- "Fast-off": lifting the pedal quickly holds the gear for a while instead of shifting
+-- up, so the engine brakes into the corner [ZF]. Rate in pedal per second; times estimates.
+M.fastOffRate = 2.5
+M.fastOffHold = {D = 1.5, S = 4}
 M.corneringAccel = 4    -- m/s^2 sideways; S holds the gear in corners above this. Estimate.
 M.manualMinRPMIdle = 1.1 -- M mode shifts down by itself below this times idle [BMW]
 

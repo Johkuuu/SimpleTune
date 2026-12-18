@@ -6,7 +6,7 @@
 local M = {}
 
 -- Titles of the categories. A tab without a known group gets a category of its own.
-local titles = {engine = "Engine", drivetrain = "Drivetrain", handling = "Handling", presets = "Presets"}
+local titles = {engine = "Engine", drivetrain = "Drivetrain", handling = "Handling", live = "Live Data", presets = "Presets"}
 
 local known = {} -- group id -> {id, title, pages}
 local shown = {} -- reused, so that nothing is created per frame

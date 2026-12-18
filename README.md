@@ -4,7 +4,7 @@
 
 A BeamNG.drive mod for engine swaps and simple tuning, in one in-game window (F4).
 
-**Version 0.23.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
+**Version 0.24.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
 
 ## Read this first: how this mod was made
 
@@ -31,9 +31,9 @@ game update. Use it at your own risk and expect bugs.
 All of it works on the game's own vehicles and parts. The mod ships no models, sounds
 or vehicle files. It reads the game's vehicle files to find engines and parts.
 
-The menu has five categories. Engine holds the pages Engine Swap, Parts & Boost and
+The menu has six categories. Engine holds the pages Engine Swap, Parts & Boost and
 Quick Tune. Handling holds Tires & Grip, Suspension & Brakes, Steering and Weight &
-Aero. Drivetrain, Presets and Settings are one page each.
+Aero. Drivetrain, Live Data, Presets and Settings are one page each.
 
 | Page | What you can do |
 |---|---|
@@ -45,8 +45,9 @@ Aero. Drivetrain, Presets and Settings are one page each.
 | Steering | The game's own wheel alignment settings (toe, camber, caster and so on) within the game's limits, and the car's own steering parts. |
 | Weight & Aero | Body weight, weight balance, downforce, air resistance, and the car's own body parts that matter for them. |
 | Quick Tune | Power, rev limit, limiter drop, boost, gearing, and an Indestructible engine option. Electric cars get their own set (power, motor braking, front/rear split). |
+| Live Data | Round gauges with what the engine does right now: revs, power, torque, boost, throttle, engine load, coolant, oil and exhaust temperature, and fuel. Electric cars show revs, power, torque, throttle and battery. The values are the game's own simulation; power is torque times revs at the engine, not at the wheels. The game does not simulate the air-fuel ratio, so there is no gauge for it. |
 | Presets | Save and load complete builds: engine, parts and all settings. |
-| Settings | Units for pressure (psi, bar, kPa, inHg), power (hp, bhp, kW), torque (Nm, lb-ft), weight (kg, lb) and length and speed (metric, imperial). Each one follows the game's own unit options, marked "Game" under the unit, unless you pick another. Saved in `settings/simpleTune/settings.json`. |
+| Settings | Units for pressure (psi, bar, kPa, inHg), power (hp, bhp, kW), torque (Nm, lb-ft), weight (kg, lb), temperature (°C, °F, K) and length and speed (metric, imperial). Each one follows the game's own unit options, marked "Game" under the unit, unless you pick another. Saved in `settings/simpleTune/settings.json`. |
 
 Every setting has a small info icon that explains it. The window has a flat, dark grey look with one orange accent color.
 

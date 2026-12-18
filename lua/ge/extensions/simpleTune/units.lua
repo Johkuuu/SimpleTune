@@ -5,6 +5,7 @@
 --   pressure  psi        power   hp (metric, as the game's engine data)
 --   torque    Nm         weight  kg
 --   length    m, and m/s for speeds
+--   temperature  degrees Celsius
 
 local M = {}
 
@@ -14,7 +15,8 @@ local gameChoice = "game"
 local settingPrefix = "unit_"
 
 -- Every kind: its title, the game setting it follows and its units. factor turns the
--- mod's own unit into this one, step is the smallest change a slider makes in it.
+-- mod's own unit into this one (plus offset, for temperatures), step is the smallest
+-- change a slider makes in it.
 local kinds = {
   {id = "pressure", title = "Pressure", gameSetting = "uiUnitPressure", units = {
     {id = "psi", label = "psi", factor = 1, decimals = 1, step = 0.1},
@@ -31,6 +33,10 @@ local kinds = {
   {id = "weight", title = "Weight", gameSetting = "uiUnitWeight", units = {
     {id = "kg", label = "kg", factor = 1, decimals = 0, step = 1},
     {id = "lb", label = "lb", factor = 2.20462, decimals = 0, step = 1}}},
+  {id = "temperature", title = "Temperature", gameSetting = "uiUnitTemperature", units = {
+    {id = "c", label = "°C", factor = 1, decimals = 0, step = 1},
+    {id = "f", label = "°F", factor = 1.8, offset = 32, decimals = 0, step = 1},
+    {id = "k", label = "K", factor = 1, offset = 273.15, decimals = 0, step = 1}}},
   {id = "length", title = "Length and speed", gameSetting = "uiUnitLength", units = {
     {id = "metric", label = "cm", name = "Metric", factor = 100, decimals = 0, step = 1, speedLabel = "km/h", speedFactor = 3.6},
     {id = "imperial", label = "in", name = "Imperial", factor = 39.3701, decimals = 1, step = 0.1, speedLabel = "mph", speedFactor = 2.23694}}}
@@ -42,6 +48,7 @@ local revision = 0 -- raised whenever a unit changes, so that cached texts can b
 for _, kind in ipairs(kinds) do
   byId[kind.id] = kind
   for _, unit in ipairs(kind.units) do
+    unit.offset = unit.offset or 0
     unit.format = "%." .. unit.decimals .. "f " .. unit.label
     unit.signedFormat = "%+." .. unit.decimals .. "f " .. unit.label
     unit.option = {id = unit.id, label = (unit.name or unit.label) .. "##" .. kind.id}
@@ -94,20 +101,21 @@ end
 
 -- A value in the mod's own unit, as a number in the shown unit.
 function M.toShown(kindId, value)
-  return value * getKind(kindId).unit.factor
+  local unit = getKind(kindId).unit
+  return value * unit.factor + unit.offset
 end
 
 -- A number in the shown unit back in the mod's own unit, rounded to the unit's step.
 function M.fromShown(kindId, shown)
   local unit = getKind(kindId).unit
-  return math.floor(shown / unit.step + 0.5) * unit.step / unit.factor
+  return (math.floor(shown / unit.step + 0.5) * unit.step - unit.offset) / unit.factor
 end
 
 -- A value in the mod's own unit as text with its unit. Makes a new text, so callers
 -- that draw every frame keep it until the value or the revision changes.
 function M.text(kindId, value, signed)
   local unit = getKind(kindId).unit
-  return string.format(signed and unit.signedFormat or unit.format, value * unit.factor)
+  return string.format(signed and unit.signedFormat or unit.format, value * unit.factor + unit.offset)
 end
 
 -- A speed in m/s as a number and its unit.

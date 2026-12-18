@@ -1,0 +1,258 @@
+-- SimpleTune: the explanations behind the info icons of the settings and buttons.
+-- Only data. Each entry: {title, text, points = {{label, text}, ...}, note, tag}.
+-- tag: "live" works while driving, "rebuild" rebuilds the car. Parts are in partInfo.lua.
+
+local M = {}
+
+M.common = {
+  stockSliders = {title = "Stock", tag = "live",
+    text = "Puts the sliders of this section back to the car's own values.",
+    note = "Fitted parts stay as they are."},
+  restoreParts = {title = "Restore original parts", tag = "rebuild",
+    text = "Puts back the parts this car had before you changed them on this tab.",
+    note = "The sliders stay as they are. The button lights up once a part has been changed."},
+  parts = {title = "Parts", tag = "rebuild",
+    text = "Every row is a place on the car that can take another part. Open a list to see what the game offers for this car and pick one.",
+    points = {
+      {"Rebuild:", "The car is put together again right where it stands, which also repairs it."},
+      {"Sliders:", "Your slider settings are kept and applied to the new parts."},
+      {"Info:", "The icon behind each row tells what that part does."}}}
+}
+
+M.quickTune = {
+  output = {title = "Peak output",
+    text = "The most power and torque the engine or motors make with the current parts and the settings on this tab.",
+    points = {
+      {"Stock:", "The same parts without the settings on this tab."},
+      {"Motors:", "How many electric motors drive the car."}},
+    note = "Calculated from the torque curve, not measured on the road."},
+  presets = {title = "Power presets", tag = "live",
+    text = "One click sets the Power slider.",
+    points = {
+      {"Stock:", "Undoes everything on this tab: power, rev limit, limiter, boost and protection."},
+      {"Street:", "125 %. Noticeably faster, and most engines survive it."},
+      {"Track:", "160 %. Stock engines often break under the extra torque."},
+      {"Insane:", "250 %. Needs strong parts or the Indestructible switch."}}},
+  power = {title = "Power", tag = "live",
+    text = "Multiplies the torque at every engine speed, so the power grows by the same share. 100 % is stock, and the slider goes from 50 to 300 %.",
+    points = {
+      {"More:", "Faster, but the extra torque can break the engine and spin the tires. A warning appears when the engine is at risk."},
+      {"Tip:", "Fit stronger internals on Parts & Boost, or turn on the Indestructible switch below."}}},
+  regen = {title = "Motor braking", tag = "live",
+    text = "How hard the motors slow the car down and charge the battery when you lift off the throttle. 100 % is stock, 0 % lets the car roll freely.",
+    note = "The game's own regeneration level still applies on top."},
+  revLimit = {title = "Rev limit", tag = "live",
+    text = "The engine speed at which the limiter stops the engine from revving higher. Moves in steps of 50 RPM.",
+    points = {
+      {"Higher:", "Lets you stay in a gear longer. It only helps if the engine still makes power up there."},
+      {"Risk:", "Revs beyond what the engine was built for damage it. A warning appears when the limit is set too high."}}},
+  limiter = {title = "Limiter style", tag = "live",
+    text = "How the engine behaves when it reaches the rev limit.",
+    points = {
+      {"Stock:", "The engine's own limiter."},
+      {"Soft:", "The power fades out smoothly just at the limit."},
+      {"Hard:", "The power is cut until the revs have dropped a little, so the engine bounces on the limit."},
+      {"Pop & Bang:", "Cuts the ignition in short bursts, with bangs and flames from the exhaust."}}},
+  turbo = {title = "Turbo boost", tag = "live",
+    text = "The pressure the turbo may build before its wastegate opens. More boost means more torque where the turbo is working.",
+    points = {
+      {"Limit:", "A small turbo can't always reach a high setting. \"Now\" shows the pressure it really makes."},
+      {"Risk:", "The extra torque stresses the engine just like the Power slider does."}},
+    note = "How far the slider goes depends on the turbo. Other turbos are on Parts & Boost."},
+  supercharger = {title = "Supercharger boost", tag = "live",
+    text = "The pressure the supercharger makes, from 50 to 150 % of what it gives as fitted. It adds torque right from low revs.",
+    note = "Other superchargers are on Parts & Boost."},
+  boostUnit = {title = "Boost readout",
+    text = "Chooses the unit for the boost sliders. 1 bar is about 14.5 psi.",
+    points = {{"Now:", "The pressure in the intake at this moment. Drive at full throttle to see what the engine really reaches."}}},
+  indestructibleEngine = {title = "Indestructible engine", tag = "live",
+    text = "The engine takes no damage from heat, revs, torque, water or crashes, so any tune can be driven flat out.",
+    note = "Doesn't repair an engine that is already broken. Reset the vehicle for that."},
+  indestructibleMotors = {title = "Indestructible motors", tag = "live",
+    text = "The motors take no damage from crashes or overload.",
+    note = "Doesn't repair a motor that is already broken. Reset the vehicle for that."}
+}
+
+M.drivetrain = {
+  summary = {title = "Driven wheels",
+    text = "Which wheels get the power with the parts that are fitted now, and how many forward gears the gearbox has.",
+    points = {{"Change it:", "Choose another transfer case, differential or gearbox under Parts."}},
+    note = "\"Stepless\" is a gearbox without fixed gears."},
+  gearing = {title = "Gearing", tag = "live",
+    text = "Makes all gears shorter or longer at once, from 60 to 160 %. 100 % is stock.",
+    points = {
+      {"Lower:", "Faster acceleration, less speed in each gear."},
+      {"Higher:", "More top speed and lower revs when cruising, but slower acceleration."}}},
+  topSpeed = {title = "Top gear reaches",
+    text = "The speed in the highest gear at the engine's top revs, with the gearing set above.",
+    note = "The car only gets there if the engine is strong enough to push it that fast."},
+  rearPower = {title = "Power to the rear", tag = "live",
+    text = "The share of the power that goes to the rear wheels, from 10 to 90 %. The rest goes to the front.",
+    points = {
+      {"More rear:", "Turns in better and can slide under power."},
+      {"More front:", "More stable and easier to control."}},
+    note = "With two motors the total power stays the same. Cars whose computer controls the split don't have this slider."}
+}
+
+M.tires = {
+  grip = {title = "Tire grip", tag = "live",
+    text = "Multiplies the grip of the tires on this axle, from 40 to 200 %. Works with any tires.",
+    points = {
+      {"Less rear:", "The rear slides more easily, good for drifting."},
+      {"Less front:", "The car runs wide in corners."}}},
+  pressure = {title = "Tire pressure", tag = "live",
+    text = "The air pressure of the tires on this axle.",
+    points = {
+      {"Lower:", "A softer tire with a bigger footprint, but slow to respond. Good off-road and for drag launches."},
+      {"Higher:", "A stiffer tire that reacts faster and rolls more easily."}}},
+  stockGrip = {title = "Stock grip", tag = "live",
+    text = "Puts the grip and pressure sliders back to the values of the fitted tires.",
+    note = "The tires stay as they are."},
+  types = {title = "Tire type", tag = "rebuild",
+    text = "Fits one type of tire to all wheels at once, in the size of the wheels that are on the car. The lit button is fitted now.",
+    points = {
+      {"Standard:", "Everyday tires with modest grip."},
+      {"Sport:", "Good grip on the road, also in the wet."},
+      {"Race:", "The most grip on asphalt, but poor on dirt."},
+      {"Drift:", "Made for controlled slides."},
+      {"Drag:", "Huge grip when launching in a straight line."},
+      {"Rally:", "For gravel and mixed roads."},
+      {"Off-road:", "For mud, sand and rocks. Less grip on asphalt."}},
+    note = "Only the types the game has for these wheels are shown. A name in brackets means that only that axle gets them."},
+  restore = {title = "Restore original wheels and tires", tag = "rebuild",
+    text = "Puts back the wheels and tires this car had before you changed them on this tab.",
+    note = "The grip and pressure sliders stay as they are."}
+}
+
+M.suspension = {
+  presets = {title = "Suspension presets", tag = "live",
+    text = "One click sets stiffness, damping, sway bars and height for both axles. Only Drift also changes a brake setting.",
+    points = {
+      {"Comfort:", "Soft and quiet, leans more in corners."},
+      {"Sport:", "Firmer and about 2 cm lower."},
+      {"Track:", "Hard and about 4 cm lower. Only for smooth roads."},
+      {"Drift:", "A stiff, flat front and a softer rear with a weak sway bar, about 3 cm lower, and a handbrake at 250 % to "
+        .. "kick the rear out. Meant for rear-wheel drive."},
+      {"Off-road:", "About 6 cm higher, and the wheels move more freely."},
+      {"Stock:", "Resets all sliders of this section, also the brakes."}}},
+  stiffness = {title = "Spring stiffness", tag = "live",
+    text = "How hard the springs of this axle are, from 50 to 250 %. Hardly changes the height.",
+    points = {
+      {"Stiffer:", "The car reacts faster and leans less, but jumps more on bumps."},
+      {"Softer:", "More comfort and more grip on rough roads."}}},
+  damping = {title = "Damping", tag = "live",
+    text = "How strongly the shock absorbers of this axle calm the springs down, from 50 to 200 %.",
+    points = {{"Tip:", "Raise it together with the stiffness. Too little lets the car bounce, too much makes it skip over bumps."}}},
+  antiRoll = {title = "Sway bar", tag = "live",
+    text = "How strongly the left and right wheel of this axle are tied together to keep the car flat, from 0 to 300 %.",
+    points = {
+      {"Stiffer rear:", "The car turns in more and the rear gets lighter."},
+      {"Stiffer front:", "More stable, the car runs wide earlier."}},
+    note = "0 % works like no sway bar at all."},
+  height = {title = "Ride height", tag = "live",
+    text = "Lowers this axle by up to 6 cm or lifts it by up to 10 cm.",
+    points = {
+      {"Lower:", "Less lean and a better hold on smooth roads, but the car touches down sooner."},
+      {"Higher:", "More room for bumps and off-road driving."}},
+    note = "The numbers are approximate."},
+  brakeForce = {title = "Brake force", tag = "live",
+    text = "How hard all brakes work, from 50 to 200 %.",
+    note = "The tires need enough grip to make use of it. With too much the wheels lock up."},
+  brakeBias = {title = "Front brakes", tag = "live",
+    text = "The front wheels' share of the braking. The rest goes to the rear.",
+    points = {
+      {"More front:", "Stable when braking, but the front can lock up and slide straight on."},
+      {"Less front:", "The car turns in under braking. With too little it spins."}}},
+  handbrake = {title = "Handbrake", tag = "live",
+    text = "How hard the handbrake works, from 50 to 300 %.",
+    note = "A stronger one locks the wheels more easily, for example to start a drift."},
+  restore = {title = "Restore original suspension and brakes", tag = "rebuild",
+    text = "Puts back the suspension and brake parts this car had before you changed them on this tab.",
+    note = "Also puts back wheels and tires that were changed after the suspension they are mounted on. The sliders stay as they are."}
+}
+
+M.steering = {
+  alignment = {title = "Wheel alignment", tag = "rebuild",
+    text = "The angles of the wheels, which decide how the car answers the steering. These are the game's own settings for the "
+      .. "suspension fitted now, each within the game's own limits.",
+    points = {
+      {"Scale:", "Most go from -100 to +100 %, as in the game's tuning menu. Which end is which depends on the car, so watch the wheels."},
+      {"Rebuild:", "The car is put together again when you let go of a slider, which also repairs it."}},
+    note = "Another suspension can have other settings. A setting the new one doesn't have is dropped."},
+  stock = {title = "Stock alignment", tag = "rebuild",
+    text = "Puts every slider of this section back to what the car had before you changed the alignment.",
+    note = "Fitted parts stay as they are."},
+  trim = {title = "Steering trim", tag = "rebuild",
+    text = "Moves the middle of the steering a little to the left or right.",
+    note = "Only needed if the car pulls to one side with the wheel held straight."},
+  toe = {title = "Toe", tag = "rebuild",
+    text = "Whether the two wheels of this axle point slightly towards each other or apart, seen from above.",
+    points = {
+      {"Front, apart:", "The car turns in more eagerly, but wanders on the straight."},
+      {"Front, together:", "Calm on the straight, lazier into corners."},
+      {"Rear, together:", "A stable rear with more grip. Apart makes it loose."}},
+    note = "A lot of toe wears speed off on the straight."},
+  camber = {title = "Camber", tag = "rebuild",
+    text = "How far the wheels of this axle lean in or out at the top, seen from the front.",
+    points = {
+      {"Leaning in:", "More grip in corners, a little less for braking and pulling away."},
+      {"Upright:", "The most grip in a straight line."}},
+    note = "Drift cars lean the front wheels in a lot and keep the rear ones nearly upright."},
+  caster = {title = "Caster", tag = "rebuild",
+    text = "How far the steering axis leans back, like the fork of a bicycle.",
+    points = {
+      {"More:", "The steering centers itself more strongly and the outer wheel leans into the corner. Good for drifting."},
+      {"Less:", "Lighter steering that centers itself less."}}},
+  ackermann = {title = "Ackermann", tag = "rebuild",
+    text = "How much more the inner front wheel turns than the outer one in a corner.",
+    points = {
+      {"More:", "Tight corners at low speed go more easily."},
+      {"Less:", "Both wheels stay closer to parallel, which holds better at large drift angles."}}},
+  trackWidth = {title = "Track width", tag = "rebuild",
+    text = "How far apart the two wheels of this axle stand.",
+    points = {{"Wider:", "The car leans less and is harder to tip over."}}},
+  trackBar = {title = "Track bar", tag = "rebuild",
+    text = "Moves the axle a little to the left or right under the car.",
+    note = "Use it to center the axle after changing the ride height."},
+  other = {title = "Alignment setting", tag = "rebuild",
+    text = "One of the game's own alignment settings for this suspension, within the game's limits."},
+  restore = {title = "Restore original steering", tag = "rebuild",
+    text = "Puts back the steering parts this car had before you changed them on this tab.",
+    note = "The alignment sliders stay as they are."}
+}
+
+M.body = {
+  summary = {title = "Weight",
+    text = "What the car weighs with the settings on this tab, and how much of that rests on the front wheels.",
+    points = {{"Stock:", "The weight without the Body weight slider."}},
+    note = "Without the driver. Parts fitted on this tab are already included."},
+  weight = {title = "Body weight", tag = "live",
+    text = "Makes everything except the wheels lighter or heavier. 100 % is stock.",
+    points = {
+      {"Lighter:", "The car accelerates, brakes and turns better."},
+      {"Heavier:", "More grip for a pickup's rear wheels, and more to stop."}},
+    note = "How light it can get depends on the car."},
+  balance = {title = "Weight to the front", tag = "live",
+    text = "Moves weight between the front and rear wheels without changing the total. 0 % is stock.",
+    points = {
+      {"To the front:", "More stable, and front-wheel drive grips better."},
+      {"To the rear:", "Rear-wheel drive grips better, and the car turns in more easily."}},
+    note = "How far it goes depends on the car. A lightened body has less weight left to move."},
+  downforceFront = {title = "Front downforce", tag = "live",
+    text = "Air pushes the front wheels onto the road, with the force of this weight at 160 km/h (100 mph).",
+    points = {{"More:", "The front grips better in fast corners."}},
+    note = "It grows quickly with speed and adds some air resistance. Nothing happens at a standstill."},
+  downforceRear = {title = "Rear downforce", tag = "live",
+    text = "Air pushes the rear wheels onto the road, with the force of this weight at 160 km/h (100 mph).",
+    points = {{"More:", "Keeps the rear stable in fast corners and under power."}},
+    note = "It grows quickly with speed and adds some air resistance. Nothing happens at a standstill."},
+  drag = {title = "Air resistance", tag = "live",
+    text = "How hard the air holds the car back, from 50 to 200 %.",
+    points = {{"Less:", "More top speed and better acceleration at high speed."}},
+    note = "The number is approximate."},
+  restore = {title = "Restore original body parts", tag = "rebuild",
+    text = "Puts back the aero parts and removable weight this car had before you changed them on this tab.",
+    note = "The sliders stay as they are."}
+}
+
+return M

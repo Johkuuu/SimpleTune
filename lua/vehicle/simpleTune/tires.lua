@@ -1,0 +1,119 @@
+-- SimpleTune (vehicle side): tire grip and pressure, for the front and rear wheels.
+-- Responsibility: change them while driving. Has nothing to do with the engine, so it
+-- works for every vehicle with tires.
+
+local M = {}
+
+local driveline = require("simpleTune/driveline")
+
+local logTag = "simpleTune"
+local pascalPerPSI = 6894.757
+local seaLevelPressure = 101325 -- the game counts tire pressure from here
+local settleTime = 0.5 -- seconds
+
+local axles          -- {front = list of tires, rear = list of tires}
+local settings       -- last settings received, see simpleTune/tireTuner.lua on the GE side
+local isPending = false
+local settleTimer    -- seconds until everything is applied once more, see update
+
+local function readTire(wheelId, wheel)
+  local pressureGroup = v.data.pressureGroups and v.data.pressureGroups[wheel.pressureGroup]
+  local pressure = pressureGroup and tonumber(wheel.pressurePSI)
+  return {
+    wheelId = wheelId, treadNodes = wheel.treadNodes, sideBeams = wheel.sideBeams or {},
+    pressureGroup = pressureGroup, pressure = pressure and pressure > 0 and pressure or nil
+  }
+end
+
+-- Must run before anything is changed.
+function M.init()
+  axles = {front = {}, rear = {}}
+  for wheelId, wheel in pairs(v.data.wheels or {}) do
+    if wheel.hasTire ~= false and not tableIsEmpty(wheel.treadNodes or {}) then
+      table.insert(driveline.isFrontWheel(wheel.name) and axles.front or axles.rear, readTire(wheelId, wheel))
+    end
+  end
+end
+
+local function getStockPressure(tires)
+  for _, tire in ipairs(tires) do
+    if tire.pressure then return tire.pressure end
+  end
+end
+
+-- Returns {front = {pressure = PSI or nil}, rear = ...}. An axle without tires is left out.
+function M.getInfo()
+  if not axles then return nil end
+  local info = {}
+  for name, tires in pairs(axles) do
+    if #tires > 0 then info[name] = {pressure = getStockPressure(tires)} end
+  end
+  return info
+end
+
+local function applyGrip(tire, grip)
+  for _, nodeId in pairs(tire.treadNodes) do
+    local node = v.data.nodes[nodeId]
+    local friction = tonumber(node.frictionCoef) or 1
+    local sliding = tonumber(node.slidingFrictionCoef) or friction
+    obj:setNodeFrictionSlidingCoefs(nodeId, friction * grip, sliding * grip)
+  end
+end
+
+-- The game's tires also get stiffer sidewalls with more pressure, so do the same.
+local function applyPressure(tire, factor)
+  if not tire.pressure then return end
+  obj:setGroupPressure(tire.pressureGroup, tire.pressure * factor * pascalPerPSI + seaLevelPressure)
+  for _, beamId in pairs(tire.sideBeams) do
+    local beam = v.data.beams[beamId]
+    obj:setBeamSpringDamp(beamId, beam.beamSpring * factor, beam.beamDamp, -1, -1)
+  end
+end
+
+local function isFlat(tire)
+  local wheel = wheels.wheels[tire.wheelId]
+  return wheel ~= nil and (wheel.isTireDeflated or wheel.isPunctured or wheel.isBroken)
+end
+
+local function applyAxle(tires, grip, pressure)
+  local stockPressure = getStockPressure(tires)
+  local factor = pressure and stockPressure and pressure / stockPressure or 1
+  for _, tire in ipairs(tires) do
+    if not isFlat(tire) then
+      applyGrip(tire, grip or 1)
+      applyPressure(tire, factor)
+    end
+  end
+end
+
+-- Settings are applied on the next frame. Untouched tires are left alone.
+function M.apply(newSettings)
+  isPending = axles ~= nil and (settings ~= nil or not tableIsEmpty(newSettings))
+  if isPending then settings = newSettings end
+end
+
+function M.onReset()
+  isPending = settings ~= nil
+end
+
+-- A tire changes its size with the pressure, which changes the pressure again. So
+-- everything is applied a second time when the tire has settled.
+function M.update(dt)
+  if isPending then
+    settleTimer = settleTime
+  elseif settleTimer then
+    settleTimer = settleTimer - dt
+    if settleTimer > 0 then return end
+    settleTimer = nil
+  else
+    return
+  end
+  isPending = false
+  local ok, err = pcall(function()
+    applyAxle(axles.front, settings.gripFront, settings.pressureFront)
+    applyAxle(axles.rear, settings.gripRear, settings.pressureRear)
+  end)
+  if not ok then log("E", logTag, "Could not change the tires: " .. tostring(err)) end
+end
+
+return M

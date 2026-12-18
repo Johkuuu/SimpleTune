@@ -1,0 +1,90 @@
+-- SimpleTune: shared by the tuners whose settings are plain numbers (tireTuner.lua,
+-- chassisTuner.lua, bodyTuner.lua). Holds the settings of every vehicle and sends them to it.
+-- Settings are setting name -> number. Nil means stock.
+
+local M = {}
+
+local vehicleConfig = require("simpleTune/vehicleConfig")
+
+local sendInterval = 0.1 -- seconds; dragging a slider changes the value every frame
+
+-- options:
+--   infoKey               the part of the vehicle's info this tuner needs
+--   getRanges(info, settings) returns setting name -> {min, max, stock}
+--   send(settings)        sends the settings to the current vehicle
+--   onNewInfo(tune, info) optional; called when a known vehicle was rebuilt
+function M.new(options)
+  local tuner = {}
+  local tunes = {} -- vehicleId -> {model, info, settings}
+  local hasChanges = false
+  local sendTimer = 0
+
+  local function getActiveTune()
+    local state = simpleTune_bridge.getState()
+    return state.info and state.info[options.infoKey] and tunes[state.vehicleId] or nil
+  end
+
+  -- Nil without a vehicle.
+  function tuner.getRanges()
+    local tune = getActiveTune()
+    return tune and options.getRanges(tune.info, tune.settings)
+  end
+
+  -- Treat the result as read-only.
+  function tuner.getSettings()
+    local tune = getActiveTune()
+    return tune and tune.settings
+  end
+
+  -- Values the current vehicle can't have are limited or left out.
+  function tuner.setAll(settings)
+    local tune = getActiveTune()
+    if not tune then return end
+    tune.settings = {}
+    -- A range may depend on the other settings, so the new ones decide.
+    for name, range in pairs(options.getRanges(tune.info, settings)) do
+      local value = tonumber(settings[name])
+      if value and value == value then tune.settings[name] = math.min(math.max(value, range.min), range.max) end
+    end
+    hasChanges = true
+  end
+
+  function tuner.change(changes)
+    local settings = tuner.getSettings()
+    if settings then tuner.setAll(tableMerge(shallowcopy(settings), changes)) end
+  end
+
+  function tuner.reset() tuner.setAll({}) end
+
+  -- The vehicle has just (re)spawned or the player got in.
+  function tuner.onSimpleTuneEngineReady(vehicleId, vehicleInfo)
+    local info = vehicleInfo[options.infoKey]
+    if not info then return end
+    local vehicle = getObjectByID(vehicleId)
+    local model = vehicle and vehicle.JBeam
+    local tune = tunes[vehicleId]
+    if not vehicleConfig.isSameCar(tune, vehicleId) then -- another car can get the same ID
+      tune = {model = model, settings = {}}
+      tunes[vehicleId] = tune
+    elseif options.onNewInfo then
+      options.onNewInfo(tune, info)
+    end
+    tune.info, tune.configFile = info, vehicleConfig.getConfigFile(vehicleId)
+    hasChanges = true
+  end
+
+  function tuner.onUpdate(dt)
+    sendTimer = sendTimer - dt
+    if not hasChanges or sendTimer > 0 then return end
+    sendTimer = sendInterval
+    hasChanges = false
+    local settings = tuner.getSettings()
+    if settings then options.send(settings) end
+  end
+
+  function tuner.onVehicleDestroyed(vehicleId) tunes[vehicleId] = nil end
+
+  return tuner
+end
+
+return M

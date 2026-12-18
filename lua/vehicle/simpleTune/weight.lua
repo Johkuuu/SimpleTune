@@ -1,0 +1,140 @@
+-- SimpleTune (vehicle side): the car's weight and where it sits.
+-- Responsibility: make the body lighter or heavier and move weight between the axles.
+
+local M = {}
+
+local bodyNodes = require("simpleTune/bodyNodes")
+
+local minFactor, maxFactor = 0.3, 3 -- limits for moving weight, for a single node
+local lightestScale = 0.3       -- no node loses more than 70 %
+local heaviestScale = 4
+local steepestSlope = 3         -- per meter
+local searchSteps = 20
+local reachMargin = 0.85
+
+local settleTime = 1 -- seconds after the car appeared
+
+local startTime     -- os.clock() when the car appeared
+local isChanged     -- true once the weight has been changed
+local nodes         -- see bodyNodes.readNodes
+local bodyMass      -- kg, stock
+local wheelMass     -- kg
+local fixedMass     -- kg, everything that is not changed here: wheels, fuel and so on
+local center        -- y of the body's center of mass
+local spread        -- sum of mass * (distance to the center)^2
+local wheelbase     -- y of the front axle minus y of the rear axle, nil with one axle
+local frontShare    -- share of the stock weight that rests on the front wheels
+
+local function readBody(bodyNodeList)
+  nodes = bodyNodeList
+  bodyMass, center, spread = 0, 0, 0
+  for _, node in ipairs(nodes) do
+    bodyMass, center = bodyMass + node.mass, center + node.mass * node.y
+  end
+  if bodyMass <= 0 then return end
+  center = center / bodyMass
+  for _, node in ipairs(nodes) do spread = spread + node.mass * (node.y - center) ^ 2 end
+
+  local front, rear = bodyNodes.readAxles()
+  wheelbase = front and rear and math.abs(front - rear) > 0.5 and front - rear or nil
+  -- The wheels' own weight is split evenly, which is close enough for a display.
+  frontShare = wheelbase and (bodyMass * (center - rear) / wheelbase + wheelMass * 0.5) / (bodyMass + wheelMass) or nil
+end
+
+-- A node's weight when the body is "scale" times as heavy and gets "slope" heavier per
+-- meter along +y (towards the rear), as far as the node's limits allow.
+local function getNodeMass(node, scale, slope)
+  local factor = math.min(math.max(1 + slope * (node.y - center), minFactor), maxFactor)
+  return math.max(node.mass * scale * factor, node.minMass)
+end
+
+-- Returns the body's weight and its weight times position (kg, kg * m).
+local function getMass(scale, slope)
+  local mass, moment = 0, 0
+  for _, node in ipairs(nodes) do
+    local nodeMass = getNodeMass(node, scale, slope)
+    mass, moment = mass + nodeMass, moment + nodeMass * node.y
+  end
+  return mass, moment
+end
+
+-- Some nodes can't follow (see bodyNodes.lua), so the others have to change more.
+local function findScale(weight, slope)
+  local low, high = lightestScale, heaviestScale
+  for _ = 1, searchSteps do
+    local middle = (low + high) * 0.5
+    if getMass(middle, slope) > weight * bodyMass then high = middle else low = middle end
+  end
+  return high
+end
+
+-- Finds the slope that puts "balance" more of the car's total weight on the front
+-- wheels while the body keeps its weight. Returns scale, slope.
+local function findShape(weight, balance)
+  if not wheelbase or spread <= 0 or balance == 0 then return findScale(weight, 0), 0 end
+  local target = weight * bodyMass * center + balance * (fixedMass + weight * bodyMass) * wheelbase
+  local low, high = -steepestSlope, steepestSlope
+  for _ = 1, searchSteps do
+    local middle = (low + high) * 0.5
+    local _, moment = getMass(findScale(weight, middle), middle)
+    if moment > target then high = middle else low = middle end
+  end
+  local slope = (low + high) * 0.5
+  return findScale(weight, slope), slope
+end
+
+local shape = {} -- {weight, balance, scale, slope}: the last search and its result
+
+-- Must run before anything is changed.
+function M.init()
+  shape.weight = nil
+  wheelMass = bodyNodes.readWheelMass()
+  readBody(bodyNodes.readNodes())
+  fixedMass = wheelMass
+  startTime, isChanged = os.clock(), false
+end
+
+-- How far the weight can move at stock weight with the given slope, as a share of the
+-- car's weight. Somewhat less than calculated, as some nodes turn out to be managed by the game.
+local function getReach(slope)
+  local _, moment = getMass(findScale(1, slope), slope)
+  return (moment - bodyMass * center) / ((fixedMass + bodyMass) * wheelbase) * reachMargin
+end
+
+-- Returns {weight = {body, wheels, frontShare, minWeight, balanceMin, balanceMax}}: kg,
+-- kg, 0 to 1 (nil if it can't be moved), how light the body can get (1 = stock), and
+-- how much of the weight can move to the front wheels (negative: to the rear).
+function M.getInfo()
+  if not bodyMass or bodyMass <= 0 then return nil end
+  local info = {body = bodyMass, wheels = wheelMass, minWeight = getMass(lightestScale, 0) / bodyMass}
+  if wheelbase and spread > 0 then
+    local reachA, reachB = getReach(-steepestSlope), getReach(steepestSlope)
+    info.frontShare = frontShare
+    info.balanceMin, info.balanceMax = math.min(reachA, reachB, 0), math.max(reachA, reachB, 0)
+  end
+  return {weight = info}
+end
+
+-- settings: see simpleTune/bodyTuner.lua on the GE side
+function M.apply(settings)
+  if not bodyMass or bodyMass <= 0 then return end
+  if not isChanged then
+    -- Too early to tell which nodes the game manages. The settings come again later.
+    if os.clock() - startTime < settleTime then return end
+    readBody(bodyNodes.withoutGameManaged(nodes))
+    shape.weight = nil
+    fixedMass = bodyNodes.readTotalMass() - bodyMass
+    isChanged = true
+    if bodyMass <= 0 then return end
+  end
+  -- The search is slow, and the settings also arrive when only the aero has changed.
+  local weight, balance = settings.weight or 1, settings.balance or 0
+  if shape.weight ~= weight or shape.balance ~= balance then
+    shape.weight, shape.balance = weight, balance
+    shape.scale, shape.slope = findShape(weight, balance)
+  end
+  local scale, slope = shape.scale, shape.slope
+  for _, node in ipairs(nodes) do obj:setNodeMass(node.id, getNodeMass(node, scale, slope)) end
+end
+
+return M

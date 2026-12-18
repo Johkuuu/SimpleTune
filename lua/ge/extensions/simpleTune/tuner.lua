@@ -1,0 +1,170 @@
+-- SimpleTune: tuning settings (Quick Tune tab and the sliders on the Drivetrain tab).
+-- Responsibility: hold the settings of every tuned vehicle and send them to it.
+-- What they do to the engine is up to lua/vehicle/simpleTune/.
+--
+-- Settings: power (1 = stock), revLimit (RPM), cutStyle ("stock", "soft", "hard",
+-- "pop"), turboPSI, superchargerPSI, indestructible, exhaust ("straight" is the
+-- straight pipe sound of the Parts & Boost tab). Drivetrain: gearing (1 = stock,
+-- higher = more top speed), rearPower (share from 0 to 1). Electric cars only have
+-- power, indestructible, rearPower and regen (1 = stock). Nil means stock.
+
+local M = {}
+
+local vehicleConfig = require("simpleTune/vehicleConfig")
+
+M.dependencies = {"simpleTune_bridge"}
+
+local sendInterval = 0.1 -- seconds; dragging a slider changes the value every frame
+local minPower, maxPower = 0.5, 3
+local minRevLimit, maxRevLimit = 4000, 12000
+local minGearing, maxGearing = 0.6, 1.6
+local minRearPower, maxRearPower = 0.1, 0.9
+local regenRange = {min = 0, max = 2, stock = 1}
+local slowEngineRange = 0.6 -- trucks rev below 4000 RPM, so let them go down to 60% of stock
+
+local cutStyles = {stock = true, soft = true, hard = true, pop = true}
+
+local drivetrainSettings = {"gearing", "rearPower"}
+
+local tunes = {} -- vehicleId -> {model, engineKey, info, settings}
+local hasChanges = false
+local sendTimer = 0
+
+local function newSettings()
+  return {power = 1, cutStyle = "stock", indestructible = false}
+end
+
+local function clamp(value, minimum, maximum)
+  return math.min(math.max(value, minimum), maximum)
+end
+
+local function getActiveTune()
+  local state = simpleTune_bridge.getState()
+  local tune = state.vehicleId and tunes[state.vehicleId]
+  return state.info and state.info.stock and tune or nil
+end
+
+-- Limits of the controls for the current engine.
+local function getRanges()
+  local tune = getActiveTune()
+  if not tune then return nil end
+  local stock = tune.info.stock
+  local hasGearing = stock.driveline and stock.driveline.speedPerRPM
+  return {
+    gearing = hasGearing and {min = minGearing, max = maxGearing} or nil,
+    rearPower = stock.rearPower and {min = minRearPower, max = maxRearPower, stock = stock.rearPower} or nil,
+    power = {min = minPower, max = maxPower},
+    regen = stock.isElectric and regenRange or nil,
+    revLimit = stock.revLimit and {min = math.min(minRevLimit, stock.revLimit * slowEngineRange), max = math.max(maxRevLimit, stock.revLimit)} or nil,
+    turboPSI = stock.boost and stock.boost.turbo,
+    superchargerPSI = stock.boost and stock.boost.supercharger
+  }
+end
+
+-- Makes any set of settings safe for the current engine, for example one saved
+-- with another car.
+local function sanitize(settings)
+  local clean = newSettings()
+  for name, range in pairs(getRanges()) do
+    local value = tonumber(settings[name])
+    if value and value == value then clean[name] = clamp(value, range.min, range.max) end
+  end
+  if cutStyles[settings.cutStyle] then clean.cutStyle = settings.cutStyle end
+  clean.indestructible = settings.indestructible == true
+  local tune = getActiveTune()
+  if settings.exhaust == "straight" and tune.info.stock.hasExhaustSound then clean.exhaust = "straight" end
+  return clean
+end
+
+-- nil if the current vehicle can't be tuned. Treat the result as read-only.
+local function getSettings()
+  local tune = getActiveTune()
+  return tune and tune.settings
+end
+
+local function setAll(settings)
+  local tune = getActiveTune()
+  if not tune then return end
+  tune.settings = sanitize(settings)
+  hasChanges = true
+end
+
+-- Changes only the given settings.
+local function change(changes)
+  local settings = getSettings()
+  if settings then setAll(tableMerge(shallowcopy(settings), changes)) end
+end
+
+-- Takes over the engine settings and leaves the drivetrain as it is.
+local function setEngine(settings)
+  local current = getSettings()
+  if not current then return end
+  local result = shallowcopy(settings)
+  for _, name in ipairs(drivetrainSettings) do result[name] = current[name] end
+  setAll(result)
+end
+
+-- The exhaust belongs to the parts, so it stays.
+local function resetEngine()
+  local settings, current = newSettings(), getSettings()
+  settings.exhaust = current and current.exhaust
+  setEngine(settings)
+end
+
+local function resetDrivetrain()
+  local settings = getSettings()
+  if not settings then return end
+  local result = shallowcopy(settings)
+  for _, name in ipairs(drivetrainSettings) do result[name] = nil end
+  setAll(result)
+end
+
+-- Rev limit and boost belong to one engine, the rest can follow to the next one.
+local function getEngineKey(info)
+  local boost = info.stock.boost or {}
+  return table.concat({tostring(info.partName), info.swap and info.swap.id or "", info.stock.revLimit or "",
+    boost.turbo and boost.turbo.stock or "", boost.supercharger and boost.supercharger.stock or ""}, "|")
+end
+
+-- The vehicle has just (re)spawned or the player got in.
+local function onSimpleTuneEngineReady(vehicleId, info)
+  if not info.stock then return end
+  local vehicle = getObjectByID(vehicleId)
+  local model, engineKey = vehicle and vehicle.JBeam, getEngineKey(info)
+  local tune = tunes[vehicleId]
+  if not vehicleConfig.isSameCar(tune, vehicleId) then -- another car can get the same ID
+    tune = {model = model, settings = newSettings()}
+    tunes[vehicleId] = tune
+  elseif tune.engineKey ~= engineKey then
+    tune.settings.revLimit, tune.settings.turboPSI, tune.settings.superchargerPSI = nil, nil, nil
+  end
+  tune.info, tune.engineKey, tune.configFile = info, engineKey, vehicleConfig.getConfigFile(vehicleId)
+  hasChanges = true
+end
+
+local function onUpdate(dt)
+  sendTimer = sendTimer - dt
+  if not hasChanges or sendTimer > 0 then return end
+  sendTimer = sendInterval
+  hasChanges = false
+  local settings = getSettings()
+  if settings then simpleTune_bridge.applyTune(settings) end
+end
+
+local function onVehicleDestroyed(vehicleId)
+  tunes[vehicleId] = nil
+end
+
+M.onSimpleTuneEngineReady = onSimpleTuneEngineReady
+M.onUpdate = onUpdate
+M.onVehicleDestroyed = onVehicleDestroyed
+
+M.getSettings = getSettings
+M.getRanges = getRanges
+M.setAll = setAll
+M.change = change
+M.setEngine = setEngine
+M.resetEngine = resetEngine
+M.resetDrivetrain = resetDrivetrain
+
+return M

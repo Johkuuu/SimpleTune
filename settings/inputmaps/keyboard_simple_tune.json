@@ -1,0 +1,5 @@
+{
+  "bindings":[
+    {"control":"f4", "action":"simpleTuneToggle"}
+  ]
+}

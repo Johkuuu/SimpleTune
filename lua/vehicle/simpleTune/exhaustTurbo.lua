@@ -1,0 +1,94 @@
+-- SimpleTune (vehicle side): how a turbo and a straight pipe affect each other.
+-- Responsibility: the turbo's spool-up and whistle with a straight pipe, and how much
+-- the turbo quiets the exhaust.
+--
+-- A turbine is driven by the pressure drop across it. With less pressure behind it the
+-- same gas does more work: with typical pressures (250 kPa in front, 125 kPa behind a
+-- stock exhaust, 108 kPa behind an open pipe) about 19 % more at full flow, and less
+-- at the low flow where a turbo spools up. The wastegate still holds the same boost,
+-- so the turbo comes in earlier and peak boost stays.
+-- The turbine's whistle leaves through the pipe, and no muffler takes it away any more.
+-- A small turbine sits tight in the gas stream and smooths the pulses more than a big one.
+
+local M = {}
+
+local upvalues = require("simpleTune/upvalues")
+
+local spoolGain = 0.12 -- more drive for the turbine when all back pressure is gone
+local whineGain = 0.35 -- louder turbine whistle
+local smallInertia, bigInertia = 0.08, 0.8 -- the game's "inertia" of small and big turbos
+
+local turbo      -- the game's turbo module, nil if none is fitted
+local driveCurve -- engine RPM -> how hard the exhaust drives the turbine; the game's own table
+local stockDrive -- the same values as the car came with
+local driveFactor = 1
+local whine      -- {source, volumePerAV, pitchPerAV}: the whistle's sound and how the game sets it
+local stockUpdateSounds
+local size = 0.5 -- 0 = small turbo, 1 = big
+
+local function readSize(device)
+  local name = (v.data[device.name] or {}).turbocharger
+  local inertia = name and v.data[name] and tonumber(v.data[name].inertia)
+  if not inertia or inertia <= 0 then return 0.5 end
+  local share = (math.log(inertia) - math.log(smallInertia)) / (math.log(bigInertia) - math.log(smallInertia))
+  return math.min(math.max(share, 0), 1)
+end
+
+function M.init(device)
+  turbo = nil
+  if not device.turbocharger or device.turbocharger.isExisting ~= true then return end
+  turbo = device.turbocharger
+  size = readSize(device)
+  -- The game keeps these to itself. If an update renames them, that effect is left out.
+  local data = upvalues.find(turbo.updateFixedStep, "turbo")
+  driveCurve = type(data) == "table" and type(data.turboExhaustCurve) == "table" and data.turboExhaustCurve or nil
+  stockDrive, driveFactor = {}, 1
+  local update = turbo.updateSounds
+  local source = upvalues.find(update, "turboWhineLoop")
+  local volume, pitch = upvalues.find(update, "turboWhineVolumePerAV"), upvalues.find(update, "turboWhinePitchPerAV")
+  whine = source and type(volume) == "number" and type(pitch) == "number" and {source = source, volumePerAV = volume, pitchPerAV = pitch} or nil
+end
+
+-- The curve can grow when the rev limit is raised (see boost.lua), so new values are
+-- taken as stock when they first show up.
+local function setDrive(factor)
+  if not driveCurve then return end
+  for rpm, value in pairs(driveCurve) do
+    if type(value) == "number" then
+      stockDrive[rpm] = stockDrive[rpm] or value / driveFactor
+      driveCurve[rpm] = stockDrive[rpm] * factor
+    end
+  end
+  driveFactor = factor
+end
+
+-- The game sets the whistle's volume every frame, so the louder one is set right after it.
+local function updateSounds(...)
+  stockUpdateSounds(...)
+  local speed = turbo.turboAV or 0
+  obj:setVolumePitch(whine.source, speed * whine.volumePerAV * (1 + whineGain), speed * whine.pitchPerAV)
+end
+
+local function setWhine(isLouder)
+  if not whine then return end
+  if isLouder and turbo.updateSounds ~= updateSounds then
+    stockUpdateSounds = turbo.updateSounds
+    turbo.updateSounds = updateSounds
+  elseif not isLouder and turbo.updateSounds == updateSounds then
+    turbo.updateSounds = stockUpdateSounds
+  end
+end
+
+function M.isFitted() return turbo ~= nil end
+
+-- 0 = small turbo, 1 = big.
+function M.getSize() return size end
+
+-- relief: 0 to 1, how much back pressure is gone (see exhaustFlow.lua)
+function M.apply(isStraight, relief)
+  if not turbo then return end
+  setDrive(isStraight and 1 + spoolGain * relief or 1)
+  setWhine(isStraight)
+end
+
+return M

@@ -1,0 +1,131 @@
+# SimpleTune
+
+A BeamNG.drive mod for engine swaps and simple tuning, in one in-game window (F4).
+
+**Version 0.18.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
+
+## Read this first: how this mod was made
+
+SimpleTune is **vibe coded**. Every line of code, every comment and every text in
+this repository, including this README, was written by an AI model:
+**Claude Fable 5.2** (`claude-fable-5-2`) by Anthropic, working in Claude Code.
+
+- The human author ([@Johkuuu](https://github.com/Johkuuu)) directed the work in plain
+  language: what to build, what to change, what felt wrong. The author did not write
+  the code and has not reviewed it line by line.
+- No human has done a code review. There are no automated tests.
+- Testing was done by the same AI model inside the running game: clicking through the
+  window, reading values back from the game and reading the game's log. That covers
+  whether a feature does what it was built to do. It covers much less of how things
+  feel to drive, and almost nothing of how they sound: the model cannot hear.
+- It was built over two days (17 and 18 December 2026) and tested on one PC, one
+  game version, with no other mods installed.
+
+Treat it as an experiment that works on the author's machine. It may break with a
+game update. Use it at your own risk and expect bugs.
+
+## What it does
+
+All of it works on the game's own vehicles and parts. The mod ships no models, sounds
+or vehicle files. It reads the game's vehicle files to find engines and parts.
+
+| Tab | What you can do |
+|---|---|
+| Engine Swap | Put any of the game's combustion engines into any car with a combustion engine. The game's vehicles are scanned once and cached (155 engines on 0.41). |
+| Parts & Boost | Fit the engine parts the game offers for that engine (turbo, supercharger, intake, ECU, internals, exhaust, radiator, oil pan, nitrous). Adds a Straight Pipe exhaust option. |
+| Drivetrain | Fit the car's own gearboxes, differentials and final drives. On electric cars also the motors. |
+| Tires & Grip | Tire type, wheels and tires, plus grip and pressure sliders. |
+| Suspension & Brakes | Stiffness, damping, sway bar and ride height per axle, brake force, brake balance, handbrake, presets (Comfort, Sport, Track, Drift, Off-road), and the car's own suspension and brake parts. |
+| Steering | The game's own wheel alignment settings (toe, camber, caster and so on) within the game's limits, and the car's own steering parts. |
+| Weight & Aero | Body weight, weight balance, downforce, air resistance, and the car's own body parts that matter for them. |
+| Quick Tune | Power, rev limit, limiter style (including Pop & Bang), boost, gearing, and an Indestructible engine option. Electric cars get their own set (power, motor braking, front/rear split). |
+| Presets | Save and load complete builds: engine, parts and all settings. |
+
+Every setting has a small info icon that explains it.
+
+Sliders work while driving. Changing a part or an alignment value rebuilds the car on
+the spot, which also repairs it.
+
+## Install
+
+1. Download this repository (Code → Download ZIP) or clone it.
+2. Put the folder into your BeamNG user folder under `mods/unpacked/`, so that you get
+   `mods/unpacked/simple_tune/lua/...`. The user folder is usually
+   `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current`.
+3. Start the game, load a map, press **F4**.
+
+The key can be changed in the game's controls (search for "SimpleTune").
+
+To remove it, delete the folder. The mod writes two files of its own outside it:
+`settings/simpleTune/setups.json` (your saved builds) and
+`temp/simpleTune/partsIndex.json` (the parts cache), both in the user folder.
+
+## What is simplified or made up
+
+Some effects are not taken from the game or from measurements. They are estimates the
+AI model chose, and they are stated here so nobody mistakes them for data.
+
+- **Straight Pipe power.** It gives back 60 % of the torque the fitted exhaust costs
+  in the game, never more than 10 %, and keeps a minimum loss. An engine without boost
+  loses 2 % at low revs. Typical result: about +2 % without a turbo, about +7 % with
+  one. The split and the limits are the model's choice, based on general knowledge,
+  not on sources that were looked up.
+- **Straight Pipe sound.** The pipe ends are opened and the game's exhaust equalizer
+  is changed. Loudness was measured by recording the PC's audio output. Nobody tuned
+  it by ear.
+- **Straight Pipe and turbo.** 12 % more turbine drive and a 35 % louder whistle.
+  Both numbers are estimates.
+- **Engine swaps.** The engine's data is replaced in memory when the car is built.
+  The engine's weight and looks do not change: the car keeps its original engine
+  model and mass. Cooling and gearing are adapted with simple rules.
+- **Suspension sliders.** They scale the car's springs, dampers and sway bars. The
+  height in centimetres is approximate.
+- **Body weight and balance.** Only part of the car's weight can be removed or moved
+  before the game's physics becomes unstable, so the range depends on the car.
+- **Downforce.** It is added as plain forces on the body, not as real aerodynamics.
+- **Presets on the Suspension tab** (including Drift) come from general setup
+  practice. They were checked for applying correctly, not for lap times or feel.
+
+## Known limits
+
+- Tested on BeamNG.drive 0.41.0.0 only. The mod uses internal game functions and data
+  that can change in any update. In a few places it reads the game's internal
+  variables through Lua's debug library, which is fragile.
+- Not tested with other mods, in multiplayer (BeamMP), in career mode or on modded
+  vehicles. Engines and parts from mods may or may not be picked up.
+- Most features were tested on a handful of vehicles each, mainly the ETK 800,
+  D-Series, SBR4, Covet, Piccolina and the electric SBR and Vivace variants. The
+  Steering tab was tested on seven vehicles.
+- Combustion engines cannot be swapped into electric cars or the other way round.
+- A build saved on one car model only carries the engine, its parts and the engine
+  tune to another model.
+- The game logs a warning that the mod's vehicle code is slow to load (about 0.2 s
+  per vehicle spawn).
+- Not covered by testing: long drives, crash damage with tuned parts, trailers, heavy
+  trucks with changed grip, how most changes feel on a wheel or controller.
+- Windows only as far as anyone knows. Nothing in it is knowingly Windows specific,
+  but it has never been run elsewhere.
+
+## Code layout
+
+About 8,000 lines of Lua in small files, one job each.
+
+- `lua/ge/extensions/simpleTune.lua` and `simpleTune/`: the game-side code. Scanning
+  and caching parts (`index/`), engine swaps (`swap/`), part lists (`parts/`), one
+  module per tab, and the window (`ui/`, Dear ImGui). A file named `*Tab.lua` in
+  `ui/` becomes a tab automatically.
+- `lua/vehicle/`: the code that runs inside each vehicle and changes the engine,
+  drivetrain, suspension, tires, weight, aero and exhaust while driving.
+- `lua/ge/extensions/core/input/actions/` and `settings/inputmaps/`: the F4 hotkey.
+- `scripts/simple_tune/modScript.lua`: loads the mod when the game starts.
+
+## License and credits
+
+MIT, see [LICENSE](LICENSE). The license was picked as a common default for open
+source; it covers this repository only.
+
+BeamNG.drive is a product of BeamNG GmbH. This mod is not made, endorsed or supported
+by BeamNG GmbH or by Anthropic. It contains no game files.
+
+Bug reports are welcome in the issues. Fixes will most likely also be written with an
+AI model.

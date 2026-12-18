@@ -1,0 +1,79 @@
+-- SimpleTune: adjusts the parts around a swapped engine so that it can be driven.
+-- Covers fuel type, shift points, rev limiter overshoot, and the torque that clutches,
+-- torque converters and lock-up clutches can hold.
+
+local M = {}
+
+local engineStats = require("simpleTune/swap/engineStats")
+
+local idleMargin = 1.15   -- never shift down or launch closer to idle than this
+local maxOvershoot = 0.04 -- of the redline, for soft rev limiters
+
+local controllerRPMKeys = {
+  "lowShiftDownRPM", "highShiftDownRPM", "lowShiftUpRPM", "highShiftUpRPM",
+  "clutchLaunchStartRPM", "clutchLaunchTargetRPM", "torqueConverterLockupRPM",
+  "cvtLowRPM", "cvtHighRPM"
+}
+local clutchRPMKeys = {"engageRPMStart", "engageRPMEnd"}
+
+local function scaleRPM(section, keys, factor, minRPM)
+  if type(section) ~= "table" then return end
+  local function scale(rpm)
+    if type(rpm) ~= "number" or rpm <= 0 then return rpm end -- 0 means "never shift"
+    return math.max(rpm * factor, minRPM)
+  end
+  for _, key in ipairs(keys) do
+    local value = section[key]
+    if type(value) == "table" then
+      for i, rpm in pairs(value) do value[i] = scale(rpm) end
+    else
+      section[key] = scale(value)
+    end
+  end
+end
+
+local function strengthen(section, key, factor)
+  if type(section) == "table" and tonumber(section[key]) then section[key] = section[key] * factor end
+end
+
+local function convertTanks(vehicle)
+  local engine = vehicle.mainEngine
+  local names = type(engine.energyStorage) == "table" and engine.energyStorage or {engine.energyStorage}
+  for _, tank in pairs(vehicle.energyStorage or {}) do
+    if type(tank) == "table" and tank.type == "fuelTank" and tableContains(names, tank.name) then
+      vehicle[tank.name] = vehicle[tank.name] or {}
+      vehicle[tank.name].energyType = engine.requiredEnergyType or "gasoline"
+    end
+  end
+end
+
+-- Dual-clutch gearboxes open the clutch 5% above the redline and then can't shift up.
+-- Truck engines with a soft rev limiter would go past that and get stuck in first gear.
+local function limitOvershoot(engine, redline)
+  if engine.revLimiterType ~= "soft" then return end
+  local overshoot = tonumber(engine.revLimiterSmoothOvershootRPM)
+  if overshoot then engine.revLimiterSmoothOvershootRPM = math.min(overshoot, redline * maxOvershoot) end
+end
+
+-- before holds the engineStats of the car's old engine.
+function M.apply(vehicle, before)
+  local after = engineStats.measure(vehicle)
+  local engine = vehicle.mainEngine
+
+  if before.redline and after.redline and before.redline > 0 then
+    local factor = after.redline / before.redline
+    local minRPM = (tonumber(engine.idleRPM) or 0) * idleMargin
+    scaleRPM(vehicle.vehicleController, controllerRPMKeys, factor, minRPM)
+    scaleRPM(vehicle.clutch, clutchRPMKeys, factor, minRPM)
+  end
+  if before.torque and after.torque and after.torque > before.torque then
+    local factor = after.torque / before.torque
+    strengthen(vehicle.torqueConverter, "lockupClutchTorque", factor)
+    strengthen(vehicle.torqueConverter, "converterTorque", factor)
+    strengthen(vehicle.clutch, "lockTorque", factor)
+  end
+  if after.redline then limitOvershoot(engine, after.redline) end
+  convertTanks(vehicle)
+end
+
+return M

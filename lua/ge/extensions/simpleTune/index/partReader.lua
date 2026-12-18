@@ -1,0 +1,99 @@
+-- SimpleTune: decides whether a JBeam part is an engine or a performance part
+-- and picks out the few details the mod needs. No file access here.
+
+local M = {}
+
+local enginePower = require("simpleTune/index/enginePower")
+
+local engineDevice = "mainEngine" -- every vanilla combustion engine uses this name
+local sectionPrefixes = {engineDevice, "turbocharger", "supercharger"}
+
+-- First match wins. "key" is looked up in the part's mainEngine section,
+-- "slot" is searched for in its slot type.
+local categoryRules = {
+  {category = "nitrous", key = "nitrousOxideInjection"},
+  {category = "internals", key = "$*maxTorqueRating"},
+  {category = "internals", key = "connectingRodDamageThreshold"},
+  {category = "ecu", key = "revLimiterRPM"},
+  {category = "intake", key = "torqueModIntake"},
+  {category = "exhaust", key = "torqueModExhaust"},
+  {category = "cooling", key = "radiatorArea"},
+  {category = "oilpan", key = "oilpanMaximumSafeG"},
+  {category = "nitrous", slot = "n2o"},
+  {category = "internals", slot = "internals"},
+  {category = "ecu", slot = "ecu"},
+  {category = "intake", slot = "intake"},
+  {category = "exhaust", slot = "header"},
+  {category = "exhaust", slot = "exhaust"},
+  {category = "exhaust", slot = "exhmanifold"},
+  {category = "cooling", slot = "cooler"},
+  {category = "cooling", slot = "radiator"},
+  {category = "cooling", slot = "radFan"},
+}
+
+local function getSlotTypes(part)
+  return type(part.slotType) == "table" and part.slotType or {part.slotType}
+end
+
+local function isEngine(part)
+  if type(part.powertrain) ~= "table" or type(part[engineDevice]) ~= "table" then return false end
+  for _, row in ipairs(part.powertrain) do
+    if type(row) == "table" and row[1] == "combustionEngine" and row[2] == engineDevice then return true end
+  end
+  return false
+end
+
+local function hasSection(part, prefix)
+  for section in pairs(part) do
+    if type(section) == "string" and section:sub(1, #prefix) == prefix then return true end
+  end
+  return false
+end
+
+local function affectsEngine(part)
+  for _, prefix in ipairs(sectionPrefixes) do
+    if hasSection(part, prefix) then return true end
+  end
+  return false
+end
+
+local function getCategory(part, slotTypes)
+  if hasSection(part, "turbocharger") then return "turbocharger" end
+  if hasSection(part, "supercharger") then return "supercharger" end
+  local engine = type(part[engineDevice]) == "table" and part[engineDevice] or {}
+  local slots = table.concat(slotTypes, " ")
+  for _, rule in ipairs(categoryRules) do
+    if rule.key and engine[rule.key] ~= nil then return rule.category end
+    if rule.slot and slots:find(rule.slot, 1, true) then return rule.category end
+  end
+  return "other"
+end
+
+-- Returns "engine" or "part" plus the index entry, or nil if not relevant.
+-- Part names repeat between vehicles, so an ID is always folder + part name.
+function M.read(partName, part, folder, filename)
+  if type(part) ~= "table" or not part.slotType or type(part.information) ~= "table" then return nil end
+  local entry = {
+    id = folder .. "/" .. partName,
+    folder = folder,
+    part = partName,
+    file = filename,
+    name = part.information.name,
+    slotTypes = getSlotTypes(part),
+  }
+
+  if isEngine(part) then
+    local engine = part[engineDevice]
+    local peaks = enginePower.getPeaks(engine) or {}
+    entry.torque = peaks.torque
+    entry.powerKW = peaks.powerKW
+    entry.maxRPM = engine.maxRPM or engine.maxPhysicalRPM
+    entry.fuel = engine.requiredEnergyType
+    return "engine", entry
+  elseif affectsEngine(part) then
+    entry.category = getCategory(part, entry.slotTypes)
+    return "part", entry
+  end
+end
+
+return M

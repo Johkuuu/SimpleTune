@@ -1,0 +1,167 @@
+-- SimpleTune: Presets tab. Saves complete builds under a name.
+
+local M = {}
+
+local ffi = require("ffi")
+local im = ui_imgui
+local readiness = require("simpleTune/ui/readiness")
+local texts = require("simpleTune/ui/partInfo").presetsTab
+local widgets = require("simpleTune/ui/widgets")
+
+M.id = "presets"
+M.title = "Presets"
+M.order = 40
+
+local nameLength = 48
+local nameText = im.ArrayChar(nameLength)
+local errorMessage
+local pendingDelete -- name waiting for a second click
+
+local function getName()
+  return ffi.string(nameText):match("^%s*(.-)%s*$")
+end
+
+local function save(name, state, settings)
+  local build = simpleTune_builds.getCurrent()
+  local saved = build and simpleTune_setups.save(name, state.info.displayName, settings, build)
+  errorMessage = not saved and "The build could not be saved. See the console for details." or nil
+end
+
+local function drawSave(state, settings)
+  im.SetNextItemWidth(220)
+  im.InputText("Name", nameText, nameLength)
+  im.SameLine()
+  local name = getName()
+  local label = name ~= "" and simpleTune_setups.exists(name) and "Overwrite" or "Save this build"
+  if widgets.button(label .. "###simpleTuneSave", name ~= "" and settings ~= nil) then save(name, state, settings) end
+  widgets.info(texts.save)
+  if errorMessage then widgets.errorText(errorMessage) end
+end
+
+local function describeTune(settings)
+  local text = string.format("%d%% power", (tonumber(settings.power) or 1) * 100)
+  if tonumber(settings.revLimit) then text = text .. string.format(", %d RPM", settings.revLimit) end
+  if tonumber(settings.regen) then text = text .. string.format(", %d%% motor braking", settings.regen * 100 + 0.5) end
+  if tonumber(settings.gearing) then text = text .. string.format(", %d%% gearing", settings.gearing * 100 + 0.5) end
+  if settings.indestructible then text = text .. ", indestructible" end
+  if settings.exhaust == "straight" then text = text .. ", straight pipe" end
+  return text
+end
+
+local function describeGrip(tires)
+  return string.format("front %.0f%%, rear %.0f%%", (tonumber(tires.gripFront) or 1) * 100, (tonumber(tires.gripRear) or 1) * 100)
+end
+
+-- Stock values are not saved, so only changed ones are listed.
+local function describeChassis(chassis)
+  local parts = {}
+  for _, entry in ipairs({{"stiffness", "stiffness", "%.0f%%"}, {"height", "height", "%+.0f cm"}}) do
+    local front, rear = tonumber(chassis[entry[1] .. "Front"]), tonumber(chassis[entry[1] .. "Rear"])
+    if front or rear then
+      local stock = entry[1] == "height" and 0 or 1
+      table.insert(parts, string.format("%s " .. entry[3] .. " / " .. entry[3], entry[2], (front or stock) * 100, (rear or stock) * 100))
+    end
+  end
+  if tonumber(chassis.brakeForce) then table.insert(parts, string.format("brakes %.0f%%", chassis.brakeForce * 100)) end
+  return #parts > 0 and table.concat(parts, ", ") or "changed"
+end
+
+local function describeBody(body)
+  local parts = {}
+  if tonumber(body.weight) then table.insert(parts, string.format("weight %.0f%%", body.weight * 100)) end
+  local front, rear = tonumber(body.downforceFront) or 0, tonumber(body.downforceRear) or 0
+  if front + rear > 0 then table.insert(parts, string.format("downforce %.0f / %.0f kg", front, rear)) end
+  if tonumber(body.drag) then table.insert(parts, string.format("air resistance %.0f%%", body.drag * 100)) end
+  return #parts > 0 and table.concat(parts, ", ") or "changed"
+end
+
+local function getTooltip(setup)
+  local lines = {"Engine: " .. tostring(setup.engine or "-")}
+  if setup.build then
+    table.insert(lines, 1, "Saved with: " .. tostring(setup.build.vehicleName))
+    for _, line in ipairs(setup.build.details or {}) do table.insert(lines, line) end
+  end
+  table.insert(lines, "Tune: " .. describeTune(setup.settings))
+  local tires = setup.build and setup.build.tires
+  if tires and not tableIsEmpty(tires) then table.insert(lines, "Grip: " .. describeGrip(tires)) end
+  local chassis = setup.build and setup.build.chassis
+  if chassis and not tableIsEmpty(chassis) then table.insert(lines, "Suspension: " .. describeChassis(chassis)) end
+  local alignment = setup.build and setup.build.alignment
+  if alignment and not tableIsEmpty(alignment) then table.insert(lines, "Wheel alignment: changed") end
+  local body = setup.build and setup.build.body
+  if body and not tableIsEmpty(body) then table.insert(lines, "Weight and aero: " .. describeBody(body)) end
+  return table.concat(lines, "\n")
+end
+
+local function getLoadHint(build)
+  if not simpleTune_builds.fitsCurrentDrive(build) then
+    return build.isElectric and "Saved with an electric car, so it only fits electric cars." or "Saved with a combustion engine, so it doesn't fit an electric car."
+  end
+  if build.isElectric and not simpleTune_builds.isForCurrentModel(build) then
+    return "Saved with another electric car: only the tune is used. This car keeps its motors and parts."
+  end
+  if simpleTune_builds.isForCurrentModel(build) then return "Fits the engine, all parts and the tune. Rebuilds the car on the spot." end
+  return "Saved with another car: swaps in the engine with its parts and tune.\nDrivetrain, tires, suspension, steering, weight, aero, radiator and nitrous stay as they are. Rebuilds the car on the spot."
+end
+
+local function drawLoadButtons(setup, canLoad)
+  if setup.build then
+    if widgets.button("Load##" .. setup.name, canLoad and simpleTune_builds.fitsCurrentDrive(setup.build)) then
+      errorMessage = simpleTune_builds.load(setup.build, setup.settings)
+    end
+    im.tooltip(getLoadHint(setup.build))
+    im.SameLine()
+  end
+  if widgets.button("Tune only##" .. setup.name, canLoad) then simpleTune_tuner.setEngine(setup.settings) end
+end
+
+local function drawDeleteButton(setup)
+  local isPending = pendingDelete == setup.name
+  if not im.Button((isPending and "Confirm" or "Delete") .. "###delete" .. setup.name) then return nil end
+  pendingDelete = not isPending and setup.name or nil
+  return isPending and setup.name or nil
+end
+
+-- Returns the name to delete once the player has confirmed it.
+local function drawRow(setup, canLoad)
+  im.TableNextColumn()
+  im.AlignTextToFramePadding()
+  im.TextUnformatted(setup.name)
+  local isHovered = im.IsItemHovered()
+  im.TableNextColumn()
+  im.TextUnformatted(tostring(setup.engine or "-"))
+  -- The text is only made when it is shown. The plain tooltip misreads "%".
+  if isHovered or im.IsItemHovered() then widgets.showTooltip(getTooltip(setup)) end
+  im.TableNextColumn()
+  drawLoadButtons(setup, canLoad)
+  im.SameLine()
+  return drawDeleteButton(setup)
+end
+
+function M.draw(state)
+  if not readiness.drawCatalogStatus() then return end
+  widgets.mutedText("A build is the whole car as you have set it up, saved under a name.")
+  local info = state.info
+  local blockReason = info and readiness.getBlockReason(info, true)
+  if blockReason then widgets.mutedText(blockReason) end
+  local settings = info and not blockReason and simpleTune_tuner.getSettings() or nil
+  drawSave(state, settings)
+  widgets.section("SAVED BUILDS", texts.list)
+
+  local setups = simpleTune_setups.getAll()
+  if #setups == 0 then
+    widgets.mutedText("No saved builds yet.")
+    return
+  end
+  if not im.BeginTable("simpleTuneSetups", 3, bit.bor(im.TableFlags_ScrollY, im.TableFlags_RowBg)) then return end
+  im.TableSetupColumn("Name", im.TableColumnFlags_WidthStretch, 1)
+  im.TableSetupColumn("Engine", im.TableColumnFlags_WidthStretch, 1)
+  im.TableSetupColumn("", im.TableColumnFlags_WidthFixed, 235 * im.uiscale[0])
+  im.TableHeadersRow()
+  local deleted
+  for _, setup in ipairs(setups) do deleted = drawRow(setup, settings ~= nil) or deleted end
+  im.EndTable()
+  if deleted then simpleTune_setups.remove(deleted) end
+end
+
+return M

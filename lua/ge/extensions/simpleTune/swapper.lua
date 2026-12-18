@@ -1,0 +1,87 @@
+-- SimpleTune: engine swaps.
+-- The chosen engine is stored in the vehicle's config, so it survives resets.
+-- The game calls onJbeamLoadingPhase1 each time it assembles a vehicle, and the
+-- engine data is replaced there, in memory. No game or vehicle file is changed.
+
+local M = {}
+
+local cooling = require("simpleTune/swap/cooling")
+local donorResolver = require("simpleTune/swap/donorResolver")
+local drivetrainMatch = require("simpleTune/swap/drivetrainMatch")
+local engineGraft = require("simpleTune/swap/engineGraft")
+local engineStats = require("simpleTune/swap/engineStats")
+local vehicleConfig = require("simpleTune/vehicleConfig")
+
+local logTag = "simpleTune"
+local resultKey = "simpleTuneSwap" -- our entry in the finished vehicle data
+
+local function hasCombustionEngine(vehicle)
+  if type(vehicle.mainEngine) ~= "table" then return false end
+  for _, device in pairs(vehicle.powertrain or {}) do
+    if type(device) == "table" and device.name == "mainEngine" then
+      return device.type == "combustionEngine"
+    end
+  end
+  return false
+end
+
+local function swapEngine(vehicle, request)
+  if not hasCombustionEngine(vehicle) then error("this vehicle has no combustion engine to replace") end
+  -- The donor is complete before the vehicle is touched, so a bad donor leaves it stock.
+  local donor = donorResolver.resolve(request.folder, request.part, request.parts)
+  local before = engineStats.measure(vehicle)
+  local oldEngine = vehicle.mainEngine
+  engineGraft.apply(vehicle, donor)
+
+  -- The new engine is in from here on, so a problem below is only worth a warning.
+  local ok, err = pcall(function()
+    cooling.apply(vehicle, oldEngine)
+    drivetrainMatch.apply(vehicle, before)
+  end)
+  if not ok then log("W", logTag, "Could not match the car to the engine: " .. tostring(err)) end
+end
+
+local function onJbeamLoadingPhase1(_, vehicleId, vehicle, _, config)
+  local entry = config[vehicleConfig.key]
+  local request = entry and entry.engine
+  if not request then return end
+
+  local ok, err = pcall(swapEngine, vehicle, request)
+  vehicle[resultKey] = {applied = ok, id = request.id, name = request.name}
+  if ok then
+    log("I", logTag, string.format("Vehicle %s now has engine %s", tostring(vehicleId), request.id))
+  else
+    log("E", logTag, string.format("Could not swap to engine %s: %s", tostring(request.id), tostring(err)))
+  end
+end
+
+local function setEngineRequest(vehicleId, request)
+  local entry = vehicleConfig.getEntry(vehicleId)
+  entry.engine = request
+  vehicleConfig.save(vehicleId, entry)
+end
+
+-- engine is an entry from simpleTune_catalog. The vehicle is rebuilt in place.
+local function swap(vehicleId, engine)
+  log("I", logTag, "Swapping to engine " .. engine.id)
+  setEngineRequest(vehicleId, {id = engine.id, folder = engine.folder, part = engine.part, name = engine.displayName})
+end
+
+local function restore(vehicleId)
+  log("I", logTag, "Restoring the original engine")
+  setEngineRequest(vehicleId, nil)
+end
+
+-- nil if the vehicle has its own engine, otherwise {applied, id, name}
+local function getSwap(vehicleId)
+  local data = vehicleId and core_vehicle_manager.getVehicleData(vehicleId)
+  return data and data.vdata and data.vdata[resultKey]
+end
+
+M.onJbeamLoadingPhase1 = onJbeamLoadingPhase1
+
+M.swap = swap
+M.restore = restore
+M.getSwap = getSwap
+
+return M

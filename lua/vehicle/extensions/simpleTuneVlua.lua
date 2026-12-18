@@ -1,0 +1,149 @@
+-- SimpleTune: vehicle-side module, runs inside each vehicle's own Lua VM.
+-- Responsibility: talk to GE Lua (simpleTune/bridge.lua): report the powertrain
+-- and pass settings on to the tuning modules in lua/vehicle/simpleTune/.
+
+local M = {}
+
+local logTag = "simpleTune"
+local body = require("simpleTune/body")
+local chassis = require("simpleTune/chassis")
+local tires = require("simpleTune/tires")
+local combustionTuning = require("simpleTune/tuning")
+local electricTuning = require("simpleTune/electricTuning")
+
+local liveInterval = 0.1 -- seconds between live updates
+
+local tuning = combustionTuning -- chosen when the vehicle is loaded
+local liveEnabled = false
+local liveTimer = 0
+
+-- Combustion engines are always called "mainEngine". Electric cars use other
+-- names, so fall back to whichever device drives the wheels.
+local function findEngine()
+  local engine = powertrain.getDevice("mainEngine")
+  if engine then return engine end
+
+  local devices = powertrain.getAllWheelPropulsionDevices()
+  table.sort(devices, function(a, b) return a.name < b.name end)
+  return devices[1]
+end
+
+local function findPartName(deviceName)
+  for _, row in pairs(v.data.powertrain or {}) do
+    if row.name == deviceName then return row.partOrigin end
+  end
+end
+
+local function isFitted(forcedInduction)
+  return forcedInduction ~= nil and forcedInduction.isExisting == true
+end
+
+local function collectInfo()
+  local engine = findEngine()
+  if not engine then return {hasEngine = false} end
+
+  return {
+    hasEngine = true,
+    deviceName = engine.name,
+    deviceType = engine.type,
+    partName = findPartName(engine.name),
+    maxRPM = engine.maxRPM,
+    hasTurbocharger = isFitted(engine.turbocharger),
+    hasSupercharger = isFitted(engine.supercharger),
+    stock = tuning.getStockInfo(), -- nil if the engine can't be tuned
+    tires = tires.getInfo(), -- nil if they could not be read
+    chassis = chassis.getInfo(),
+    body = body.getInfo()
+  }
+end
+
+local function sendToGE(hookName, data)
+  -- A hook is safe even if SimpleTune is no longer loaded on the GE side.
+  obj:queueGameEngineLua(string.format("extensions.hook(%q, %d, %s)", hookName, objectId, serialize(data)))
+end
+
+local function sendInfo()
+  local ok, result = pcall(collectInfo)
+  if not ok then
+    log("E", logTag, "Could not read the powertrain: " .. tostring(result))
+    result = {hasEngine = false}
+  end
+  sendToGE("onSimpleTuneInfo", result)
+end
+
+local function setLive(enabled)
+  liveEnabled = enabled == true
+  liveTimer = 0
+end
+
+-- settings: see simpleTune/tuner.lua on the GE side
+local function applyTune(settings)
+  tuning.apply(settings)
+end
+
+-- settings: see simpleTune/tireTuner.lua on the GE side
+local function applyTires(settings)
+  tires.apply(settings)
+end
+
+-- settings: see simpleTune/chassisTuner.lua on the GE side
+local function applyChassis(settings)
+  chassis.apply(settings)
+end
+
+-- settings: see simpleTune/bodyTuner.lua on the GE side
+local function applyBody(settings)
+  body.apply(settings)
+end
+
+local liveEngine -- found once, as looking it up ten times per second is wasteful
+
+local function updateGFX(dt)
+  tires.update(dt)
+  chassis.update(dt)
+  body.update(dt)
+  if tuning.update() then sendToGE("onSimpleTuneResult", tuning.getResult()) end
+  if not liveEnabled then return end
+
+  liveTimer = liveTimer + dt
+  if liveTimer < liveInterval then return end
+  liveTimer = 0
+
+  sendToGE("onSimpleTuneLive", {
+    rpm = electrics.values.rpm or 0,
+    boost = electrics.values.boost or 0,
+    isBroken = liveEngine ~= nil and liveEngine.isBroken == true
+  })
+end
+
+local function onExtensionLoaded()
+  local engine = findEngine()
+  liveEngine = engine
+  tuning = engine and engine.type == "electricMotor" and electricTuning or combustionTuning
+  local ok, err = pcall(function() tuning.init(engine) end)
+  if not ok then log("E", logTag, "This engine can't be tuned: " .. tostring(err)) end
+  chassis.init()
+  body.init()
+  ok, err = pcall(tires.init)
+  if not ok then log("E", logTag, "The tires could not be read: " .. tostring(err)) end
+end
+
+local function onReset()
+  tuning.onReset()
+  tires.onReset()
+  chassis.onReset()
+  body.onReset()
+end
+
+M.onExtensionLoaded = onExtensionLoaded
+M.onReset = onReset
+M.updateGFX = updateGFX
+
+M.sendInfo = sendInfo
+M.setLive = setLive
+M.applyTune = applyTune
+M.applyTires = applyTires
+M.applyChassis = applyChassis
+M.applyBody = applyBody
+
+return M

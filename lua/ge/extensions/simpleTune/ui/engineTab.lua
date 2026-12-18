@@ -1,0 +1,133 @@
+-- SimpleTune: Engine Swap tab. Lists every engine in the catalog and swaps to the chosen one.
+
+local M = {}
+
+local ffi = require("ffi")
+local im = ui_imgui
+local readiness = require("simpleTune/ui/readiness")
+local texts = require("simpleTune/ui/partInfo").engineTab
+local widgets = require("simpleTune/ui/widgets")
+
+M.id = "engine"
+M.title = "Engine Swap"
+M.order = 10
+
+local kwToHp = 1.35962
+local tableFlags = bit.bor(im.TableFlags_ScrollY, im.TableFlags_RowBg, im.TableFlags_BordersInnerV, im.TableFlags_Resizable)
+
+local searchText = im.ArrayChar(64)
+local showTraffic = false
+local selected -- the chosen catalog entry
+
+-- The list has hundreds of engines, so the work is done once and not every frame:
+-- the matching engines are found again only when the search changes, each row's
+-- texts are made once, and only the rows that are in view get drawn.
+local matches, matchedFor = {}, {}
+local rowTexts = setmetatable({}, {__mode = "k"}) -- engine -> {label, power, torque}
+
+local function isVisible(engine, search)
+  if engine.isDuplicate then return false end
+  if engine.isTraffic and not showTraffic then return false end
+  if search == "" then return true end
+  return (engine.vehicleName .. " " .. engine.displayName):lower():find(search, 1, true) ~= nil
+end
+
+local function findMatches(engines)
+  local search = ffi.string(searchText):lower()
+  local isSame = matchedFor.engines == engines and matchedFor.count == #engines
+    and matchedFor.search == search and matchedFor.showTraffic == showTraffic
+  if isSame then return matches end
+  matchedFor.engines, matchedFor.count, matchedFor.search, matchedFor.showTraffic = engines, #engines, search, showTraffic
+  matches = {}
+  for _, engine in ipairs(engines) do
+    if isVisible(engine, search) then table.insert(matches, engine) end
+  end
+  return matches
+end
+
+local function getRowTexts(engine)
+  local texts = rowTexts[engine]
+  if not texts then
+    texts = {
+      label = engine.displayName .. "##" .. engine.id,
+      power = engine.powerKW and string.format("%d hp", engine.powerKW * kwToHp) or "-",
+      torque = engine.torque and string.format("%d Nm", engine.torque) or "-"
+    }
+    rowTexts[engine] = texts
+  end
+  return texts
+end
+
+local function drawRow(engine)
+  local texts = getRowTexts(engine)
+  im.TableNextColumn()
+  if im.Selectable1(texts.label, selected == engine, im.SelectableFlags_SpanAllColumns) then selected = engine end
+  if im.IsItemHovered() then
+    widgets.showTooltip(string.format("%s\n%s\nRedline: %d RPM", engine.displayName, engine.vehicleName, engine.maxRPM or 0))
+  end
+  im.TableNextColumn()
+  im.TextUnformatted(engine.vehicleName)
+  im.TableNextColumn()
+  im.TextUnformatted(texts.power)
+  im.TableNextColumn()
+  im.TextUnformatted(texts.torque)
+  im.TableNextColumn()
+  im.TextUnformatted(engine.fuel or "-")
+end
+
+local function drawTable(engines)
+  if not im.BeginTable("simpleTuneEngines", 5, tableFlags) then return end
+  im.TableSetupScrollFreeze(0, 1)
+  im.TableSetupColumn("Engine", im.TableColumnFlags_WidthStretch, 3)
+  im.TableSetupColumn("From", im.TableColumnFlags_WidthStretch, 3)
+  im.TableSetupColumn("Power", im.TableColumnFlags_WidthStretch, 1)
+  im.TableSetupColumn("Torque", im.TableColumnFlags_WidthStretch, 1.1)
+  im.TableSetupColumn("Fuel", im.TableColumnFlags_WidthStretch, 1.1)
+  im.TableHeadersRow()
+  local shown = findMatches(engines)
+  local clipper = im.ImGuiListClipper()
+  im.ImGuiListClipper_Begin(clipper, #shown)
+  while im.ImGuiListClipper_Step(clipper) do
+    for i = clipper.DisplayStart + 1, clipper.DisplayEnd do drawRow(shown[i]) end
+  end
+  im.EndTable()
+end
+
+local function drawActions(state)
+  local info = state.info
+  local swap = info and info.swap
+  local reason = readiness.getBlockReason(info)
+  if reason then
+    widgets.mutedText(reason)
+    return
+  end
+
+  if widgets.button("Swap engine", selected ~= nil and not (swap and swap.id == selected.id)) then
+    simpleTune_swapper.swap(state.vehicleId, selected)
+  end
+  im.SameLine()
+  if widgets.button("Restore original", swap ~= nil) then
+    simpleTune_swapper.restore(state.vehicleId)
+  end
+  widgets.info(texts.swap)
+  if swap and not swap.applied then
+    widgets.errorText("The swap didn't work, so the original engine is fitted. See the console for details.")
+  end
+end
+
+function M.draw(state)
+  if not readiness.drawCatalogStatus() then return end
+
+  im.SetNextItemWidth(200)
+  im.InputText("Search", searchText, 64)
+  widgets.info(texts.search)
+  im.SameLine()
+  local traffic = widgets.checkbox("Traffic versions", showTraffic, texts.traffic)
+  if traffic ~= nil then showTraffic = traffic end
+  widgets.mutedText("Power is shown without turbo, supercharger or upgrades. Swapping rebuilds the car on the spot.")
+  widgets.labelValue("Selected:", selected and selected.displayName .. " (" .. selected.vehicleName .. ")" or "none")
+  drawActions(state)
+  drawTable(simpleTune_catalog.getEngines())
+end
+
+return M

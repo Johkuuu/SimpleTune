@@ -1,0 +1,146 @@
+-- SimpleTune (vehicle side): boost pressure.
+-- Responsibility: read and change turbo and supercharger pressure (in PSI).
+
+local M = {}
+
+local min, max, floor, sqrt = math.min, math.max, math.floor, math.sqrt
+local upvalues = require("simpleTune/upvalues")
+
+local rpmToAV = math.pi / 30
+local pascalPerPSI = 6894.757
+local powerPerPSI = 0.0000087 * pascalPerPSI -- the game's rule: 1 PSI is about 6% more torque
+local superchargerRange = 0.5 -- adjustable from 50% to 150% of the stock pressure
+
+local engine
+local turbo        -- {stock, min, max, value, halfRange, isOffset, curves, data, engineRPM, maxTurboRPM, getTorqueCoefs}, nil if not fitted
+local supercharger -- {stock, min, max, factor, lossPerRPM, getTorqueCoefs}, nil if not fitted
+
+local function getData(kind)
+  local name = (v.data[engine.name] or {})[kind]
+  return name and v.data[name] or {}
+end
+
+local function findPeak(points, column)
+  local peak = 0
+  for _, point in pairs(points or {}) do
+    peak = max(peak, type(point) == "table" and tonumber(point[column]) or 0)
+  end
+  return peak
+end
+
+-- What the dyno should expect at a given RPM. The game's own version doesn't know
+-- about the changed boost or rev limit. Like the game, it expects the wastegate to
+-- settle in the middle of its range, which is half a range below the limit.
+local function getTurboCoefs()
+  local data, curves = turbo.data, turbo.curves
+  local coefs = {}
+  for rpm in pairs(engine.torqueCurve) do
+    if type(rpm) == "number" and rpm < engine.maxRPM then
+      local drive = 0.9 * min(rpm / turbo.engineRPM, 1) * (curves.turboExhaustCurve[rpm] or 1) * (data.maxExhaustPower or 1)
+      local turboAV = sqrt(max(drive - (data.frictionCoef or 0.01), 0) / (data.backPressureCoef or 0.0005))
+      local turboRPM = floor(min(turboAV / rpmToAV, turbo.maxTurboRPM))
+      local pressure = min(curves.turboPressureCurve[turboRPM] or 0, max(turbo.value - turbo.halfRange, 0))
+      coefs[rpm] = 1 + powerPerPSI * pressure * (curves.turboEfficiencyCurve[rpm] or 0)
+    end
+  end
+  return coefs
+end
+
+-- Same for the supercharger: only the pressure part changes, not what it costs to drive it.
+local function getSuperchargerCoefs()
+  local coefs = supercharger.getTorqueCoefs()
+  for key, coef in pairs(coefs) do
+    local gain = coef - 1 + supercharger.lossPerRPM * (key - 1)
+    if coef ~= 1 then coefs[key] = coef + gain * (supercharger.factor - 1) end
+  end
+  return coefs
+end
+
+local function initTurbo(device)
+  local data = getData("turbocharger")
+  local target = electrics.values.turboBoostMax or 0
+  local peak = findPeak(data.pressurePSI, 2)
+  if peak <= 0 then return nil end
+  local wastegateRange = upvalues.find(device.turbocharger.getTorqueCoefs, "maxWastegateRange") -- in pascal
+  return {
+    stock = target, min = 0, max = max(peak, target), value = target,
+    halfRange = type(wastegateRange) == "number" and wastegateRange * 0.5 / pascalPerPSI or 0,
+    data = data, engineRPM = device.maxRPM, maxTurboRPM = findPeak(data.pressurePSI, 1),
+    curves = upvalues.find(device.turbocharger.updateFixedStep, "turbo"),
+    getTorqueCoefs = device.turbocharger.getTorqueCoefs
+  }
+end
+
+local function initSupercharger(device)
+  local data = getData("supercharger")
+  local target = electrics.values.superchargerBoostMax or 0
+  if target <= 0 then return nil end
+  return {
+    stock = target, min = target * (1 - superchargerRange), max = target * (1 + superchargerRange), factor = 1,
+    lossPerRPM = (data.crankLossPer1kRPM or 5) * 0.001 * (data.gearRatio or 1),
+    getTorqueCoefs = device.supercharger.getTorqueCoefs
+  }
+end
+
+function M.init(device)
+  engine = device
+  turbo = device.turbocharger.isExisting and initTurbo(device) or nil
+  supercharger = device.supercharger.isExisting and initSupercharger(device) or nil
+end
+
+-- The turbo's engine curves end a bit above the stock redline. Without this the
+-- boost would vanish as soon as a raised rev limit goes past that.
+local function extendTurboCurves(limitRPM)
+  for _, name in ipairs({"turboExhaustCurve", "turboEfficiencyCurve"}) do
+    local curve = turbo.curves[name]
+    local last = #curve
+    for rpm = last + 1, floor(limitRPM * 1.1) do curve[rpm] = curve[last] end
+  end
+end
+
+local function applyTurbo(pressure, limitRPM)
+  turbo.value = pressure and min(max(pressure, turbo.min), turbo.max) or turbo.stock
+  -- Drive modes use the same offset, so it is only touched when the boost is tuned.
+  if turbo.value ~= turbo.stock or turbo.isOffset then
+    engine.turbocharger.setWastegateOffset(turbo.value - turbo.stock)
+    turbo.isOffset = turbo.value ~= turbo.stock
+  end
+  electrics.values.turboBoostMax = turbo.value
+  if not turbo.curves then return end
+  extendTurboCurves(limitRPM)
+  local isStock = turbo.value == turbo.stock and limitRPM <= turbo.engineRPM
+  engine.turbocharger.getTorqueCoefs = isStock and turbo.getTorqueCoefs or getTurboCoefs
+end
+
+-- The supercharger has no boost setting, but its wear and damage factor scales
+-- the pressure. Existing damage is kept.
+local function applySupercharger(pressure)
+  local _, condition = engine.supercharger.getPartCondition()
+  local health = (condition and condition.damagePressureCoef or 1) / supercharger.factor
+  local value = pressure and min(max(pressure, supercharger.min), supercharger.max) or supercharger.stock
+  supercharger.factor = value / supercharger.stock
+  engine.supercharger.setPartCondition(0, {damagePressureCoef = health * supercharger.factor})
+  engine.supercharger.getTorqueCoefs = supercharger.factor == 1 and supercharger.getTorqueCoefs or getSuperchargerCoefs
+  electrics.values.superchargerBoostMax = value
+end
+
+-- Pressures are in PSI, nil means stock.
+function M.apply(turboPSI, superchargerPSI, limitRPM)
+  if turbo then applyTurbo(turboPSI, limitRPM) end
+  if supercharger then applySupercharger(superchargerPSI) end
+end
+
+-- A vehicle reset puts the supercharger's factor back to 1.
+function M.onReset()
+  if supercharger then supercharger.factor = 1 end
+end
+
+local function describe(source)
+  return source and {stock = source.stock, min = source.min, max = source.max}
+end
+
+function M.getRanges()
+  return {turbo = describe(turbo), supercharger = describe(supercharger)}
+end
+
+return M

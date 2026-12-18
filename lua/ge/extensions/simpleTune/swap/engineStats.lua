@@ -1,0 +1,43 @@
+-- SimpleTune: key figures of the engine in a vehicle, used to compare two engines.
+-- Torque and power are rough peaks including boost, not exact figures.
+
+local M = {}
+
+local enginePower = require("simpleTune/index/enginePower")
+
+local torquePerPSI = 0.06 -- extra torque per PSI of boost, from the game's turbocharger.lua
+
+local function getMaxBoost(vehicle, engine)
+  local turbo = engine.turbocharger and vehicle[engine.turbocharger]
+  local boost = 0
+  for _, row in ipairs(type(turbo) == "table" and turbo.pressurePSI or {}) do
+    boost = math.max(boost, tonumber(row[2]) or 0)
+  end
+  local supercharger = engine.supercharger and vehicle[engine.supercharger]
+  if type(supercharger) == "table" then
+    local blowerRPM = (tonumber(engine.maxRPM) or 0) * (tonumber(supercharger.gearRatio) or 1)
+    boost = boost + (tonumber(supercharger.pressurePSIPer1kRPM) or 0) * blowerRPM / 1000
+  end
+  return boost
+end
+
+-- The rev limiter, not maxRPM, decides the usable range (see combustionEngine.lua).
+local function getRedline(engine)
+  if engine.hasRevLimiter == false then return tonumber(engine.maxRPM) end
+  return tonumber(engine.revLimiterRPM) or tonumber(engine.maxRPM)
+end
+
+-- torque and powerKW are missing if the torque curve can't be read.
+function M.measure(vehicle)
+  local engine = vehicle.mainEngine
+  local stats = {redline = getRedline(engine)}
+  local peaks = enginePower.getPeaks(engine)
+  if peaks then
+    local boostFactor = 1 + torquePerPSI * getMaxBoost(vehicle, engine)
+    stats.torque = peaks.torque * boostFactor
+    stats.powerKW = peaks.powerKW * boostFactor
+  end
+  return stats
+end
+
+return M

@@ -1,0 +1,108 @@
+-- SimpleTune (vehicle side): runs a group of modules that change the car while driving.
+-- Responsibility: pass the settings on to the modules, also after a reset.
+--
+-- A module has init(), getInfo() and apply(settings), and may have update(dt), which
+-- is called every frame once the car has settings.
+
+local M = {}
+
+local logTag = "simpleTune"
+local shortestSettleTime = 1.5 -- seconds
+local settleMargin = 0.2
+
+-- The game tightens each spring over its own time after a spawn or reset.
+local function findSettleTime()
+  local longest = 0
+  for _, beam in pairs(v.data.beams or {}) do
+    local time = beam.beamPrecompressionTime
+    if type(time) == "number" and time > longest then longest = time end
+  end
+  return math.max(shortestSettleTime, longest + settleMargin)
+end
+
+-- modules: name -> module
+function M.new(modules)
+  local runner = {}
+  local settings       -- last settings received
+  local isPending = false
+  local settleTimer = 0 -- seconds until the settings are applied once more
+  local broken = {}    -- names of modules that can't be used with this vehicle
+  local settleTime = shortestSettleTime
+  local updaters = {}  -- list of {name, update}, so that the frame loop creates nothing
+  for name, module in pairs(modules) do
+    if module.update then table.insert(updaters, {name, module.update}) end
+  end
+
+  local function reportBroken(name, functionName, err)
+    broken[name] = true
+    log("E", logTag, string.format("Module '%s' failed in %s: %s", name, functionName, tostring(err)))
+  end
+
+  -- One broken module must not stop the others.
+  local function callAll(functionName, ...)
+    local results = {}
+    for name, module in pairs(modules) do
+      if module[functionName] and not broken[name] then
+        local ok, result = pcall(module[functionName], ...)
+        if not ok then
+          reportBroken(name, functionName, result)
+        elseif result then
+          table.insert(results, result)
+        end
+      end
+    end
+    return results
+  end
+
+  -- Must run before anything is changed.
+  function runner.init()
+    callAll("init")
+    local ok, time = pcall(findSettleTime)
+    if ok then settleTime = time end
+  end
+
+  -- Returns what all modules report, in one table.
+  function runner.getInfo()
+    local info = {}
+    for _, part in ipairs(callAll("getInfo")) do tableMerge(info, part) end
+    return info
+  end
+
+  -- After a spawn or reset the game tightens some springs over a second or so and would
+  -- overwrite the settings, so they are always applied a second time once that is over.
+  local function schedule()
+    isPending = settings ~= nil
+    if isPending then settleTimer = settleTime end
+  end
+
+  -- Settings are applied on the next frame. An untouched vehicle is left alone.
+  function runner.apply(newSettings)
+    if settings or not tableIsEmpty(newSettings) then settings = newSettings end
+    schedule()
+  end
+
+  runner.onReset = schedule
+
+  function runner.update(dt)
+    if not settings then return end
+    if settleTimer > 0 then
+      settleTimer = settleTimer - dt
+      isPending = isPending or settleTimer <= 0
+    end
+    if isPending then
+      isPending = false
+      callAll("apply", settings)
+    end
+    for i = 1, #updaters do
+      local updater = updaters[i]
+      if not broken[updater[1]] then
+        local ok, err = pcall(updater[2], dt)
+        if not ok then reportBroken(updater[1], "update", err) end
+      end
+    end
+  end
+
+  return runner
+end
+
+return M

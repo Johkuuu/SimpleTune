@@ -1,0 +1,98 @@
+-- SimpleTune: Parts & Boost tab. One dropdown per slot of the current engine.
+
+local M = {}
+
+local im = ui_imgui
+local exhaustOption = require("simpleTune/parts/exhaustOption")
+local readiness = require("simpleTune/ui/readiness")
+local slotTable = require("simpleTune/ui/slotTable")
+local warnings = require("simpleTune/ui/warnings")
+local partInfo = require("simpleTune/ui/partInfo")
+local widgets = require("simpleTune/ui/widgets")
+
+M.id = "parts"
+M.title = "Parts & Boost"
+M.order = 20
+
+local texts, slotInfo = partInfo.partsTab, partInfo.engine
+
+local function getInfo(slot)
+  if slot.kinds.supercharger and slot.kinds.turbocharger then return slotInfo.forcedInduction end
+  return slotInfo[slot.category]
+end
+
+local function canHaveBoost(slots)
+  for _, slot in ipairs(slots) do
+    if slot.kinds.turbocharger or slot.kinds.supercharger then return true end
+  end
+  return false
+end
+
+local function drawOutput(info)
+  local stock = info.stock
+  if not stock then return end
+  widgets.labelValue("Output with these parts:", widgets.formatPeaks(stock))
+  if stock.nitrousPower > 0.5 then
+    im.SameLine()
+    im.TextUnformatted(string.format("(+%.0f hp with nitrous)", stock.nitrousPower))
+  end
+  widgets.info(texts.output)
+end
+
+local function drawLastChange()
+  local change = simpleTune_parts.getLastChange()
+  if not change then return end
+  im.SameLine()
+  widgets.labelValue("  Last change:", string.format("%+.0f hp", change.after - change.before))
+  im.tooltip(change.name)
+  widgets.info(texts.lastChange)
+end
+
+local function findSlotLabel(slots, category)
+  for _, slot in ipairs(slots) do
+    if slot.category == category then return slot.label end
+  end
+end
+
+local function drawWarnings(state, slots)
+  if not state.info.stock then return end
+  warnings.drawBroken(state)
+  local label = findSlotLabel(slots, "internals")
+  warnings.drawTorque(state, label and " Choose a stronger " .. label .. ", or turn on Indestructible engine in Quick Tune.")
+end
+
+function M.draw(state)
+  if not readiness.drawCatalogStatus() then return end
+  local reason = readiness.getBlockReason(state.info)
+  if reason then
+    widgets.mutedText(reason)
+    return
+  end
+  local slots = simpleTune_parts.getSlots()
+  if not slots then
+    widgets.errorText("The parts could not be read. See the console for details.")
+    return
+  end
+
+  slots = exhaustOption.addTo(slots) -- with the straight pipe
+  drawOutput(state.info)
+  if #slots == 0 then
+    widgets.mutedText("The game has no other parts for this engine.")
+    return
+  end
+  local hasChangedParts = simpleTune_parts.hasChanges()
+  if widgets.button("Restore original parts", hasChangedParts or exhaustOption.isStraight()) then
+    exhaustOption.remove()
+    if hasChangedParts then simpleTune_parts.restoreOriginals() end
+    return
+  end
+  widgets.info(texts.restore)
+  drawLastChange()
+  widgets.mutedText(canHaveBoost(slots) and "Choosing a part rebuilds the car on the spot."
+    or "Choosing a part rebuilds the car on the spot. No turbo or supercharger is made for this engine.")
+  drawWarnings(state, slots)
+  local slot, option = slotTable.draw("simpleTuneParts", slots, getInfo)
+  if slot then exhaustOption.pick(slot, option) end
+end
+
+return M

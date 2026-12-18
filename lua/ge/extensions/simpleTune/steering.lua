@@ -104,13 +104,23 @@ function M.getAlignmentValues()
   return values
 end
 
--- The config variables for a build that is about to be fitted. Its values are not
--- checked here: the game limits them itself and skips those the new parts don't have.
+-- The config variables for a build that is about to be fitted. Settings the car has
+-- now are limited to their range. The build's parts can bring settings this car
+-- doesn't have yet: those are passed on if they look like a tuning variable, and the
+-- game skips the ones its new parts don't have.
 function M.getVarsWith(vehicleId, values)
-  local vars = alignment.merge(vehicleId, getView().settings, {}, true)
-  for name, value in pairs(values or {}) do
-    if type(name) == "string" and tonumber(value) then vars[name] = tonumber(value) end
+  local settings = getView().settings
+  local known, own, others = {}, {}, {}
+  for _, setting in ipairs(settings) do known[setting.name] = true end
+  for name, value in pairs(type(values) == "table" and values or {}) do
+    value = tonumber(value)
+    if type(name) == "string" and value and value == value then
+      if known[name] then own[name] = value
+      elseif name:match("^%$[%w_]+$") then others[name] = value end
+    end
   end
+  local vars = alignment.merge(vehicleId, settings, own, true)
+  for name, value in pairs(others) do vars[name] = value end
   return vars
 end
 

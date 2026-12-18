@@ -1,8 +1,13 @@
 -- SimpleTune: the player's saved setups.
 -- Responsibility: keep the list of named setups in a JSON file.
 
+-- File: {schemaVersion, setups = {...}}. Before version 0.18.2 it was the bare list.
+
 local M = {}
 
+local setupCheck = require("simpleTune/setupCheck")
+
+local schemaVersion = 1 -- raise this when a setup's layout changes in a way older versions can't read
 local logTag = "simpleTune"
 local setupsFile = "/settings/simpleTune/setups.json"
 local backupFile = "/settings/simpleTune/setups_unreadable.json"
@@ -20,19 +25,31 @@ local function load()
     log("W", logTag, "Could not read the saved setups" .. (copied and ". A copy was kept as " .. backupFile or ""))
     return
   end
-  for _, setup in ipairs(data) do
-    if type(setup) == "table" and type(setup.name) == "string" and type(setup.settings) == "table" then
-      if type(setup.build) ~= "table" then setup.build = nil end -- edited by hand or damaged
+  if (tonumber(data.schemaVersion) or 0) > schemaVersion then
+    log("W", logTag, "The saved setups come from a newer SimpleTune. Some of their details may not be used")
+  end
+  for _, saved in ipairs(type(data.setups) == "table" and data.setups or data) do
+    local setup, lostBuild = setupCheck.clean(saved)
+    if not setup then
+      log("W", logTag, "Skipping a saved setup that can't be read")
+    else
+      if lostBuild then log("W", logTag, "The setup '" .. setup.name .. "' has a damaged build, so only its tune is kept") end
       table.insert(setups, setup)
     end
   end
 end
 
-local function store()
-  table.sort(setups, function(a, b) return a.name:lower() < b.name:lower() end)
+-- Takes over the new list only if it could be written, so that the game never
+-- shows something the file doesn't have.
+local function store(newSetups)
+  table.sort(newSetups, function(a, b) return a.name:lower() < b.name:lower() end)
   -- Written to a temporary file first, so that a crash can't leave half a file.
-  local ok, saved = pcall(jsonWriteFile, setupsFile, setups, true, nil, true)
-  if ok and saved then return true end
+  local data = {schemaVersion = schemaVersion, setups = newSetups}
+  local ok, saved = pcall(jsonWriteFile, setupsFile, data, true, nil, true)
+  if ok and saved then
+    setups = newSetups
+    return true
+  end
   log("E", logTag, "Could not save the setups")
   return false
 end
@@ -52,15 +69,18 @@ end
 local function save(name, engineName, settings, build)
   local setup = {name = name, engine = engineName, settings = deepcopy(settings), build = build}
   local index = find(name)
-  if index then setups[index] = setup else table.insert(setups, setup) end
-  return store()
+  local newSetups = shallowcopy(setups)
+  if index then newSetups[index] = setup else table.insert(newSetups, setup) end
+  return store(newSetups)
 end
 
+-- Returns false if the file can't be written.
 local function remove(name)
   local index = find(name)
-  if not index then return end
-  table.remove(setups, index)
-  store()
+  if not index then return true end
+  local newSetups = shallowcopy(setups)
+  table.remove(newSetups, index)
+  return store(newSetups)
 end
 
 M.getAll = getAll

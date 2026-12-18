@@ -67,7 +67,7 @@ local function drawAlignment(settings)
   im.SameLine()
   widgets.mutedText("Letting go of a slider rebuilds the car on the spot.")
   local secondColumn = math.floor(im.GetContentRegionAvailWidth() / 2)
-  local width = math.max(secondColumn - labelWidth * im.uiscale[0], narrowestSlider)
+  local width = math.max(secondColumn - labelWidth * im.uiscale[0], narrowestSlider * im.uiscale[0])
   drawRows(settings, secondColumn, width)
   -- The car is rebuilt once, when the player lets go, not on every step of a drag.
   if not im.IsMouseDown(0) then simpleTune_steering.commit() end

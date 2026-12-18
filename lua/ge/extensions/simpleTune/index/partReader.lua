@@ -87,7 +87,7 @@ function M.read(partName, part, folder, filename)
     local peaks = enginePower.getPeaks(engine) or {}
     entry.torque = peaks.torque
     entry.powerKW = peaks.powerKW
-    entry.maxRPM = engine.maxRPM or engine.maxPhysicalRPM
+    entry.maxRPM = tonumber(engine.maxRPM) or tonumber(engine.maxPhysicalRPM) -- nil if it is not a plain number
     entry.fuel = engine.requiredEnergyType
     return "engine", entry
   elseif affectsEngine(part) then

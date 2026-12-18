@@ -1,5 +1,5 @@
 -- SimpleTune: saves the parts index as JSON, so the files are only scanned once
--- per game version.
+-- per game version and mod version.
 
 local M = {}
 
@@ -7,8 +7,10 @@ local logTag = "simpleTune"
 local cacheFile = "/temp/simpleTune/partsIndex.json"
 local formatVersion = 2 -- raise this whenever the index layout changes
 
+-- A new mod version can sort parts differently, so it gets a fresh scan as well.
 local function getKey()
-  return string.format("%d|%s|%s", formatVersion, tostring(beamng_version), tostring(beamng_buildnumber))
+  local modVersion = simpleTune and simpleTune.version
+  return string.format("%d|%s|%s|%s", formatVersion, tostring(beamng_version), tostring(beamng_buildnumber), tostring(modVersion))
 end
 
 -- Returns nil if there is no cache or it is out of date.

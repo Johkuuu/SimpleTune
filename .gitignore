@@ -1,0 +1,15 @@
+# Local tooling
+.claude/
+.vscode/
+.idea/
+
+# Packed copies of the mod
+*.zip
+
+# OS and editor leftovers
+Thumbs.db
+desktop.ini
+.DS_Store
+*.swp
+*.bak
+*.tmp

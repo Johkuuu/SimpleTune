@@ -22,7 +22,7 @@ end
 -- The two columns share the width of the window.
 function M.drawRow(tuner, ranges, left, right)
   local secondColumn = math.floor(im.GetContentRegionAvailWidth() / 2)
-  local width = math.max(secondColumn - labelWidth * im.uiscale[0], narrowestSlider)
+  local width = math.max(secondColumn - labelWidth * im.uiscale[0], narrowestSlider * im.uiscale[0])
   local hasLeft = left and ranges[left.name]
   if hasLeft then drawSlider(tuner, left, ranges[left.name], width) end
   if not right or not ranges[right.name] then return end

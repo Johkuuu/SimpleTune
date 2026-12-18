@@ -47,7 +47,8 @@ local styleColors = {
   TableRowBg = "clear", TableRowBgAlt = "stripe", TextSelectedBg = "purpleSoft", NavHighlight = "cyan"
 }
 
--- A number is a single value, a table is a horizontal and a vertical one.
+-- At the game's normal UI scale. A number is a single value, a table is a horizontal
+-- and a vertical one.
 local styleSizes = {
   WindowRounding = 10, ChildRounding = 8, FrameRounding = 6, PopupRounding = 8, GrabRounding = 5, ScrollbarRounding = 8,
   WindowBorderSize = 0, ChildBorderSize = 0, ScrollbarSize = 11, GrabMinSize = 12,
@@ -55,24 +56,29 @@ local styleSizes = {
 }
 
 local pushedColors, pushedSizes -- lists of {id, value}, made on first use
+local preparedScale -- the UI scale the sizes were made for
 M.u32 = {} -- color name -> packed color for the draw list functions
 
-local function prepare()
-  pushedColors, pushedSizes = {}, {}
+local function prepare(scale)
+  pushedColors, pushedSizes, preparedScale = {}, {}, scale
   for name, colorName in pairs(styleColors) do
     local id = im["Col_" .. name]
     if id then table.insert(pushedColors, {id, colors[colorName]}) end
   end
   for name, size in pairs(styleSizes) do
     local id = im["StyleVar_" .. name]
-    if id then table.insert(pushedSizes, {id, type(size) == "table" and im.ImVec2(size[1], size[2]) or size}) end
+    if id then
+      local value = type(size) == "table" and im.ImVec2(size[1] * scale, size[2] * scale) or size * scale
+      table.insert(pushedSizes, {id, value})
+    end
   end
   for name, color in pairs(colors) do M.u32[name] = im.GetColorU322(color) end
 end
 
 -- Call before the window begins.
 function M.push()
-  if not pushedColors then prepare() end
+  local scale = M.scale()
+  if scale ~= preparedScale then prepare(scale) end -- the player can change the scale in the options
   for _, entry in ipairs(pushedColors) do im.PushStyleColor2(entry[1], entry[2]) end
   for _, entry in ipairs(pushedSizes) do
     if type(entry[2]) == "number" then im.PushStyleVar1(entry[1], entry[2]) else im.PushStyleVar2(entry[1], entry[2]) end
@@ -87,7 +93,8 @@ end
 
 -- The game's scale for high resolution screens.
 function M.scale()
-  return im.uiscale[0]
+  local scale = im.uiscale and im.uiscale[0]
+  return scale and scale > 0 and scale or 1
 end
 
 function M.pushBoldFont()

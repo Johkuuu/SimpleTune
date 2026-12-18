@@ -4,13 +4,20 @@
 
 local M = {}
 
-function M.find(func, name)
-  if type(func) ~= "function" then return nil end
+local function search(func, name)
   for i = 1, 200 do
     local upvalueName, value = debug.getupvalue(func, i)
     if not upvalueName then return nil end
     if upvalueName == name then return value end
   end
+end
+
+-- Nil if the variable is not there, or if the game no longer allows looking.
+function M.find(func, name)
+  if type(func) ~= "function" then return nil end
+  local ok, value = pcall(search, func, name)
+  if ok then return value end
+  return nil
 end
 
 return M

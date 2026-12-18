@@ -28,7 +28,8 @@ local heights = setmetatable({}, {__mode = "k"}) -- info -> height of its card, 
 
 -- Reused, so that nothing is created per frame.
 local size, position, cornerA, cornerB = im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(0, 0)
-local padding = im.ImVec2(14, 12)
+local paddingX, paddingY = 14, 12
+local padding = im.ImVec2(0, 0)
 
 local function drawIcon(x, y, radius, isLit)
   local drawList = im.GetWindowDrawList()
@@ -139,6 +140,7 @@ local function drawCard()
   im.SetNextWindowSize(size, im.Cond_Always)
   im.PushStyleVar1(im.StyleVar_Alpha, math.max(eased, 0.02))
   im.PushStyleVar1(im.StyleVar_PopupBorderSize, 1)
+  padding.x, padding.y = paddingX * scale, paddingY * scale
   im.PushStyleVar2(im.StyleVar_WindowPadding, padding)
   im.PushStyleColor2(im.Col_Border, theme.colors.purpleHover)
   if im.BeginTooltip() ~= false then

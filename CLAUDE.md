@@ -1,0 +1,75 @@
+# SimpleTune
+
+BeamNG.drive mod: swap any official engine into any car and tune it from one ImGui
+window (F4). Lua only, no build step, no test runner. The repo root is the mod folder
+(`mods/unpacked/simple_tune`).
+
+## Reading rules
+
+- Do not read `lua/ge/extensions/simpleTune/ui/infoTexts.lua` unless the task is to
+  edit the info texts. It is long, pure text data.
+- Do not read `README.md` unless the task is to edit it.
+- Search first, then open only the files a task needs. Never read the whole repo.
+
+## Layout
+
+Two Lua worlds that share nothing but messages:
+
+- **GE (game engine) Lua**: `lua/ge/extensions/`. One VM for the whole game.
+  - `simpleTune.lua`: entry point, holds `version`.
+  - `simpleTune/bridge.lua`: the only file that talks to vehicle Lua.
+  - `simpleTune/catalog.lua` + `index/`: scan official `/vehicles/` jbeam files into a
+    parts index, cached in `/temp/simpleTune/partsIndex.json`.
+  - `simpleTune/swapper.lua` + `swap/`: engine swap, done in memory in
+    `onJbeamLoadingPhase1`. No game or vehicle file is ever written.
+  - `simpleTune/parts.lua`, `drivetrain.lua`, `tires.lua`, `suspension.lua`,
+    `steering.lua`, `body.lua` + their folders: part pickers, built on `parts/partGroup.lua`.
+  - `simpleTune/tuner.lua`, `tireTuner.lua`, `chassisTuner.lua`, `bodyTuner.lua`
+    (the last three via `liveTuner.lua`): slider settings, sent to the car.
+  - `simpleTune/vehicleConfig.lua`: the mod's entry in a car's config (`simpleTune` key).
+  - `simpleTune/builds.lua`, `setups.lua`, `setupCheck.lua`: saved builds in
+    `/settings/simpleTune/setups.json`.
+  - `simpleTune/ui/`: the window. `*Tab.lua` files are found by `ui/tabRegistry.lua`
+    by file name, so nothing requires them.
+- **Vehicle Lua**: `lua/vehicle/`. One VM per car, recreated on every respawn or part change.
+  - `extensions/simpleTuneVlua.lua`: entry point, loaded by the bridge.
+  - `simpleTune/*.lua`: one module per effect (torque curve, rev limiter, boost,
+    exhaust, tires, chassis, body...).
+- `lua/ge/extensions/core/input/actions/simple_tune.json` and
+  `settings/inputmaps/keyboard_simple_tune.json`: the F4 action and its default key.
+- `scripts/simple_tune/modScript.lua`: loads the `simpleTune` extension when the
+  mod is activated; the rest follow through `M.dependencies`.
+
+## GE / vehicle boundary
+
+- GE to car: `bridge.lua` sends `simpleTuneVlua.<fn>(<serialize(settings)>)` with
+  `queueLuaCommand`. Never build such commands by hand elsewhere.
+- Car to GE: hooks `onSimpleTuneInfo`, `onSimpleTuneResult`, `onSimpleTuneLive`.
+  The bridge then raises `onSimpleTuneEngineReady(vehicleId, info)`, the signal that a
+  car is new or rebuilt. Most modules drop their cached views on it.
+- Vehicle modules capture stock values once at init and always compute from those,
+  so applying a tune twice never compounds.
+- Parts and the engine swap change the car's config and rebuild it
+  (`core_vehicle_partmgmt.setConfig`, which merges shallowly: pass complete tables).
+  Slider tunes are applied live without a rebuild.
+
+## Conventions
+
+- English everywhere: code, comments, logs, UI text.
+- One responsibility per file, header comment stating it, under about 200 lines.
+- `local M = {}` modules, no globals. Extensions are named `simpleTune_<file>`.
+- Logging: `log("I"|"W"|"E", "simpleTune", message)`. No `print`.
+- `pcall` around file access, jbeam work, game internals and anything called from
+  draw code: an error in a tab's draw function disables that tab.
+- Data read from disk (cache, setups, car config) is untrusted: check types, clamp numbers.
+- No per-frame allocations in `ui/`: create `ImVec2`, pointers and buffers at file
+  level and reuse them. Multiply pixel sizes by `theme.scale()`.
+- Bump `version` in `simpleTune.lua` and the version line in `README.md` together.
+  The parts cache key includes the version, so a bump rescans once.
+- UI and README text must stay honest about what is simulated or made up.
+
+## Testing
+
+There is no Lua interpreter outside the game. Load changes in the game: Ctrl+L
+reloads GE Lua, Ctrl+R reloads the car. Then check
+`<user folder>/beamng.log` for lines containing `simpleTune` with `|E|` or `|W|`.

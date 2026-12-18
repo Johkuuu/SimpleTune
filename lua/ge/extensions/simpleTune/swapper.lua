@@ -34,11 +34,11 @@ local function swapEngine(vehicle, request)
   engineGraft.apply(vehicle, donor)
 
   -- The new engine is in from here on, so a problem below is only worth a warning.
-  local ok, err = pcall(function()
-    cooling.apply(vehicle, oldEngine)
-    drivetrainMatch.apply(vehicle, before)
-  end)
-  if not ok then log("W", logTag, "Could not match the car to the engine: " .. tostring(err)) end
+  -- Each step has its own guard, so one that fails doesn't keep the other from running.
+  local ok, err = pcall(cooling.apply, vehicle, oldEngine)
+  if not ok then log("W", logTag, "Could not match the cooling to the engine: " .. tostring(err)) end
+  ok, err = pcall(drivetrainMatch.apply, vehicle, before)
+  if not ok then log("W", logTag, "Could not match the drivetrain to the engine: " .. tostring(err)) end
 end
 
 local function onJbeamLoadingPhase1(_, vehicleId, vehicle, _, config)
@@ -55,10 +55,14 @@ local function onJbeamLoadingPhase1(_, vehicleId, vehicle, _, config)
   end
 end
 
+-- Called from the window's draw code, so a problem is logged instead of raised.
 local function setEngineRequest(vehicleId, request)
-  local entry = vehicleConfig.getEntry(vehicleId)
-  entry.engine = request
-  vehicleConfig.save(vehicleId, entry)
+  local ok, err = pcall(function()
+    local entry = vehicleConfig.getEntry(vehicleId)
+    entry.engine = request
+    vehicleConfig.save(vehicleId, entry)
+  end)
+  if not ok then log("E", logTag, "Could not change the engine: " .. tostring(err)) end
 end
 
 -- engine is an entry from simpleTune_catalog. The vehicle is rebuilt in place.

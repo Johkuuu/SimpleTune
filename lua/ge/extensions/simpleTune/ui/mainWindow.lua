@@ -18,8 +18,9 @@ local widgets = require("simpleTune/ui/widgets")
 local windowBounds = require("simpleTune/ui/windowBounds")
 
 local logTag = "simpleTune"
-local initialSize = im.ImVec2(900, 600)
-local minSize, maxSize = im.ImVec2(800, 380), im.ImVec2(4000, 4000) -- the sliders need this width; the screen sets the largest
+-- At the game's normal UI scale. The sliders need the smallest width; the screen sets the largest.
+local initialWidth, initialHeight, minWidth, minHeight = 900, 600, 800, 380
+local initialSize, minSize, maxSize = im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(4000, 4000) -- reused every frame
 local fillSize = im.ImVec2(0, 0) -- the rest of the window
 
 local windowOpen = im.BoolPtr(false)
@@ -81,6 +82,9 @@ end
 local function onUpdate()
   if not windowOpen[0] or isGameMenuOpen() then return end
 
+  local scale = theme.scale()
+  initialSize.x, initialSize.y = initialWidth * scale, initialHeight * scale
+  minSize.x, minSize.y = minWidth * scale, minHeight * scale
   im.SetNextWindowSize(initialSize, im.Cond_FirstUseEver)
   windowBounds.beforeBegin(minSize, maxSize)
   theme.push()
@@ -92,6 +96,11 @@ local function onUpdate()
   theme.pop()
 
   if not windowOpen[0] then setOpen(false) end -- closed with the window's X button
+end
+
+-- The car has changed or was rebuilt, so a tab that failed gets another try.
+local function onSimpleTuneEngineReady()
+  if next(tabErrors) then table.clear(tabErrors) end
 end
 
 local function onSerialize()
@@ -107,6 +116,7 @@ end
 M.onUpdate = onUpdate
 M.onSerialize = onSerialize
 M.onDeserialized = onDeserialized
+M.onSimpleTuneEngineReady = onSimpleTuneEngineReady
 
 M.onSimpleTuneToggle = toggle -- sent by the hotkey, see core/input/actions/simple_tune.json
 

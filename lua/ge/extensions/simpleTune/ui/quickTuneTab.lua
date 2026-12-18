@@ -114,7 +114,7 @@ function M.draw(state)
   drawPresets()
   widgets.section("POWER")
 
-  im.PushItemWidth(sliderWidth)
+  im.PushItemWidth(sliderWidth * im.uiscale[0])
   drawPower(settings, ranges)
   if ranges.regen then drawRegen(settings, ranges) end
   if ranges.revLimit then drawRevLimiter(settings, ranges, info.stock) end

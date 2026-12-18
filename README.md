@@ -2,7 +2,7 @@
 
 A BeamNG.drive mod for engine swaps and simple tuning, in one in-game window (F4).
 
-**Version 0.18.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
+**Version 0.18.3 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
 
 ## Read this first: how this mod was made
 
@@ -92,7 +92,8 @@ AI model chose, and they are stated here so nobody mistakes them for data.
   that can change in any update. In a few places it reads the game's internal
   variables through Lua's debug library, which is fragile.
 - Not tested with other mods, in multiplayer (BeamMP), in career mode or on modded
-  vehicles. Engines and parts from mods may or may not be picked up.
+  vehicles. Only the game's own engines and engine parts are offered: the scanner
+  skips files that come from mods.
 - Most features were tested on a handful of vehicles each, mainly the ETK 800,
   D-Series, SBR4, Covet, Piccolina and the electric SBR and Vivace variants. The
   Steering tab was tested on seven vehicles.

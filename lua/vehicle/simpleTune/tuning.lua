@@ -24,18 +24,35 @@ local stockPeaks
 local drivelineInfo
 local settings -- last settings received
 local isPending = false
+local usable = {} -- module name -> true; a module that failed is left out from then on
+
+-- Without these the engine can't be tuned at all. The others only cost their own feature.
+local coreModules = {torqueCurve = torqueCurve, revLimiter = revLimiter}
+local extraModules = {boost = boost, clutches = clutches, shiftPoints = shiftPoints, durability = durability}
+
+local function disable(name, where, err)
+  usable[name] = false
+  log("W", logTag, string.format("%s is switched off for this vehicle (%s): %s", name, where, tostring(err)))
+end
 
 -- Must run before anything is changed, because the modules remember the stock values.
 function M.init(device)
   if not device or device.type ~= "combustionEngine" then return end
   stockPeaks = peaks.measure(device)
-  for _, module in ipairs({torqueCurve, revLimiter, boost, clutches, shiftPoints, durability}) do module.init(device) end
+  usable = {}
+  for _, module in pairs(coreModules) do module.init(device) end
+  for name, module in pairs(extraModules) do
+    local ok, err = pcall(module.init, device)
+    usable[name] = ok
+    if not ok then disable(name, "init", err) end
+  end
   engine = device
   local hasExhaust, exhaustError = pcall(function()
     exhaustFlow.init(device)
     exhaustTurbo.init(device)
     exhaustSound.init(device)
   end)
+  usable.exhaustSound = hasExhaust
   if not hasExhaust then log("W", logTag, "Could not read the exhaust: " .. tostring(exhaustError)) end
 
   -- The engine can be tuned even if an unusual drivetrain can't be read.
@@ -55,17 +72,19 @@ function M.isSupported()
 end
 
 local function applyAll()
-  durability.apply(settings.indestructible == true)
-  local isStraight = settings.exhaust == "straight" and exhaustSound.isSupported()
+  if usable.durability then durability.apply(settings.indestructible == true) end
+  local isStraight = usable.exhaustSound and settings.exhaust == "straight" and exhaustSound.isSupported()
   revLimiter.apply(settings.revLimit, settings.cutStyle)
-  exhaustSound.apply(settings.exhaust) -- after the rev limiter, which resets the popping
-  exhaustTurbo.apply(isStraight, exhaustFlow.getRelief())
-  boost.apply(settings.turboPSI, settings.superchargerPSI, engine.maxRPM)
+  if usable.exhaustSound then
+    exhaustSound.apply(settings.exhaust) -- after the rev limiter, which resets the popping
+    exhaustTurbo.apply(isStraight, exhaustFlow.getRelief())
+  end
+  if usable.boost then boost.apply(settings.turboPSI, settings.superchargerPSI, engine.maxRPM) end
   torqueCurve.apply(settings.power or 1, engine.maxRPM, isStraight and exhaustFlow.getChange or nil)
-  clutches.apply(torqueCurve.getTorqueRatio())
+  if usable.clutches then clutches.apply(torqueCurve.getTorqueRatio()) end
   gearing.apply(settings.gearing)
   powerSplit.apply(settings.rearPower)
-  shiftPoints.apply(engine, engine.maxRPM)
+  if usable.shiftPoints then shiftPoints.apply(engine, engine.maxRPM) end
   engine:sendTorqueData(engine.torqueData) -- refreshes the game's torque curve app
 end
 
@@ -77,15 +96,22 @@ end
 
 function M.onReset()
   if not engine or not settings then return end
-  boost.onReset()
+  if usable.boost then boost.onReset() end
   isPending = true
 end
 
 -- Returns true when new settings have just been applied.
 function M.update()
   if not engine then return false end
-  durability.update()
-  exhaustSound.update()
+  -- These run every frame, so one that fails is switched off instead of failing forever.
+  if usable.durability then
+    local ok, err = pcall(durability.update)
+    if not ok then disable("durability", "update", err) end
+  end
+  if usable.exhaustSound then
+    local ok, err = pcall(exhaustSound.update)
+    if not ok then disable("exhaustSound", "update", err) end
+  end
   if not isPending then return false end
 
   isPending = false
@@ -97,11 +123,14 @@ end
 -- What the engine is like untouched, for the limits of the controls.
 function M.getStockInfo()
   if not engine then return nil end
-  local physicalRPM, torqueRating = durability.getLimits()
+  -- Without the durability module nothing has changed the engine's own limits.
+  local physicalRPM, torqueRating = engine.maxPhysicalAV * 30 / math.pi, engine.maxTorqueRating
+  if usable.durability then physicalRPM, torqueRating = durability.getLimits() end
   return {
     power = stockPeaks.power, torque = stockPeaks.torque, nitrousPower = stockPeaks.nitrousPower, revLimit = revLimiter.getStockLimit(),
-    physicalRPM = physicalRPM, torqueRating = torqueRating, boost = boost.getRanges(),
-    driveline = drivelineInfo, rearPower = powerSplit.getStock(), hasExhaustSound = exhaustSound.isSupported()
+    physicalRPM = physicalRPM, torqueRating = torqueRating, boost = usable.boost and boost.getRanges() or {},
+    driveline = drivelineInfo, rearPower = powerSplit.getStock(),
+    hasExhaustSound = usable.exhaustSound == true and exhaustSound.isSupported()
   }
 end
 

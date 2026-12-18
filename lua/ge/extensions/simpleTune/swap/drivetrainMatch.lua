@@ -6,6 +6,7 @@ local M = {}
 
 local engineStats = require("simpleTune/swap/engineStats")
 
+local logTag = "simpleTune"
 local idleMargin = 1.15   -- never shift down or launch closer to idle than this
 local maxOvershoot = 0.04 -- of the redline, for soft rev limiters
 
@@ -55,25 +56,37 @@ local function limitOvershoot(engine, redline)
   if overshoot then engine.revLimiterSmoothOvershootRPM = math.min(overshoot, redline * maxOvershoot) end
 end
 
--- before holds the engineStats of the car's old engine.
+local function matchRevs(vehicle, engine, before, after)
+  if not (before.redline and after.redline and before.redline > 0) then return end
+  local factor = after.redline / before.redline
+  local minRPM = (tonumber(engine.idleRPM) or 0) * idleMargin
+  scaleRPM(vehicle.vehicleController, controllerRPMKeys, factor, minRPM)
+  scaleRPM(vehicle.clutch, clutchRPMKeys, factor, minRPM)
+end
+
+local function matchTorque(vehicle, before, after)
+  if not (before.torque and after.torque and after.torque > before.torque) then return end
+  local factor = after.torque / before.torque
+  strengthen(vehicle.torqueConverter, "lockupClutchTorque", factor)
+  strengthen(vehicle.torqueConverter, "converterTorque", factor)
+  strengthen(vehicle.clutch, "lockTorque", factor)
+end
+
+-- before holds the engineStats of the car's old engine. The steps don't depend on
+-- each other, so one that fails is logged and the others still run.
 function M.apply(vehicle, before)
   local after = engineStats.measure(vehicle)
   local engine = vehicle.mainEngine
-
-  if before.redline and after.redline and before.redline > 0 then
-    local factor = after.redline / before.redline
-    local minRPM = (tonumber(engine.idleRPM) or 0) * idleMargin
-    scaleRPM(vehicle.vehicleController, controllerRPMKeys, factor, minRPM)
-    scaleRPM(vehicle.clutch, clutchRPMKeys, factor, minRPM)
+  local steps = {
+    {"shift points", function() matchRevs(vehicle, engine, before, after) end},
+    {"clutch strength", function() matchTorque(vehicle, before, after) end},
+    {"rev limiter", function() if after.redline then limitOvershoot(engine, after.redline) end end},
+    {"fuel type", function() convertTanks(vehicle) end}
+  }
+  for _, step in ipairs(steps) do
+    local ok, err = pcall(step[2])
+    if not ok then log("W", logTag, string.format("Could not match the %s to the engine: %s", step[1], tostring(err))) end
   end
-  if before.torque and after.torque and after.torque > before.torque then
-    local factor = after.torque / before.torque
-    strengthen(vehicle.torqueConverter, "lockupClutchTorque", factor)
-    strengthen(vehicle.torqueConverter, "converterTorque", factor)
-    strengthen(vehicle.clutch, "lockTorque", factor)
-  end
-  if after.redline then limitOvershoot(engine, after.redline) end
-  convertTanks(vehicle)
 end
 
 return M

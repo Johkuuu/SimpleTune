@@ -161,7 +161,9 @@ function M.draw(state)
   local deleted
   for _, setup in ipairs(setups) do deleted = drawRow(setup, settings ~= nil) or deleted end
   im.EndTable()
-  if deleted then simpleTune_setups.remove(deleted) end
+  if deleted and not simpleTune_setups.remove(deleted) then
+    errorMessage = "The build could not be deleted. See the console for details."
+  end
 end
 
 return M

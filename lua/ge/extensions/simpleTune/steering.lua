@@ -106,15 +106,16 @@ end
 
 -- The config variables for a build that is about to be fitted. Settings the car has
 -- now are limited to their range. The build's parts can bring settings this car
--- doesn't have yet: those are passed on if they look like a tuning variable, and the
--- game skips the ones its new parts don't have.
+-- doesn't have yet: those are passed on if they look like a tuning variable and hold a
+-- finite number, and the game skips the ones its new parts don't have. Their range is not
+-- known before the rebuild, so a hand-edited value outside it is limited only to finite.
 function M.getVarsWith(vehicleId, values)
   local settings = getView().settings
   local known, own, others = {}, {}, {}
   for _, setting in ipairs(settings) do known[setting.name] = true end
   for name, value in pairs(type(values) == "table" and values or {}) do
     value = tonumber(value)
-    if type(name) == "string" and value and value == value then
+    if type(name) == "string" and value and value == value and math.abs(value) ~= math.huge then
       if known[name] then own[name] = value
       elseif name:match("^%$[%w_]+$") then others[name] = value end
     end

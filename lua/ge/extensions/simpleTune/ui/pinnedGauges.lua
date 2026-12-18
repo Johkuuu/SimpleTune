@@ -109,6 +109,21 @@ local function remember(key, pin, corner, size)
   save(key, pin)
 end
 
+-- Inside the pin's window.
+local function drawPinContent(key, pin, gauge, state, scale)
+  local corner, size = im.GetWindowPos(), im.GetWindowSize()
+  local inner = padding * scale
+  -- The ring and the title under it, as large as the window allows.
+  local titleShare = im.GetTextLineHeight() / (liveGauge.radius * scale)
+  local ringRadius = math.max(math.min((size.x - inner * 2) / 2, (size.y - inner * 2) / (2 + titleShare)) * 0.94, 10)
+  local textScale = ringRadius / (liveGauge.radius * scale)
+  local top = corner.y + (size.y - ringRadius * (2 + titleShare)) / 2
+  liveGauge.drawRing(corner.x + size.x / 2, top + ringRadius, ringRadius, textScale, liveGauges.read(gauge, state, state.live))
+  local closeClicked = drawUnpin(pin, corner, size.x, scale)
+  remember(key, pin, corner, size)
+  if closeClicked then M.toggle(key) end
+end
+
 local function drawPin(key, pin, state, viewport)
   local gauge = liveGauges.byKey[key]
   if not liveGauges.isShown(gauge, state, state.live) then return end
@@ -118,20 +133,12 @@ local function drawPin(key, pin, state, viewport)
   im.SetNextWindowSizeConstraints(sizeMin, sizeMax)
   im.SetNextWindowViewport(viewport.ID)
   if pin.needsPlacing then place(pin, viewport) end
+  local ok, err = true, nil
   if im.Begin(pin.windowId, open, flags) then
-    local corner, size = im.GetWindowPos(), im.GetWindowSize()
-    local inner = padding * scale
-    -- The ring and the title under it, as large as the window allows.
-    local titleShare = im.GetTextLineHeight() / (liveGauge.radius * scale)
-    local ringRadius = math.max(math.min((size.x - inner * 2) / 2, (size.y - inner * 2) / (2 + titleShare)) * 0.94, 10)
-    local textScale = ringRadius / (liveGauge.radius * scale)
-    local top = corner.y + (size.y - ringRadius * (2 + titleShare)) / 2
-    liveGauge.drawRing(corner.x + size.x / 2, top + ringRadius, ringRadius, textScale, liveGauges.read(gauge, state, state.live))
-    local closeClicked = drawUnpin(pin, corner, size.x, scale)
-    remember(key, pin, corner, size)
-    if closeClicked then M.toggle(key) end
+    ok, err = pcall(drawPinContent, key, pin, gauge, state, scale)
   end
-  im.End()
+  im.End() -- also after an error, so that ImGui's window stack stays in step
+  if not ok then error(err, 0) end
 end
 
 local function setLive(wanted)

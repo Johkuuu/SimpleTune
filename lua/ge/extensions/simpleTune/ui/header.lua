@@ -16,7 +16,7 @@ local numberScale = 1.3 -- the size of the output numbers, compared with normal 
 local function getStatus(state)
   if not state.vehicleId then return "Enter a vehicle to start tuning." end
   if not state.info then return "Reading the vehicle..." end
-  if not state.info.hasEngine then return "This vehicle has no engine or motor to tune." end
+  if not state.info.hasEngine then return "This vehicle has no engine or motor. The Handling pages still work." end
 end
 
 local function beginCard(id, width, height)

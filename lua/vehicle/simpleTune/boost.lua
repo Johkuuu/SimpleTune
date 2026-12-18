@@ -82,10 +82,32 @@ local function initSupercharger(device)
   }
 end
 
+local gameApplyDamage -- the game's own damage handler of the supercharger
+
+-- The game's damage handler clamps the damage factor to at most 1, which would drop the
+-- tuned boost on the first knock. So damage is applied to the untuned factor, and the
+-- boost is scaled again afterwards. The game calls it through the device table.
+local function applySuperchargerDamage(amount)
+  if not supercharger then return gameApplyDamage(amount) end
+  local unit = engine.supercharger
+  local _, condition = unit.getPartCondition()
+  local health = (condition and condition.damagePressureCoef or 1) / supercharger.factor
+  unit.setPartCondition(0, {damagePressureCoef = health})
+  gameApplyDamage(amount)
+  _, condition = unit.getPartCondition()
+  health = condition and condition.damagePressureCoef or health
+  unit.setPartCondition(0, {damagePressureCoef = health * supercharger.factor})
+end
+
 function M.init(device)
   engine = device
   turbo = device.turbocharger.isExisting and initTurbo(device) or nil
   supercharger = device.supercharger.isExisting and initSupercharger(device) or nil
+  local handler = device.supercharger.applyDeformGroupDamage
+  if supercharger and type(handler) == "function" and handler ~= applySuperchargerDamage then
+    gameApplyDamage = handler
+    device.supercharger.applyDeformGroupDamage = applySuperchargerDamage
+  end
 end
 
 local curveNames = {"turboExhaustCurve", "turboEfficiencyCurve"}
@@ -121,8 +143,10 @@ local function applyTurbo(pressure, limitRPM)
   engine.turbocharger.getTorqueCoefs = isStock and turbo.getTorqueCoefs or getTurboCoefs
 end
 
--- The supercharger has no boost setting, but its wear and damage factor scales
--- the pressure. Existing damage is kept.
+-- The supercharger has no boost setting, but its damage factor scales the pressure.
+-- Existing damage is kept. Odometer 0 changes no wear: the game never sets the
+-- supercharger's wear (its call is commented out in combustionEngine.lua), so it is
+-- always new.
 local function applySupercharger(pressure)
   local _, condition = engine.supercharger.getPartCondition()
   local health = (condition and condition.damagePressureCoef or 1) / supercharger.factor

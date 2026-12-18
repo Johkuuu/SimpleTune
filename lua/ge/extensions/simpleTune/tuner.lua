@@ -43,10 +43,8 @@ local function getActiveTune()
   return state.info and state.info.stock and tune or nil
 end
 
--- Limits of the controls for the current engine.
-local function getRanges()
-  local tune = getActiveTune()
-  if not tune then return nil end
+-- Limits of the controls for a tune's engine.
+local function getRangesFor(tune)
   local stock = tune.info.stock
   local hasGearing = stock.driveline and stock.driveline.speedPerRPM
   local stockDrop = math.max(tonumber(stock.revDrop) or 0, 0)
@@ -62,16 +60,21 @@ local function getRanges()
   }
 end
 
--- Makes any set of settings safe for the current engine, for example one saved
+-- Limits of the controls for the current engine.
+local function getRanges()
+  local tune = getActiveTune()
+  return tune and getRangesFor(tune)
+end
+
+-- Makes any set of settings safe for a tune's engine, for example one saved
 -- with another car.
-local function sanitize(settings)
+local function sanitize(settings, tune)
   local clean = newSettings()
-  for name, range in pairs(getRanges()) do
+  for name, range in pairs(getRangesFor(tune)) do
     local value = tonumber(settings[name])
     if value and value == value then clean[name] = clamp(value, range.min, range.max) end
   end
   clean.indestructible = settings.indestructible == true
-  local tune = getActiveTune()
   if settings.exhaust == "straight" and tune.info.stock.hasExhaustSound then clean.exhaust = "straight" end
   return clean
 end
@@ -85,7 +88,7 @@ end
 local function setAll(settings)
   local tune = getActiveTune()
   if not tune then return end
-  tune.settings = sanitize(settings)
+  tune.settings = sanitize(settings, tune)
   hasChanges = true
 end
 
@@ -132,7 +135,8 @@ local function onSimpleTuneEngineReady(vehicleId, info)
   local vehicle = getObjectByID(vehicleId)
   local model, engineKey = vehicle and vehicle.JBeam, getEngineKey(info)
   local tune = tunes[vehicleId]
-  if not vehicleConfig.isSameCar(tune, vehicleId) then -- another car can get the same ID
+  local isNew = not vehicleConfig.isSameCar(tune, vehicleId) -- another car can get the same ID
+  if isNew then
     tune = {model = model, settings = newSettings()}
     tunes[vehicleId] = tune
   elseif tune.engineKey ~= engineKey then
@@ -140,6 +144,10 @@ local function onSimpleTuneEngineReady(vehicleId, info)
     tune.settings.turboPSI, tune.settings.superchargerPSI = nil, nil
   end
   tune.info, tune.engineKey, tune.configFile = info, engineKey, vehicleConfig.getConfigFile(vehicleId)
+  -- After a GE Lua reload the car still runs its tune: keep it instead of sending stock.
+  -- A new or rebuilt car has a new vehicle Lua, which has nothing applied yet.
+  local applied = type(info.applied) == "table" and info.applied.tune
+  if isNew and type(applied) == "table" then tune.settings = sanitize(applied, tune) end
   hasChanges = true
 end
 

@@ -2,7 +2,7 @@
 -- Responsibility: know which unit each kind of value is shown in (the game's own unit
 -- settings, unless the player chose another one on the Settings page) and convert to it.
 -- Values are always kept in the mod's own units; only what is shown changes:
---   pressure  psi        power   hp (metric, as the game's engine data)
+--   pressure  psi        power   bhp (mechanical hp, what the game's engine simulation uses)
 --   torque    Nm         weight  kg
 --   length    m, and m/s for speeds
 --   temperature  degrees Celsius
@@ -24,9 +24,9 @@ local kinds = {
     {id = "kPa", label = "kPa", factor = 6.89476, decimals = 0, step = 1},
     {id = "inHg", label = "inHg", factor = 2.03602, decimals = 1, step = 0.1}}},
   {id = "power", title = "Power", gameSetting = "uiUnitPower", units = {
-    {id = "hp", label = "hp", factor = 1, decimals = 0, step = 1},
-    {id = "bhp", label = "bhp", factor = 0.98632, decimals = 0, step = 1},
-    {id = "kw", label = "kW", factor = 0.7355, decimals = 0, step = 1}}},
+    {id = "hp", label = "hp", factor = 1.01387, decimals = 0, step = 1},
+    {id = "bhp", label = "bhp", factor = 1, decimals = 0, step = 1},
+    {id = "kw", label = "kW", factor = 0.7457, decimals = 0, step = 1}}},
   {id = "torque", title = "Torque", gameSetting = "uiUnitTorque", units = {
     {id = "metric", label = "Nm", factor = 1, decimals = 0, step = 1},
     {id = "imperial", label = "lb-ft", factor = 0.737562, decimals = 0, step = 1}}},

@@ -97,11 +97,13 @@ local function onSimpleTuneInfo(senderId, data)
   if senderId ~= vehicleId then return end -- late message from a previous vehicle
   if type(data) ~= "table" then return end
   info = data
+  info.vehicleName = getVehicleName()
   if not info.hasEngine then
     log("I", logTag, "Engine: none")
+    -- Raised anyway: tires, suspension, steering and weight don't need an engine.
+    extensions.hook("onSimpleTuneEngineReady", vehicleId, info)
     return
   end
-  info.vehicleName = getVehicleName()
   local swap = simpleTune_swapper.getSwap(vehicleId)
   info.swap = swap
   info.displayName = swap and swap.applied and swap.name or getPartDisplayName(info.partName)

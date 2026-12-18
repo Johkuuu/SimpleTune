@@ -60,17 +60,17 @@ end
 
 local function moveLever(direction)
   local from, to = selector.get(), selector.neighbour(direction)
-  local safety = M.gearboxHandling and M.gearboxHandling.gearboxSafety
   if from:sub(1, 1) == "M" then
     local gear = tonumber(to:sub(2))
     if not gear then
-      -- Out of M1 past the bottom only when nearly stopped, like the game's own automatics.
-      if safety and (electrics.values.wheelspeed or 0) > 2 then return end
+      -- Out of M1 past the bottom only when nearly stopped: a downshift tap too many
+      -- must not drop the gearbox out of manual mode.
+      if (electrics.values.wheelspeed or 0) > 2 then return end
     elseif direction < 0 and schedule.wouldOverRev(gear, outputAV()) then
       return -- the real gearbox refuses a downshift that would over-rev the engine
     end
   elseif to == "M1" then
-    to = "M" .. max(gearbox.gearIndex, 1) -- M starts in the gear the car is in
+    to = "M" .. max(M.currentGearIndex, 1) -- M starts in the gear the car is in (or is shifting to)
   end
   setPosition(to)
 end
@@ -78,7 +78,7 @@ end
 local function shiftToGearIndex(index)
   local positions = {[-1] = "R", [0] = "N", [1] = "P", [2] = "D", [3] = "S", [4] = "M1"}
   local position = positions[index] or "N"
-  if position == "M1" then position = "M" .. max(gearbox.gearIndex, 1) end
+  if position == "M1" then position = "M" .. max(M.currentGearIndex, 1) end
   setPosition(position)
 end
 

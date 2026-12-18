@@ -50,7 +50,7 @@ local function rawLines(mode, gear, pedal, brake, aggression)
   else
     local d = params.schedule.D
     local lightUp = max(idleAV * d.upIdle, d.upMinRPM * math.pi / 30)
-    lightUp = blend(lightUp, limitAV * 0.6, aggression * 0.5)
+    lightUp = blend(lightUp, limitAV * d.sportyUpLimit, aggression * d.sportyShare)
     up = blend(lightUp, fullUp, share)
     down = blend(idleAV * d.downIdle, limitAV * d.downFullLimit, share)
   end
@@ -100,12 +100,12 @@ local function upshiftAllowed(c)
   -- Sitting on the rev limit, the gearbox shifts up whatever else holds the gear.
   if c.limitTime >= params.limitHold then return true end
   if not c.slipUp or c.liftHold > 0 then return false end
-  if c.mode == "S" and c.pedal > 0.05 and abs(c.sideAccel) > params.corneringAccel then return false end
+  if abs(c.sideAccel) > params.corneringAccel[c.mode] then return false end -- holds the gear in a corner
   return c.timeInGear >= params.minGearTime[c.mode]
 end
 
 -- c: {mode = "D"|"S", gear, pedal, rawPedal, brake, aggression, outAV, timeInGear,
---     slipUp, slipDown, sideAccel, limitTime (seconds at the rev limit), liftHold (seconds
+--     slipUp, slipDown, sideAccel, limitTime (seconds at the rev limit), pedalRising, liftHold (seconds
 --     left of the hold after a quick lift of the pedal)}. Returns the gear to be in, and the lines used.
 function M.pickAutomatic(c)
   local gear = c.gear
@@ -119,7 +119,8 @@ function M.pickAutomatic(c)
     end
   end
 
-  if c.slipDown and gearAV(gear, c.outAV) < downAV then
+  -- While the pedal is still going down the gearbox waits, so one press gives one shift.
+  if c.slipDown and gearAV(gear, c.outAV) < downAV and not (c.pedalRising and c.brake <= 0.05) then
     local target = gear
     while target > 1 do
       local lowerAV = gearAV(target - 1, c.outAV)

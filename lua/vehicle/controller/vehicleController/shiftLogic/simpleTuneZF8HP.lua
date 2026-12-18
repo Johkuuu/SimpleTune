@@ -20,7 +20,7 @@ local behavior = "realistic"
 local forwardPosition = "D"
 local manualGear       -- the gear chosen in M
 local timeInGear, lastGear = 0, 0
-local limitTime, liftHold, lastThrottle = 0, 0, 0 -- see schedule.pickAutomatic
+local limitTime, liftHold, lastThrottle, pedalRising = 0, 0, 0, false -- see schedule.pickAutomatic
 local pedalSmoother    -- the pedal the shift map works from: follows quickly, lets go slowly
 local context = {}     -- reused every frame, see schedule.pickAutomatic
 
@@ -108,7 +108,7 @@ local function chooseGear(letter, pedal, throttle, brake)
   c.aggression, c.outAV, c.timeInGear = M.smoothedValues.drivingAggression or 0, outputAV(), timeInGear
   c.slipUp, c.slipDown = M.shiftPreventionData.wheelSlipShiftUp, M.shiftPreventionData.wheelSlipShiftDown
   c.sideAccel = sensors and sensors.gx2 or 0
-  c.limitTime, c.liftHold = limitTime, liftHold
+  c.limitTime, c.liftHold, c.pedalRising = limitTime, liftHold, pedalRising
   if letter == "M" then
     local gear = schedule.pickManual(c, manualGear or c.gear)
     if gear ~= manualGear then
@@ -139,12 +139,15 @@ local function update(dt)
   local shiftingTo = shiftControl.update(dt)
   if gearbox.gearIndex ~= lastGear then timeInGear, lastGear = 0, gearbox.gearIndex else timeInGear = timeInGear + dt end
   limitTime = schedule.atLimit(engine.outputAV1) and limitTime + dt or 0
-  if dt > 0 and (lastThrottle - throttle) / dt > params.fastOffRate and lastThrottle > 0.3 then
+  local pedalRate = dt > 0 and (throttle - lastThrottle) / dt or 0
+  pedalRising = pedalRate > params.pedalRisingRate
+  if -pedalRate > params.fastOffRate and lastThrottle > 0.3 then
     liftHold = params.fastOffHold[mode] or params.fastOffHold.D
+    if mode == "D" then liftHold = liftHold + params.fastOffSporty * (M.smoothedValues.drivingAggression or 0) end
   elseif throttle > lastThrottle + 0.01 then
     liftHold = 0 -- back on the pedal
   else
-    liftHold = max(liftHold - dt, 0)
+    liftHold = max(liftHold - dt, brake > 0.05 and params.brakeHold or 0)
   end
   lastThrottle = throttle
 

@@ -45,7 +45,9 @@ local function applyPosition()
   if letter == "R" then
     if gearbox.gearIndex > -1 then shiftControl.engage(-1) end
   elseif gearbox.gearIndex < 1 then
-    shiftControl.engage(manualGear or schedule.lowestUsable(outputAV(), engine.maxAV * 0.9))
+    -- Rolling backwards, a forward position starts in first like the real gearbox.
+    local gear = outputAV() < 0 and 1 or schedule.lowestUsable(outputAV(), engine.maxAV * 0.9)
+    shiftControl.engage(manualGear or gear)
   end
 end
 

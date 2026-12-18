@@ -35,9 +35,10 @@ local function pedalShare(pedal)
   return ((pedal - 0.1) / (params.fullPedal - 0.1))
 end
 
--- Up and down shift lines (rad/s) for one gear. aggression (0..1) is the game's
--- estimate of how hard the car is driven; the 8HP adapts its D map the same way.
-function M.getLines(mode, gear, pedal, brake, aggression)
+-- Up and down shift lines (rad/s) for one gear, before they are matched to the
+-- neighbouring gears. aggression (0..1) is the game's estimate of how hard the car is
+-- driven; the 8HP adapts its D map the same way.
+local function rawLines(mode, gear, pedal, brake, aggression)
   local idleAV, limitAV = engine.idleAV or 0, engine.maxAV
   local fullUp = bestShift.get(gear)
   local share = max(pedalShare(pedal), 0) ^ 1.5
@@ -54,7 +55,19 @@ function M.getLines(mode, gear, pedal, brake, aggression)
     down = blend(idleAV * d.downIdle, limitAV * d.downFullLimit, share)
   end
   down = down + brake * params.brakeDownshift * limitAV * (mode == "S" and 2 or 1)
-  up = min(up, limitAV * params.limitShare)
+  return min(up, limitAV * params.limitShare), down
+end
+
+-- Up and down shift lines (rad/s) for one gear. A gear's down line always sits a
+-- margin below where the upshift into it lands the engine, so a shift never undoes
+-- itself (the real shift map has the same hysteresis between its lines).
+function M.getLines(mode, gear, pedal, brake, aggression)
+  local up, down = rawLines(mode, gear, pedal, brake, aggression)
+  local ratios = gearbox.gearRatios
+  if gear > 1 and ratios[gear - 1] and ratios[gear - 1] > 0 then
+    local lowerUp = rawLines(mode, gear - 1, pedal, brake, aggression)
+    down = min(down, lowerUp * ratios[gear] / ratios[gear - 1] / params.upshiftMargin)
+  end
   return up, min(down, up / params.upshiftMargin)
 end
 
@@ -67,19 +80,24 @@ function M.lowestUsable(outAV, maxAV)
   return gearbox.maxGearIndex
 end
 
-local function wantsUp(c, gear, upAV, downAV)
+-- Whether the engine is at its rev limit (the game's limiter, or within a hair of it).
+local function atLimit(av)
+  return (engine.revLimiterActive and not engine.isTempRevLimiterActive) or av >= engine.maxAV * 0.99
+end
+
+local function wantsUp(c, gear, upAV)
   if gear >= gearbox.maxGearIndex then return false end
-  local atLimit = gear == c.gear and engine.revLimiterActive and not engine.isTempRevLimiterActive
   local av = gearAV(gear, c.outAV)
-  if av < upAV and not atLimit then return false end
+  if av < upAV and not (gear == c.gear and atLimit(av)) then return false end
   local nextAV = gearAV(gear + 1, c.outAV)
-  return nextAV >= downAV * params.upshiftMargin and nextAV >= (engine.idleAV or 0) * 1.1
+  local _, nextDown = M.getLines(c.mode, gear + 1, c.pedal, c.brake, c.aggression)
+  return nextAV > nextDown and nextAV >= (engine.idleAV or 0) * 1.1
 end
 
 local function upshiftAllowed(c)
   if c.brake > 0.05 or not c.slipUp then return false end
   if c.mode == "S" and c.pedal > 0.05 and abs(c.sideAccel) > params.corneringAccel then return false end
-  return c.timeInGear >= params.minGearTime[c.mode] or engine.revLimiterActive
+  return c.timeInGear >= params.minGearTime[c.mode] or atLimit(gearAV(c.gear, c.outAV))
 end
 
 -- c: {mode = "D"|"S", gear, pedal, rawPedal, brake, aggression, outAV, timeInGear,
@@ -110,7 +128,7 @@ function M.pickAutomatic(c)
 
   if upshiftAllowed(c) then
     local target = gear
-    while wantsUp(c, target, upAV, downAV) do
+    while wantsUp(c, target, upAV) do
       target = target + 1
       upAV, downAV = M.getLines(c.mode, target, c.pedal, c.brake, c.aggression)
     end
@@ -123,8 +141,7 @@ end
 -- limit and down near idle, as the real one does [BMW]. Kickdown does nothing here.
 function M.pickManual(c, wanted)
   local gear = wanted
-  if engine.revLimiterActive and not engine.isTempRevLimiterActive and gear < gearbox.maxGearIndex
-    and c.brake <= 0 and c.slipUp then
+  if atLimit(gearAV(gear, c.outAV)) and gear < gearbox.maxGearIndex and c.brake <= 0 and c.slipUp then
     gear = gear + 1
   elseif gear > 1 and gearAV(gear, c.outAV) < (engine.idleAV or 0) * params.manualMinRPMIdle and c.slipDown then
     gear = gear - 1

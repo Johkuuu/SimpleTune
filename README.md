@@ -135,10 +135,12 @@ AI model chose, and they are stated here so nobody mistakes them for data.
   Steering tab was tested on seven vehicles. Every turbo and supercharger was checked
   for being readable (248 units), but only a few were fitted and run, on the ETK 800
   with its own engine and a swapped V8.
-- The ZF 8HP70 swap gearbox was driven on one car only, the ETK 800 with its 4.4 V8
-  and automatic gearbox, in the game's realistic gearbox mode. Fitting it to cars with
-  a manual or dual-clutch gearbox, and the arcade gearbox mode, are written but were
-  not driven.
+- The ZF 8HP70 swap gearbox was tuned on one car, the ETK 800 with its 4.4 V8 and
+  automatic gearbox, which Johku drove on a track in the game's realistic gearbox
+  mode. Fitting it to a car with a manual gearbox and to one with a dual-clutch
+  gearbox (both ETK 800), the arcade gearbox mode, going back to the car's own gearbox
+  and saved builds were each checked once with a short straight-line drive. No other
+  car model was tried.
 - Combustion engines cannot be swapped into electric cars or the other way round.
 - A build saved on one car model only carries the engine, its parts and the engine
   tune to another model.

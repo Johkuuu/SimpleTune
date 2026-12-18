@@ -75,6 +75,16 @@ local function findControllerSection(vehicle)
   error("the car has no vehicleController")
 end
 
+-- The shifter animations of a manual or sequential gearbox refuse an automatic one and
+-- log an error, so they are left out. The lever just stays still.
+local leverControllers = {["propAnimation/hPattern"] = true, ["propAnimation/sequentialLever"] = true}
+
+local function removeLeverControllers(vehicle)
+  for key, row in pairs(vehicle.controller or {}) do
+    if type(row) == "table" and leverControllers[row.fileName] then vehicle.controller[key] = nil end
+  end
+end
+
 local function setController(section, data)
   for key in pairs(section) do
     local lower = type(key) == "string" and key:lower() or ""
@@ -110,6 +120,7 @@ function M.apply(vehicle, data)
   vehicle.gearbox = gearbox
 
   setController(controller, data)
+  removeLeverControllers(vehicle)
 end
 
 return M

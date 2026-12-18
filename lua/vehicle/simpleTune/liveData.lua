@@ -5,7 +5,7 @@
 
 local M = {}
 
-local hpPerWatt = 1 / 735.499 -- metric horsepower, as the rest of the mod uses
+local hpPerWatt = 1 / 745.7 -- mechanical horsepower (bhp), as the rest of the mod uses
 local smoothing = 0.4 -- share of the way to the new value per update
 
 local engine      -- the combustion engine, nil on electric cars

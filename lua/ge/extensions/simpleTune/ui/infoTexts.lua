@@ -291,7 +291,7 @@ M.settings = {
     text = "The units SimpleTune shows its numbers in. \"Game\" marks the unit set in the game's own options. Until you choose another one, SimpleTune uses that and changes with the game's options.",
     points = {
       {"Pressure:", "Boost and tire pressure. 1 bar is about 14.5 psi."},
-      {"Power:", "hp is metric horsepower, as the game's engine data uses it. bhp is about 1.4 % less, kW about 26 % less."},
+      {"Power:", "bhp is what the game's engine simulation uses. Metric hp is about 1.4 % more, kW about 25 % less."},
       {"Temperature:", "The engine temperatures on the Live Data page."},
       {"Length and speed:", "Ride height in cm or inches, top speed in km/h or mph."}},
     note = "Only what is shown changes. Tunes and saved setups stay the same."},

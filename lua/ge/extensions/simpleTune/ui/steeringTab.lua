@@ -93,8 +93,8 @@ end
 
 function M.draw(state)
   local info = state.info
-  if not info or not info.hasEngine then
-    widgets.mutedText(info and "This vehicle has no engine." or "Waiting for the vehicle...")
+  if not info then -- works without an engine too, for example on a trailer
+    widgets.mutedText("Waiting for the vehicle...")
     return
   end
   local settings = simpleTune_steering.getAlignment()

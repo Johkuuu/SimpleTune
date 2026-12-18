@@ -18,9 +18,10 @@ local group = require("simpleTune/parts/partGroup").new("drivetrain")
 local logTag = "simpleTune"
 
 local shown -- {slots = the list it was made from, devices, list, hiddenLabels}
--- Set when the player fits a part: {vehicleId, rounds, noDrive, known, done}, the last three slot path -> true.
+-- Set when the player fits a part: {vehicleId, time, rounds, noDrive, known, done}, the last three slot path -> true.
 local pending
 
+local pendingSeconds = 30 -- a rebuild that takes longer has failed
 local maxRounds = 3 -- a differential first, then the final drive inside it
 local matched = {differential = true, finalDrive = true} -- kept the same as on the other axle
 
@@ -111,7 +112,7 @@ local function rememberDrive()
   local ioCtx, devices = getDrive()
   pending = nil
   if not ioCtx then return end
-  pending = {vehicleId = state.vehicleId, rounds = 0, noDrive = {}, known = {}, done = {}}
+  pending = {vehicleId = state.vehicleId, time = os.time(), rounds = 0, noDrive = {}, known = {}, done = {}}
   for _, slot in ipairs(group.getSlots() or {}) do
     pending.known[slot.path] = true
     if not hasDrive(ioCtx, devices, slot) then pending.noDrive[slot.path] = true end
@@ -129,14 +130,26 @@ function M.onSimpleTuneEngineReady(vehicleId)
   local before = pending
   pending = nil
   if not before or before.vehicleId ~= vehicleId then return end
+  -- Otherwise the follow-ups would be fitted to some later respawn of this vehicle.
+  if os.time() - before.time > pendingSeconds then return end
   local ok, fits = pcall(findFollowUps, before)
   if not ok then
     log("E", logTag, "Could not match the drivetrain parts: " .. tostring(fits))
   elseif #fits > 0 then
     before.rounds = before.rounds + 1
+    before.time = os.time()
     if before.rounds < maxRounds then pending = before end -- a fitted part can bring new slots
     group.fitAll("Matching the drivetrain parts to the new one", fits)
   end
+end
+
+-- The follow-ups belong to the car the part was fitted to.
+function M.onVehicleSwitched()
+  pending = nil
+end
+
+function M.onVehicleDestroyed(vehicleId)
+  if pending and pending.vehicleId == vehicleId then pending = nil end
 end
 
 -- Every drivetrain slot, for saved builds. Nil if they could not be read.

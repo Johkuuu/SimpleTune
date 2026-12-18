@@ -13,7 +13,7 @@ M.title = "Engine Swap"
 M.group = "engine" -- the menu category, see tabGroups.lua
 M.order = 10
 
-local kwToHp = 1.35962
+local kwToHp = 1.34102 -- to bhp, the mod's own power unit
 -- The list scrolls by itself below the search and the buttons, so that they stay in
 -- reach. In a window too low for that it is part of the page, which then scrolls as a
 -- whole. Either way only one area scrolls.
@@ -23,7 +23,11 @@ local lowestList = 260 -- the least height the list needs to scroll by itself, a
 
 local searchText = im.ArrayChar(64)
 local showTraffic = false
+local powerNote = "Power is the bare engine's, without turbo, supercharger or upgrades. Fitted with its "
+  .. "intake and exhaust it makes a little less. Swapping rebuilds the car on the spot."
 local selected -- the chosen catalog entry
+local selectedVehicleId, selectedVehicleName -- the car it was chosen on
+local shownVehicleId, shownVehicleName -- the car the page is drawn for now
 
 -- The list has hundreds of engines, so the work is done once and not every frame:
 -- the matching engines are found again only when the search changes, each row's
@@ -73,7 +77,9 @@ end
 local function drawRow(engine)
   local texts = getRowTexts(engine)
   im.TableNextColumn()
-  if im.Selectable1(texts.label, selected == engine, im.SelectableFlags_SpanAllColumns) then selected = engine end
+  if im.Selectable1(texts.label, selected == engine, im.SelectableFlags_SpanAllColumns) then
+    selected, selectedVehicleId, selectedVehicleName = engine, shownVehicleId, shownVehicleName
+  end
   if im.IsItemHovered() then
     widgets.showTooltip(string.format("%s\n%s\nRedline: %d RPM", engine.displayName, engine.vehicleName, engine.maxRPM or 0))
   end
@@ -129,6 +135,11 @@ local function drawActions(state)
 end
 
 function M.draw(state)
+  shownVehicleId, shownVehicleName = state.vehicleId, state.info and state.info.vehicleName
+  -- A choice made on another car is not this car's.
+  if selected and (shownVehicleId ~= selectedVehicleId or shownVehicleName ~= selectedVehicleName) then
+    selected = nil
+  end
   if not readiness.drawCatalogStatus() then return end
 
   im.SetNextItemWidth(200)
@@ -137,7 +148,7 @@ function M.draw(state)
   im.SameLine()
   local traffic = widgets.checkbox("Traffic versions", showTraffic, texts.traffic)
   if traffic ~= nil then showTraffic = traffic end
-  widgets.mutedText("Power is shown without turbo, supercharger or upgrades. Swapping rebuilds the car on the spot.")
+  widgets.mutedText(powerNote)
   widgets.labelValue("Selected:", selected and selected.displayName .. " (" .. selected.vehicleName .. ")" or "none")
   drawActions(state)
   drawTable(simpleTune_catalog.getEngines())

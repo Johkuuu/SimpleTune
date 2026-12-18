@@ -36,16 +36,21 @@ function M.new(options)
     return tune and tune.settings
   end
 
-  -- Values the current vehicle can't have are limited or left out.
-  function tuner.setAll(settings)
-    local tune = getActiveTune()
-    if not tune then return end
-    tune.settings = {}
+  -- Values the vehicle can't have are limited or left out.
+  local function sanitize(settings, tune)
+    local clean = {}
     -- A range may depend on the other settings, so the new ones decide.
     for name, range in pairs(options.getRanges(tune.info, settings)) do
       local value = tonumber(settings[name])
-      if value and value == value then tune.settings[name] = math.min(math.max(value, range.min), range.max) end
+      if value and value == value then clean[name] = math.min(math.max(value, range.min), range.max) end
     end
+    return clean
+  end
+
+  function tuner.setAll(settings)
+    local tune = getActiveTune()
+    if not tune then return end
+    tune.settings = sanitize(settings, tune)
     hasChanges = true
   end
 
@@ -63,13 +68,17 @@ function M.new(options)
     local vehicle = getObjectByID(vehicleId)
     local model = vehicle and vehicle.JBeam
     local tune = tunes[vehicleId]
-    if not vehicleConfig.isSameCar(tune, vehicleId) then -- another car can get the same ID
+    local isNew = not vehicleConfig.isSameCar(tune, vehicleId) -- another car can get the same ID
+    if isNew then
       tune = {model = model, settings = {}}
       tunes[vehicleId] = tune
     elseif options.onNewInfo then
       options.onNewInfo(tune, info)
     end
     tune.info, tune.configFile = info, vehicleConfig.getConfigFile(vehicleId)
+    -- After a GE Lua reload the car still runs its settings: keep them instead of sending stock.
+    local applied = type(vehicleInfo.applied) == "table" and vehicleInfo.applied[options.infoKey]
+    if isNew and type(applied) == "table" then tune.settings = sanitize(applied, tune) end
     hasChanges = true
   end
 

@@ -31,7 +31,10 @@ local function loadTabs()
       log("E", logTag, "Skipping tab " .. name .. ": " .. (ok and "missing id, title, order or draw" or tostring(tab)))
     end
   end
-  table.sort(tabs, function(a, b) return a.order < b.order end)
+  table.sort(tabs, function(a, b)
+    if a.order ~= b.order then return a.order < b.order end
+    return a.id < b.id -- same order: keep the result the same however the files are listed
+  end)
   log("I", logTag, "Tabs found: " .. #tabs)
 end
 

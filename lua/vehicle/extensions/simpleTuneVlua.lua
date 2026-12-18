@@ -18,6 +18,9 @@ local liveInterval = 0.1 -- seconds between live updates
 local tuning = combustionTuning -- chosen when the vehicle is loaded
 local liveEnabled = false
 local liveTimer = 0
+-- The settings last received, by kind (tune, tires, chassis, body). This VM outlives a
+-- GE Lua reload, so the GE side takes them back from here instead of sending stock.
+local applied = {}
 
 -- Combustion engines are always called "mainEngine". Electric cars use other
 -- names, so fall back to whichever device drives the wheels.
@@ -49,7 +52,11 @@ end
 
 local function collectInfo()
   local engine = findEngine()
-  if not engine then return {hasEngine = false} end
+  if not engine then
+    -- Tires, suspension, steering and weight don't need an engine.
+    return {hasEngine = false, tires = tires.getInfo(), chassis = chassis.getInfo(), body = body.getInfo(),
+      applied = applied}
+  end
 
   return {
     hasEngine = true,
@@ -63,7 +70,8 @@ local function collectInfo()
     tires = tires.getInfo(), -- nil if they could not be read
     chassis = chassis.getInfo(),
     body = body.getInfo(),
-    devices = readDevices() -- see driveDevices.lua
+    devices = readDevices(), -- see driveDevices.lua
+    applied = applied
   }
 end
 
@@ -100,21 +108,25 @@ end
 
 -- settings: see simpleTune/tuner.lua on the GE side
 local function applyTune(settings)
+  applied.tune = settings
   tuning.apply(settings)
 end
 
 -- settings: see simpleTune/tireTuner.lua on the GE side
 local function applyTires(settings)
+  applied.tires = settings
   tires.apply(settings)
 end
 
 -- settings: see simpleTune/chassisTuner.lua on the GE side
 local function applyChassis(settings)
+  applied.chassis = settings
   chassis.apply(settings)
 end
 
 -- settings: see simpleTune/bodyTuner.lua on the GE side
 local function applyBody(settings)
+  applied.body = settings
   body.apply(settings)
 end
 

@@ -13,7 +13,7 @@ local widgets = require("simpleTune/ui/widgets")
 M.id = "body"
 M.title = "Weight & Aero"
 M.group = "handling" -- the menu category, see tabGroups.lua
-M.order = 29
+M.order = 30
 
 local texts, common = infoTexts.body, infoTexts.common
 
@@ -75,8 +75,8 @@ end
 
 function M.draw(state)
   local info = state.info
-  if not info or not info.hasEngine then
-    widgets.mutedText(info and "This vehicle has no engine." or "Waiting for the vehicle...")
+  if not info then -- works without an engine too, for example on a trailer
+    widgets.mutedText("Waiting for the vehicle...")
     return
   end
   local ranges, settings = simpleTune_bodyTuner.getRanges(), simpleTune_bodyTuner.getSettings()

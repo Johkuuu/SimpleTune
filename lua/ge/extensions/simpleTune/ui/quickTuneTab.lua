@@ -22,13 +22,6 @@ local presets = {
   {name = "Insane +150%", power = 2.5}
 }
 
-local cutStyles = {
-  {id = "stock", label = "Stock"},
-  {id = "soft", label = "Soft"},
-  {id = "hard", label = "Hard"},
-  {id = "pop", label = "Pop & Bang"}
-}
-
 local boostUnits = {
   {id = "psi", label = "psi", factor = 1, display = "%.1f psi"},
   {id = "bar", label = "bar", factor = barPerPSI, display = "%.2f bar"}
@@ -55,12 +48,9 @@ local function drawRevLimiter(settings, ranges, stock)
   local limit = widgets.slider("Rev limit", settings.revLimit or stock.revLimit, range.min, range.max, "%.0f RPM", texts.revLimit)
   if limit then simpleTune_tuner.change({revLimit = math.floor(limit / 50 + 0.5) * 50}) end
 
-  im.AlignTextToFramePadding()
-  widgets.mutedText("Limiter:")
-  im.SameLine()
-  local style = widgets.choice(cutStyles, settings.cutStyle)
-  widgets.info(texts.limiter)
-  if style then simpleTune_tuner.change({cutStyle = style}) end
+  local dropRange = ranges.revDrop
+  local drop = widgets.slider("Limiter drop", settings.revDrop or dropRange.stock, dropRange.min, dropRange.max, "%.0f RPM", texts.revDrop)
+  if drop then simpleTune_tuner.change({revDrop = math.floor(drop / 10 + 0.5) * 10}) end
 end
 
 local function drawBoostSlider(label, key, settings, range, info)

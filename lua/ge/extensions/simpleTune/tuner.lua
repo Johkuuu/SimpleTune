@@ -2,8 +2,8 @@
 -- Responsibility: hold the settings of every tuned vehicle and send them to it.
 -- What they do to the engine is up to lua/vehicle/simpleTune/.
 --
--- Settings: power (1 = stock), revLimit (RPM), cutStyle ("stock", "soft", "hard",
--- "pop"), turboPSI, superchargerPSI, indestructible, exhaust ("straight" is the
+-- Settings: power (1 = stock), revLimit (RPM), revDrop (RPM the revs fall after a
+-- limiter cut), turboPSI, superchargerPSI, indestructible, exhaust ("straight" is the
 -- straight pipe sound of the Parts & Boost tab). Drivetrain: gearing (1 = stock,
 -- higher = more top speed), rearPower (share from 0 to 1). Electric cars only have
 -- power, indestructible, rearPower and regen (1 = stock). Nil means stock.
@@ -21,8 +21,7 @@ local minGearing, maxGearing = 0.6, 1.6
 local minRearPower, maxRearPower = 0.1, 0.9
 local regenRange = {min = 0, max = 2, stock = 1}
 local slowEngineRange = 0.6 -- trucks rev below 4000 RPM, so let them go down to 60% of stock
-
-local cutStyles = {stock = true, soft = true, hard = true, pop = true}
+local maxRevDrop = 1500
 
 local drivetrainSettings = {"gearing", "rearPower"}
 
@@ -31,7 +30,7 @@ local hasChanges = false
 local sendTimer = 0
 
 local function newSettings()
-  return {power = 1, cutStyle = "stock", indestructible = false}
+  return {power = 1, indestructible = false}
 end
 
 local function clamp(value, minimum, maximum)
@@ -50,12 +49,14 @@ local function getRanges()
   if not tune then return nil end
   local stock = tune.info.stock
   local hasGearing = stock.driveline and stock.driveline.speedPerRPM
+  local stockDrop = math.max(tonumber(stock.revDrop) or 0, 0)
   return {
     gearing = hasGearing and {min = minGearing, max = maxGearing} or nil,
     rearPower = stock.rearPower and {min = minRearPower, max = maxRearPower, stock = stock.rearPower} or nil,
     power = {min = minPower, max = maxPower},
     regen = stock.isElectric and regenRange or nil,
     revLimit = stock.revLimit and {min = math.min(minRevLimit, stock.revLimit * slowEngineRange), max = math.max(maxRevLimit, stock.revLimit)} or nil,
+    revDrop = stock.revLimit and {min = 0, max = math.max(maxRevDrop, stockDrop), stock = stockDrop} or nil,
     turboPSI = stock.boost and stock.boost.turbo,
     superchargerPSI = stock.boost and stock.boost.supercharger
   }
@@ -69,7 +70,6 @@ local function sanitize(settings)
     local value = tonumber(settings[name])
     if value and value == value then clean[name] = clamp(value, range.min, range.max) end
   end
-  if cutStyles[settings.cutStyle] then clean.cutStyle = settings.cutStyle end
   clean.indestructible = settings.indestructible == true
   local tune = getActiveTune()
   if settings.exhaust == "straight" and tune.info.stock.hasExhaustSound then clean.exhaust = "straight" end
@@ -136,7 +136,8 @@ local function onSimpleTuneEngineReady(vehicleId, info)
     tune = {model = model, settings = newSettings()}
     tunes[vehicleId] = tune
   elseif tune.engineKey ~= engineKey then
-    tune.settings.revLimit, tune.settings.turboPSI, tune.settings.superchargerPSI = nil, nil, nil
+    tune.settings.revLimit, tune.settings.revDrop = nil, nil
+    tune.settings.turboPSI, tune.settings.superchargerPSI = nil, nil
   end
   tune.info, tune.engineKey, tune.configFile = info, engineKey, vehicleConfig.getConfigFile(vehicleId)
   hasChanges = true

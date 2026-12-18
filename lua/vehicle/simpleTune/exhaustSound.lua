@@ -133,8 +133,7 @@ local function getTone(pipeEnds)
   return tone
 end
 
--- revLimiter.lua puts both values back to stock, or higher for its "pop" style, every
--- time the settings are applied. This runs after it and only ever raises them.
+-- revLimiter.lua puts both values back to stock every time the settings are applied. This runs after it and only ever raises them.
 local function setPopping()
   if not isStraight then return end
   local fuel = tones[engine.requiredEnergyType] or tones.gasoline

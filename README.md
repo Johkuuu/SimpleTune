@@ -4,7 +4,7 @@
 
 A BeamNG.drive mod for engine swaps and simple tuning, in one in-game window (F4).
 
-**Version 0.21.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
+**Version 0.22.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
 
 ## Read this first: how this mod was made
 
@@ -44,7 +44,7 @@ Aero. Drivetrain and Presets are one page each.
 | Suspension & Brakes | Stiffness, damping, sway bar and ride height per axle, brake force, brake balance, handbrake, presets (Comfort, Sport, Track, Drift, Off-road), and the car's own suspension and brake parts. |
 | Steering | The game's own wheel alignment settings (toe, camber, caster and so on) within the game's limits, and the car's own steering parts. |
 | Weight & Aero | Body weight, weight balance, downforce, air resistance, and the car's own body parts that matter for them. |
-| Quick Tune | Power, rev limit, limiter style (including Pop & Bang), boost, gearing, and an Indestructible engine option. Electric cars get their own set (power, motor braking, front/rear split). |
+| Quick Tune | Power, rev limit, limiter drop, boost, gearing, and an Indestructible engine option. Electric cars get their own set (power, motor braking, front/rear split). |
 | Presets | Save and load complete builds: engine, parts and all settings. |
 
 Every setting has a small info icon that explains it. The window has a flat, dark grey look with one orange accent color.

@@ -87,7 +87,7 @@ local function applyAll()
   applyFailed = false
   local isStraight = usable.exhaustSound and settings.exhaust == "straight" and exhaustSound.isSupported()
   if usable.durability then step("durability", durability.apply, settings.indestructible == true) end
-  step("rev limiter", revLimiter.apply, settings.revLimit, settings.cutStyle)
+  step("rev limiter", revLimiter.apply, settings.revLimit, settings.revDrop)
   if usable.exhaustSound then
     step("exhaust sound", exhaustSound.apply, settings.exhaust) -- after the rev limiter, which resets the popping
     step("exhaust and turbo", function() exhaustTurbo.apply(isStraight, exhaustFlow.getRelief()) end)
@@ -145,6 +145,7 @@ function M.getStockInfo()
   if usable.durability then physicalRPM, torqueRating = durability.getLimits() end
   return {
     power = stockPeaks.power, torque = stockPeaks.torque, nitrousPower = stockPeaks.nitrousPower, revLimit = revLimiter.getStockLimit(),
+    revDrop = revLimiter.getStockDrop(),
     physicalRPM = physicalRPM, torqueRating = torqueRating, boost = usable.boost and boost.getRanges() or {},
     driveline = drivelineInfo, rearPower = powerSplit.getStock(),
     hasExhaustSound = usable.exhaustSound == true and exhaustSound.isSupported()

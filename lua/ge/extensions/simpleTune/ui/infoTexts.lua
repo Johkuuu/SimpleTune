@@ -256,14 +256,14 @@ M.body = {
 
 M.settings = {
   units = {title = "Units",
-    text = "The units SimpleTune shows its numbers in. Game uses the units set in the game's own options, so they change with them.",
+    text = "The units SimpleTune shows its numbers in. \"Game\" marks the unit set in the game's own options. Until you choose another one, SimpleTune uses that and changes with the game's options.",
     points = {
       {"Pressure:", "Boost and tire pressure. 1 bar is about 14.5 psi."},
       {"Power:", "hp is metric horsepower, as the game's engine data uses it. bhp is about 1.4 % less, kW about 26 % less."},
       {"Length and speed:", "Ride height in cm or inches, top speed in km/h or mph."}},
     note = "Only what is shown changes. Tunes and saved setups stay the same."},
   followGame = {title = "Use game units",
-    text = "Sets every unit on this page back to Game, so they follow the game's own options again."}
+    text = "Sets every unit on this page back to the one marked \"Game\", so they follow the game's own options again."}
 }
 
 return M

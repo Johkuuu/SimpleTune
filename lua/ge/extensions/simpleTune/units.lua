@@ -59,15 +59,19 @@ local function readGameUnit(kind)
   return ok and findUnit(kind, id) or kind.units[1]
 end
 
--- Works out every kind's unit and its list of choices for the Settings page.
+-- Works out every kind's unit. A kind without a saved choice follows the game.
 local function refresh()
   for _, kind in ipairs(kinds) do
     local saved = userSettings.get(settingPrefix .. kind.id)
-    kind.choice = saved and findUnit(kind, saved) and saved or gameChoice
-    local gameUnit = readGameUnit(kind)
-    kind.unit = kind.choice == gameChoice and gameUnit or findUnit(kind, kind.choice)
-    kind.options = {{id = gameChoice, label = "Game (" .. (gameUnit.name or gameUnit.label) .. ")##" .. kind.id}}
-    for _, unit in ipairs(kind.units) do table.insert(kind.options, unit.option) end
+    local savedUnit = saved and findUnit(kind, saved)
+    kind.gameUnit = readGameUnit(kind)
+    kind.followsGame = not savedUnit
+    kind.unit = savedUnit or kind.gameUnit
+    kind.choice = kind.unit.id
+    if not kind.options then
+      kind.options = {}
+      for _, unit in ipairs(kind.units) do table.insert(kind.options, unit.option) end
+    end
   end
   revision = revision + 1
 end
@@ -112,23 +116,26 @@ function M.speed(metersPerSecond)
   return metersPerSecond * unit.speedFactor, unit.speedLabel
 end
 
--- For the Settings page: the list of kinds, each with title, choice and options.
+-- For the Settings page: the list of kinds, each with title, options, choice (the id of
+-- the unit in use), gameUnit (the one the game's options set) and followsGame.
 function M.getKinds()
   if not kinds[1].unit then refresh() end
   return kinds
 end
 
--- choiceId: a unit's id, or "game" to follow the game's own setting.
+-- choiceId: a unit's id, or "game" to follow the game's own setting. Choosing the unit
+-- the game uses also follows the game, so the choice changes with the game's options.
 function M.setChoice(kindId, choiceId)
   local kind = getKind(kindId)
   if choiceId ~= gameChoice and not findUnit(kind, choiceId) then return end
-  userSettings.set(settingPrefix .. kind.id, choiceId ~= gameChoice and choiceId or nil)
+  local override = choiceId ~= gameChoice and choiceId ~= kind.gameUnit.id and choiceId or nil
+  userSettings.set(settingPrefix .. kind.id, override)
   refresh()
 end
 
 function M.isAllGame()
   for _, kind in ipairs(M.getKinds()) do
-    if kind.choice ~= gameChoice then return false end
+    if not kind.followsGame then return false end
   end
   return true
 end

@@ -46,7 +46,7 @@ Aero. Drivetrain, Presets and Settings are one page each.
 | Weight & Aero | Body weight, weight balance, downforce, air resistance, and the car's own body parts that matter for them. |
 | Quick Tune | Power, rev limit, limiter drop, boost, gearing, and an Indestructible engine option. Electric cars get their own set (power, motor braking, front/rear split). |
 | Presets | Save and load complete builds: engine, parts and all settings. |
-| Settings | Units for pressure (psi, bar, kPa, inHg), power (hp, bhp, kW), torque (Nm, lb-ft), weight (kg, lb) and length and speed (metric, imperial). Each one follows the game's own unit options unless you pick another. Saved in `settings/simpleTune/settings.json`. |
+| Settings | Units for pressure (psi, bar, kPa, inHg), power (hp, bhp, kW), torque (Nm, lb-ft), weight (kg, lb) and length and speed (metric, imperial). Each one follows the game's own unit options, marked "Game" under the unit, unless you pick another. Saved in `settings/simpleTune/settings.json`. |
 
 Every setting has a small info icon that explains it. The window has a flat, dark grey look with one orange accent color.
 

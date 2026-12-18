@@ -41,10 +41,20 @@ local function swapEngine(vehicle, request)
   if not ok then log("W", logTag, "Could not match the drivetrain to the engine: " .. tostring(err)) end
 end
 
+-- A folder or part name from a car's config, which can be edited by hand.
+local function isPlainName(name)
+  return type(name) == "string" and name:match("^[%w_%-%.]+$") ~= nil and not name:find("..", 1, true)
+end
+
 local function onJbeamLoadingPhase1(_, vehicleId, vehicle, _, config)
   local entry = config[vehicleConfig.key]
-  local request = entry and entry.engine
+  local request = type(entry) == "table" and entry.engine
   if not request then return end
+  if type(request) ~= "table" or not isPlainName(request.folder) or not isPlainName(request.part) then
+    log("E", logTag, "Ignoring an engine swap with an unusable engine name")
+    vehicle[resultKey] = {applied = false, name = "Unknown engine"}
+    return
+  end
 
   local ok, err = pcall(swapEngine, vehicle, request)
   vehicle[resultKey] = {applied = ok, id = request.id, name = request.name}

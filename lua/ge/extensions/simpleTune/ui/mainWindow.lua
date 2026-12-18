@@ -30,6 +30,7 @@ local shownTabs = {} -- reused every frame
 
 local function setOpen(open)
   windowOpen[0] = open
+  isHidden = false
   simpleTune_bridge.setLive(open) -- the car only sends live data while someone is looking
 end
 
@@ -79,8 +80,16 @@ local function drawContent(state)
   infoCard.draw() -- last, so that it knows which icon the mouse is on
 end
 
+local isHidden = false -- open, but out of the way of a game menu
+
 local function onUpdate()
-  if not windowOpen[0] or isGameMenuOpen() then return end
+  if not windowOpen[0] then return end
+  local hidden = isGameMenuOpen()
+  if hidden ~= isHidden then
+    isHidden = hidden
+    simpleTune_bridge.setLive(not hidden) -- nobody is looking while a menu is open
+  end
+  if hidden then return end
 
   local scale = theme.scale()
   initialSize.x, initialSize.y = initialWidth * scale, initialHeight * scale

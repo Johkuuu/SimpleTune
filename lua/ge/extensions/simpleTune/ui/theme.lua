@@ -101,10 +101,6 @@ function M.pushBoldFont()
   im.PushFont3("cairo_bold")
 end
 
-function M.pushLargeFont()
-  im.PushFont3("cairo_semibold_large")
-end
-
 M.colors = colors
 
 return M

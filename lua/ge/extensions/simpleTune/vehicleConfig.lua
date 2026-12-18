@@ -50,9 +50,4 @@ function M.save(vehicleId, entry, partsTree, vars)
   core_vehicle_partmgmt.setConfig({[M.key] = entry, partsTree = partsTree, vars = vars}, true, vehicleId)
 end
 
--- Rebuilds the vehicle in place with other tuning values. vars replaces all of them.
-function M.saveVars(vehicleId, vars)
-  core_vehicle_partmgmt.setConfig({vars = vars}, true, vehicleId)
-end
-
 return M

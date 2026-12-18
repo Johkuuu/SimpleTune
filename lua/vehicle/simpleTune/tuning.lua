@@ -71,21 +71,35 @@ function M.isSupported()
   return engine ~= nil
 end
 
+local applyFailed
+
+-- Each part of the tune is applied on its own, so one that fails doesn't leave the
+-- parts after it on their old values.
+local function step(name, apply, ...)
+  local ok, err = pcall(apply, ...)
+  if ok then return end
+  applyFailed = true
+  log("E", logTag, string.format("Could not apply the tune (%s): %s", name, tostring(err)))
+end
+
+-- Returns false if any part of the tune could not be applied.
 local function applyAll()
-  if usable.durability then durability.apply(settings.indestructible == true) end
+  applyFailed = false
   local isStraight = usable.exhaustSound and settings.exhaust == "straight" and exhaustSound.isSupported()
-  revLimiter.apply(settings.revLimit, settings.cutStyle)
+  if usable.durability then step("durability", durability.apply, settings.indestructible == true) end
+  step("rev limiter", revLimiter.apply, settings.revLimit, settings.cutStyle)
   if usable.exhaustSound then
-    exhaustSound.apply(settings.exhaust) -- after the rev limiter, which resets the popping
-    exhaustTurbo.apply(isStraight, exhaustFlow.getRelief())
+    step("exhaust sound", exhaustSound.apply, settings.exhaust) -- after the rev limiter, which resets the popping
+    step("exhaust and turbo", function() exhaustTurbo.apply(isStraight, exhaustFlow.getRelief()) end)
   end
-  if usable.boost then boost.apply(settings.turboPSI, settings.superchargerPSI, engine.maxRPM) end
-  torqueCurve.apply(settings.power or 1, engine.maxRPM, isStraight and exhaustFlow.getChange or nil)
-  if usable.clutches then clutches.apply(torqueCurve.getTorqueRatio()) end
-  gearing.apply(settings.gearing)
-  powerSplit.apply(settings.rearPower)
-  if usable.shiftPoints then shiftPoints.apply(engine, engine.maxRPM) end
-  engine:sendTorqueData(engine.torqueData) -- refreshes the game's torque curve app
+  if usable.boost then step("boost", boost.apply, settings.turboPSI, settings.superchargerPSI, engine.maxRPM) end
+  step("torque curve", torqueCurve.apply, settings.power or 1, engine.maxRPM, isStraight and exhaustFlow.getChange or nil)
+  if usable.clutches then step("clutches", function() clutches.apply(torqueCurve.getTorqueRatio()) end) end
+  step("gearing", gearing.apply, settings.gearing)
+  step("power split", powerSplit.apply, settings.rearPower)
+  if usable.shiftPoints then step("shift points", shiftPoints.apply, engine, engine.maxRPM) end
+  step("torque display", function() engine:sendTorqueData(engine.torqueData) end) -- refreshes the game's torque curve app
+  return not applyFailed
 end
 
 -- Settings are applied on the next frame, so several changes at once cost nothing extra.
@@ -96,7 +110,10 @@ end
 
 function M.onReset()
   if not engine or not settings then return end
-  if usable.boost then boost.onReset() end
+  if usable.boost then
+    local ok, err = pcall(boost.onReset)
+    if not ok then disable("boost", "reset", err) end
+  end
   isPending = true
 end
 
@@ -115,9 +132,9 @@ function M.update()
   if not isPending then return false end
 
   isPending = false
-  local ok, err = pcall(applyAll)
-  if not ok then log("E", logTag, "Could not apply the tune: " .. tostring(err)) end
-  return ok
+  local ok, result = pcall(applyAll)
+  if not ok then log("E", logTag, "Could not apply the tune: " .. tostring(result)) end
+  return ok -- the result is reported even if a part failed, so the window shows what the engine has now
 end
 
 -- What the engine is like untouched, for the limits of the controls.

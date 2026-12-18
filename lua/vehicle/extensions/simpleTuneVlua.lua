@@ -57,9 +57,21 @@ local function collectInfo()
   }
 end
 
+-- "Not a number" can't be written out and read back, so such a value is left out.
+local function dropBadNumbers(data)
+  for key, value in pairs(data) do
+    if type(value) == "table" then
+      dropBadNumbers(value)
+    elseif value ~= value then
+      data[key] = nil
+    end
+  end
+  return data
+end
+
 local function sendToGE(hookName, data)
   -- A hook is safe even if SimpleTune is no longer loaded on the GE side.
-  obj:queueGameEngineLua(string.format("extensions.hook(%q, %d, %s)", hookName, objectId, serialize(data)))
+  obj:queueGameEngineLua(string.format("extensions.hook(%q, %d, %s)", hookName, objectId, serialize(dropBadNumbers(data))))
 end
 
 local function sendInfo()
@@ -122,17 +134,20 @@ local function onExtensionLoaded()
   tuning = engine and engine.type == "electricMotor" and electricTuning or combustionTuning
   local ok, err = pcall(function() tuning.init(engine) end)
   if not ok then log("E", logTag, "This engine can't be tuned: " .. tostring(err)) end
-  chassis.init()
-  body.init()
+  ok, err = pcall(chassis.init)
+  if not ok then log("E", logTag, "The suspension and brakes could not be read: " .. tostring(err)) end
+  ok, err = pcall(body.init)
+  if not ok then log("E", logTag, "The weight and aero could not be read: " .. tostring(err)) end
   ok, err = pcall(tires.init)
   if not ok then log("E", logTag, "The tires could not be read: " .. tostring(err)) end
 end
 
+-- Each part is reset on its own, so one that fails doesn't stop the others.
 local function onReset()
-  tuning.onReset()
-  tires.onReset()
-  chassis.onReset()
-  body.onReset()
+  for name, module in pairs({tune = tuning, tires = tires, chassis = chassis, body = body}) do
+    local ok, err = pcall(module.onReset)
+    if not ok then log("E", logTag, string.format("Could not reset the %s: %s", name, tostring(err))) end
+  end
 end
 
 M.onExtensionLoaded = onExtensionLoaded

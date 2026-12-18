@@ -74,8 +74,12 @@ local function applyBody(settings)
   return sendCommand(string.format("if simpleTuneVlua then simpleTuneVlua.applyBody(%s) end", serialize(settings)))
 end
 
+local state = {} -- reused, as the window asks for it many times per frame
+
+-- Treat the result as read-only. It is only valid until the next call.
 local function getState()
-  return {vehicleId = vehicleId, info = info, result = result, live = live}
+  state.vehicleId, state.info, state.result, state.live = vehicleId, info, result, live
+  return state
 end
 
 -- A respawn or part change gives the vehicle a new Lua VM but keeps its ID,
@@ -86,6 +90,7 @@ end
 
 local function onSimpleTuneInfo(senderId, data)
   if senderId ~= vehicleId then return end -- late message from a previous vehicle
+  if type(data) ~= "table" then return end
   info = data
   if not info.hasEngine then
     log("I", logTag, "Engine: none")
@@ -102,11 +107,11 @@ local function onSimpleTuneInfo(senderId, data)
 end
 
 local function onSimpleTuneResult(senderId, data)
-  if senderId == vehicleId then result = data end
+  if senderId == vehicleId and type(data) == "table" then result = data end
 end
 
 local function onSimpleTuneLive(senderId, data)
-  if senderId == vehicleId and liveEnabled then live = data end
+  if senderId == vehicleId and liveEnabled and type(data) == "table" then live = data end
 end
 
 M.onVehicleSpawned = onVehicleSpawned

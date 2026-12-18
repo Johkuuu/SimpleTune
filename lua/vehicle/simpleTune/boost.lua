@@ -88,13 +88,22 @@ function M.init(device)
   supercharger = device.supercharger.isExisting and initSupercharger(device) or nil
 end
 
+local curveNames = {"turboExhaustCurve", "turboEfficiencyCurve"}
+
 -- The turbo's engine curves end a bit above the stock redline. Without this the
 -- boost would vanish as soon as a raised rev limit goes past that.
+-- With a lower limit again, the curves go back to their own length.
 local function extendTurboCurves(limitRPM)
-  for _, name in ipairs({"turboExhaustCurve", "turboEfficiencyCurve"}) do
+  turbo.curveLengths = turbo.curveLengths or {}
+  local wanted = floor(limitRPM * 1.1)
+  for _, name in ipairs(curveNames) do
     local curve = turbo.curves[name]
-    local last = #curve
-    for rpm = last + 1, floor(limitRPM * 1.1) do curve[rpm] = curve[last] end
+    if type(curve) == "table" then
+      turbo.curveLengths[name] = turbo.curveLengths[name] or #curve
+      local own, last = turbo.curveLengths[name], #curve
+      for rpm = last + 1, wanted do curve[rpm] = curve[own] end
+      for rpm = last, max(own, wanted) + 1, -1 do curve[rpm] = nil end
+    end
   end
 end
 

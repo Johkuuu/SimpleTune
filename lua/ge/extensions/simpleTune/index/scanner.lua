@@ -19,8 +19,9 @@ local function mentionsEngine(text)
 end
 
 local function readParts(filename)
+  if not isOfficialContentVPath(filename) then return nil end -- checked first, so mod files are never even read
   local text = readFile(filename)
-  if not text or not mentionsEngine(text) or not isOfficialContentVPath(filename) then return nil end
+  if not text or not mentionsEngine(text) then return nil end
   local ok, parts = pcall(jsonDecode, text, filename)
   if ok and type(parts) == "table" then return parts end
   log("W", logTag, "Skipping unreadable file " .. filename)

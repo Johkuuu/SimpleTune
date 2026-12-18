@@ -7,7 +7,7 @@ local M = {}
 M.dependencies = {"simpleTune_bridge", "simpleTune_swapper", "simpleTune_parts", "simpleTune_tuner", "simpleTune_ui_mainWindow"}
 
 local logTag = "simpleTune"
-local version = "0.18.3"
+local version = "0.18.4"
 local noVehicle = -1 -- the ID the game uses for "no vehicle"
 
 local activeVehicleId = noVehicle
@@ -40,16 +40,10 @@ local function onVehicleSwitched(_, newVehicleId, player)
   setActiveVehicle(newVehicleId)
 end
 
-local function getActiveVehicleId()
-  return activeVehicleId ~= noVehicle and activeVehicleId or nil
-end
-
 M.version = version
 
 M.onExtensionLoaded = onExtensionLoaded
 M.onExtensionUnloaded = onExtensionUnloaded
 M.onVehicleSwitched = onVehicleSwitched
-
-M.getActiveVehicleId = getActiveVehicleId
 
 return M

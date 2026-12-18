@@ -19,14 +19,26 @@ local engine
 local stock
 local isActive = false
 
+-- target is nil if the engine has no such part.
 local function saveMethods(target, names)
   local saved = {}
-  for _, name in ipairs(names) do saved[name] = target[name] end
+  for _, name in ipairs(target and names or {}) do saved[name] = target[name] end
   return saved
 end
 
+-- Switching on remembers the method as it is at that moment, and switching off only
+-- puts it back if ours is still in place. That way another mod's change to the same
+-- method is neither lost nor undone.
 local function setMethods(target, saved, enabled)
-  for name, method in pairs(saved) do target[name] = enabled and nop or method end
+  if not target then return end
+  for name in pairs(saved) do
+    if enabled then
+      if target[name] ~= nop then saved[name] = target[name] end
+      target[name] = nop
+    elseif target[name] == nop then
+      target[name] = saved[name]
+    end
+  end
 end
 
 function M.init(device)
@@ -64,6 +76,7 @@ local turboCheckFrames, turboTimer = 60, 0
 function M.update()
   if not isActive then return end
   local thermals = engine.thermals
+  if not thermals then return end
   for _, field in ipairs(heatDamageFields) do
     if thermals[field] then thermals[field] = 0 end
   end
@@ -74,8 +87,9 @@ function M.update()
   turboTimer = turboTimer + 1
   if turboTimer < turboCheckFrames then return end
   turboTimer = 0
-  if engine.turbocharger.isExisting and engine.turbocharger.getPartCondition() < 1 then
-    engine.turbocharger.setPartCondition(0, 1)
+  local turbo = engine.turbocharger
+  if turbo and turbo.isExisting and turbo.getPartCondition and turbo.getPartCondition() < 1 then
+    turbo.setPartCondition(0, 1)
   end
 end
 

@@ -106,24 +106,27 @@ end
 
 local function drawLoadButtons(setup, canLoad)
   if setup.build then
-    if widgets.button("Load##" .. setup.name, canLoad and simpleTune_builds.fitsCurrentDrive(setup.build)) then
+    if widgets.button("Load", canLoad and simpleTune_builds.fitsCurrentDrive(setup.build)) then
       errorMessage = simpleTune_builds.load(setup.build, setup.settings)
     end
     im.tooltip(getLoadHint(setup.build))
     im.SameLine()
   end
-  if widgets.button("Tune only##" .. setup.name, canLoad) then simpleTune_tuner.setEngine(setup.settings) end
+  if widgets.button("Tune only", canLoad) then simpleTune_tuner.setEngine(setup.settings) end
 end
 
 local function drawDeleteButton(setup)
   local isPending = pendingDelete == setup.name
-  if not im.Button((isPending and "Confirm" or "Delete") .. "###delete" .. setup.name) then return nil end
+  if not im.Button(isPending and "Confirm###delete" or "Delete###delete") then return nil end
   pendingDelete = not isPending and setup.name or nil
   return isPending and setup.name or nil
 end
 
 -- Returns the name to delete once the player has confirmed it.
-local function drawRow(setup, canLoad)
+-- row: the position in the list. It tells the buttons of the rows apart, whatever
+-- characters the names have.
+local function drawRow(setup, canLoad, row)
+  im.PushID4(row)
   im.TableNextColumn()
   im.AlignTextToFramePadding()
   im.TextUnformatted(setup.name)
@@ -135,7 +138,9 @@ local function drawRow(setup, canLoad)
   im.TableNextColumn()
   drawLoadButtons(setup, canLoad)
   im.SameLine()
-  return drawDeleteButton(setup)
+  local deleted = drawDeleteButton(setup)
+  im.PopID()
+  return deleted
 end
 
 function M.draw(state)
@@ -159,7 +164,7 @@ function M.draw(state)
   im.TableSetupColumn("", im.TableColumnFlags_WidthFixed, 235 * im.uiscale[0])
   im.TableHeadersRow()
   local deleted
-  for _, setup in ipairs(setups) do deleted = drawRow(setup, settings ~= nil) or deleted end
+  for row, setup in ipairs(setups) do deleted = drawRow(setup, settings ~= nil, row) or deleted end
   im.EndTable()
   if deleted and not simpleTune_setups.remove(deleted) then
     errorMessage = "The build could not be deleted. See the console for details."

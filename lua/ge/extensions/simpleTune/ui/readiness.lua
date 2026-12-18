@@ -10,7 +10,7 @@ function M.drawCatalogStatus()
   simpleTune_catalog.ensureLoaded()
   local status, progress = simpleTune_catalog.getStatus()
   if status == "scanning" then
-    widgets.progress("Finding engines. This is only needed once per game update.", progress)
+    widgets.progress("Finding engines. This is only needed once per game or SimpleTune update.", progress)
   elseif status == "failed" then
     widgets.errorText("The engines could not be read. See the console for details.")
   end

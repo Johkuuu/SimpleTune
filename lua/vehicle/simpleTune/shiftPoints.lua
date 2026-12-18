@@ -28,7 +28,9 @@ function M.init(engine)
     points = nil
     return
   end
-  for gear, values in pairs(points) do stock[gear] = shallowcopy(values) end
+  for gear, values in pairs(points) do
+    if type(values) == "table" then stock[gear] = shallowcopy(values) end
+  end
 end
 
 function M.apply(engine, limitRPM)
@@ -41,13 +43,18 @@ function M.apply(engine, limitRPM)
   local maxUpAV = limitRPM * math.pi / 30 * belowLimit
   for gear, original in pairs(stock) do
     local current = points[gear]
-    if ratio == 1 then
+    if type(current) ~= "table" then
+      -- the game dropped this gear's entry, nothing to move
+    elseif ratio == 1 then
       for key, value in pairs(original) do current[key] = value end
     else
-      current.highShiftUpAV = min(original.highShiftUpAV * ratio, maxUpAV)
-      current.lowShiftUpAV = min(original.lowShiftUpAV * lowRatio, maxUpAV)
-      current.highShiftDownAV = max(original.highShiftDownAV * ratio, min(original.highShiftDownAV, minDownAV))
-      current.lowShiftDownAV = max(original.lowShiftDownAV * lowRatio, min(original.lowShiftDownAV, minDownAV))
+      -- A gearbox may leave out some of the four values.
+      local highUp, lowUp = tonumber(original.highShiftUpAV), tonumber(original.lowShiftUpAV)
+      local highDown, lowDown = tonumber(original.highShiftDownAV), tonumber(original.lowShiftDownAV)
+      if highUp then current.highShiftUpAV = min(highUp * ratio, maxUpAV) end
+      if lowUp then current.lowShiftUpAV = min(lowUp * lowRatio, maxUpAV) end
+      if highDown then current.highShiftDownAV = max(highDown * ratio, min(highDown, minDownAV)) end
+      if lowDown then current.lowShiftDownAV = max(lowDown * lowRatio, min(lowDown, minDownAV)) end
     end
   end
 end

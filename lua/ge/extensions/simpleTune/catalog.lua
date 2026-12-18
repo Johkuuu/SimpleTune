@@ -16,6 +16,8 @@ local trafficFolder = "simple_traffic"
 
 local status = "idle" -- idle, scanning, ready or failed
 local progress = 0
+local failedAt -- os.time() of a failed scan
+local retrySeconds = 30
 local index
 local partCategories = {} -- "folder/part" -> category
 
@@ -72,13 +74,15 @@ local function scanJob(job)
     useIndex(newIndex, string.format("scanned in %.1f s", timer:stop() / 1000))
   end)
   if not ok then
-    status = "failed"
+    status, failedAt = "failed", os.time()
     log("E", logTag, "Parts scan failed: " .. tostring(err))
   end
 end
 
 -- Does nothing if the index is already there or being built.
 local function ensureLoaded()
+  -- A failed scan is tried again after a while, in case the cause has gone away.
+  if status == "failed" and os.time() - (failedAt or 0) >= retrySeconds then status = "idle" end
   if status ~= "idle" then return end
   local ok, err = pcall(function()
     local cachedIndex = cache.load()

@@ -10,7 +10,7 @@ local setupCheck = require("simpleTune/setupCheck")
 local schemaVersion = 1 -- raise this when a setup's layout changes in a way older versions can't read
 local logTag = "simpleTune"
 local setupsFile = "/settings/simpleTune/setups.json"
-local backupFile = "/settings/simpleTune/setups_unreadable.json"
+local backupName = "/settings/simpleTune/setups_unreadable_%s.json" -- with the date and time, so none is overwritten
 
 local setups -- sorted list of {name, engine, settings, build}, see tuner.lua and builds.lua.
              -- Setups from before version 0.8.0 have no build.
@@ -21,6 +21,7 @@ local function load()
   local ok, data = pcall(jsonReadFile, setupsFile)
   if not ok or type(data) ~= "table" then
     -- The next save would overwrite the file, so keep a copy for the player.
+    local backupFile = string.format(backupName, os.date("%Y%m%d_%H%M%S"))
     local copied = pcall(function() FS:copyFile(setupsFile, backupFile) end)
     log("W", logTag, "Could not read the saved setups" .. (copied and ". A copy was kept as " .. backupFile or ""))
     return

@@ -63,6 +63,7 @@ end
 
 local function readGameUnit(kind)
   local ok, id = pcall(settings.getValue, kind.gameSetting)
+  if not ok then log("W", "simpleTune", "Could not read the game's unit setting " .. kind.gameSetting .. ": " .. tostring(id)) end
   return ok and findUnit(kind, id) or kind.units[1]
 end
 

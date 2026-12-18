@@ -9,7 +9,7 @@ local slider = require("simpleTune/ui/slider")
 local shapes = require("simpleTune/ui/shapes")
 local theme = require("simpleTune/ui/theme")
 
-local errorColor, mutedColor = theme.colors.error, theme.colors.muted
+local mutedColor = theme.colors.muted
 local size = im.ImVec2(0, 0) -- reused, so that nothing is created per frame
 
 -- Dynamic text goes through TextUnformatted, because "%" in a part name would
@@ -37,6 +37,20 @@ function M.formatPeaks(peaks)
     local text = units.text("power", peaks.power) .. ", " .. units.text("torque", peaks.torque)
     cached = {power = peaks.power, torque = peaks.torque, revision = revision, text = text}
     peakTexts[peaks] = cached
+  end
+  return cached.text
+end
+
+local valueTexts = {} -- key -> {value, revision, text}
+
+-- A value in a unit (see units.lua) as text, between prefix and suffix. key names the place
+-- it is shown, so that the text is only made again when the value or a unit changes.
+function M.unitText(key, kind, value, signed, prefix, suffix)
+  local cached, revision = valueTexts[key], simpleTune_units.revision()
+  if not cached or cached.value ~= value or cached.revision ~= revision or cached.prefix ~= prefix or cached.suffix ~= suffix then
+    cached = {value = value, revision = revision, prefix = prefix, suffix = suffix,
+      text = (prefix or "") .. simpleTune_units.text(kind, value, signed) .. (suffix or "")}
+    valueTexts[key] = cached
   end
   return cached.text
 end
@@ -86,14 +100,27 @@ function M.primaryButton(label, enabled)
   return clicked
 end
 
+local comboIds = {} -- id -> "##" .. id, made once
+local optionLabels = setmetatable({}, {__mode = "k"}) -- option -> {name, label}
+
+local function getOptionLabel(option, index)
+  local cached = optionLabels[option]
+  if not cached or cached.name ~= option.name or cached.index ~= index then
+    cached = {name = option.name, index = index, label = option.name .. "##" .. index}
+    optionLabels[option] = cached
+  end
+  return cached.label
+end
+
 -- options: list of {name}. Returns the option the player picked, otherwise nil.
 function M.dropdown(id, options, currentName, isCurrent)
   local picked
+  comboIds[id] = comboIds[id] or "##" .. id
   im.SetNextItemWidth(im.GetContentRegionAvailWidth())
-  if im.BeginCombo("##" .. id, currentName, im.ComboFlags_HeightLarge) then
+  if im.BeginCombo(comboIds[id], currentName, im.ComboFlags_HeightLarge) then
     for i, option in ipairs(options) do
       local current = isCurrent(option)
-      if im.Selectable1(option.name .. "##" .. i, current) then picked = option end
+      if im.Selectable1(getOptionLabel(option, i), current) then picked = option end
       if current then im.SetItemDefaultFocus() end -- opens the list at this option
     end
     im.EndCombo()
@@ -103,22 +130,26 @@ end
 
 -- A switch with its label. Returns the new value when the player clicks it, otherwise nil.
 function M.checkbox(label, value, info)
-  local position, height = im.GetCursorScreenPos(), im.GetFrameHeight()
-  local width = height * 1.8
-  size.x, size.y = width + 8 + im.CalcTextSize(label).x, height
+  local position, height, scale = im.GetCursorScreenPos(), im.GetFrameHeight(), theme.scale()
+  local width, labelGap = height * 1.8, 8 * scale
+  size.x, size.y = width + labelGap + im.CalcTextSize(label).x, height
   local clicked = im.InvisibleButton(label, size)
-  shapes.toggle(position.x, position.y + 1, width, height - 2, value, im.IsItemHovered())
-  shapes.text(im.GetWindowDrawList(), position.x + width + 8, position.y + (height - im.GetTextLineHeight()) / 2, "text", label)
+  shapes.toggle(position.x, position.y + scale, width, height - 2 * scale, value, im.IsItemHovered())
+  shapes.text(im.GetWindowDrawList(), position.x + width + labelGap, position.y + (height - im.GetTextLineHeight()) / 2, "text", label)
   infoCard.icon(info)
   if clicked then return not value end
 end
+
+local percentTexts = {} -- percent -> "n%", made once
 
 -- fraction goes from 0 to 1
 function M.progress(message, fraction)
   im.Spacing()
   im.TextWrapped(message)
   size.x, size.y = im.GetContentRegionAvailWidth(), 0
-  im.ProgressBar(fraction, size, string.format("%d%%", fraction * 100))
+  local percent = math.floor(fraction * 100)
+  percentTexts[percent] = percentTexts[percent] or string.format("%d%%", percent)
+  im.ProgressBar(fraction, size, percentTexts[percent])
 end
 
 -- Shows a tooltip right now, so call it only while the item is hovered. Unlike

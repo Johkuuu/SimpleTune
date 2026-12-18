@@ -131,6 +131,7 @@ local function applyBody(settings)
 end
 
 local liveEngine -- found once, as looking it up ten times per second is wasteful
+local liveError -- the last error of the live data, so that it is logged once and not ten times a second
 
 local function updateGFX(dt)
   tires.update(dt)
@@ -144,15 +145,22 @@ local function updateGFX(dt)
   liveTimer = 0
 
   local ok, data = pcall(liveData.read, liveEngine ~= nil and liveEngine.isBroken == true)
-  if ok then sendToGE("onSimpleTuneLive", data) end
+  if ok then
+    liveError = nil
+    sendToGE("onSimpleTuneLive", data)
+  elseif liveError ~= tostring(data) then
+    liveError = tostring(data)
+    log("W", logTag, "Could not read the live data: " .. liveError)
+  end
 end
 
 local function onExtensionLoaded()
   local engine = findEngine()
   liveEngine = engine
-  pcall(liveData.init, engine)
+  local ok, err = pcall(liveData.init, engine)
+  if not ok then log("W", logTag, "Live data is not available: " .. tostring(err)) end
   tuning = engine and engine.type == "electricMotor" and electricTuning or combustionTuning
-  local ok, err = pcall(function() tuning.init(engine) end)
+  ok, err = pcall(function() tuning.init(engine) end)
   if not ok then log("E", logTag, "This engine can't be tuned: " .. tostring(err)) end
   ok, err = pcall(chassis.init)
   if not ok then log("E", logTag, "The suspension and brakes could not be read: " .. tostring(err)) end

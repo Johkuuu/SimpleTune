@@ -18,12 +18,14 @@ M.order = 27
 
 local texts, common = infoTexts.tires, infoTexts.common
 
+local pressureDisplay = {unit = "pressure"} -- made once, see settingSliders.lua
+
 local function drawSliders()
   local settings, ranges = simpleTune_tireTuner.getSettings(), simpleTune_tireTuner.getRanges()
   if not settings or not ranges or tableIsEmpty(ranges) then return end
   widgets.section("GRIP")
   settingSliders.drawAxleRow(simpleTune_tireTuner, ranges, "grip", "grip", "%.0f %%", texts.grip, 100)
-  settingSliders.drawAxleRow(simpleTune_tireTuner, ranges, "pressure", "pressure", {unit = "pressure"}, texts.pressure)
+  settingSliders.drawAxleRow(simpleTune_tireTuner, ranges, "pressure", "pressure", pressureDisplay, texts.pressure)
   if widgets.button("Stock grip", not tableIsEmpty(settings)) then simpleTune_tireTuner.reset() end
   widgets.info(texts.stockGrip)
 end
@@ -35,10 +37,17 @@ local function getTypeHint(tireType)
   return table.concat(lines, "\n")
 end
 
+local typeLabels = setmetatable({}, {__mode = "k"}) -- tire type -> segment label, made once per list
+
 -- Some types only exist for one axle, for example drag tires for the rear.
+local function makeTypeLabel(tireType)
+  if #tireType.missing == 0 or #tireType.fits > 1 then return tireType.label .. "##tireType" end
+  return string.format("%s (%s)##tireType", tireType.label, tireType.fits[1].slot.label)
+end
+
 local function getTypeLabel(tireType)
-  if #tireType.missing == 0 or #tireType.fits > 1 then return tireType.label end
-  return string.format("%s (%s)", tireType.label, tireType.fits[1].slot.label)
+  typeLabels[tireType] = typeLabels[tireType] or makeTypeLabel(tireType)
+  return typeLabels[tireType]
 end
 
 -- Returns the type the player picked, if any.
@@ -55,7 +64,7 @@ local function drawTypes()
   for i, tireType in ipairs(tireTypes) do
     if i > 1 then im.SameLine(0, 0) end
     local isFitted = simpleTune_tires.isTypeFitted(tireType)
-    if segments.segment(getTypeLabel(tireType) .. "##tireType", isFitted) and not isFitted then picked = tireType end
+    if segments.segment(getTypeLabel(tireType), isFitted) and not isFitted then picked = tireType end
     if im.IsItemHovered() then widgets.showTooltip(getTypeHint(tireType)) end -- only made when it is shown
   end
   widgets.info(texts.types)

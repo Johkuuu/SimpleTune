@@ -9,6 +9,7 @@ local slotTable = require("simpleTune/ui/slotTable")
 local infoTexts = require("simpleTune/ui/infoTexts")
 local partInfo = require("simpleTune/ui/partInfo").steering
 local widgets = require("simpleTune/ui/widgets")
+local theme = require("simpleTune/ui/theme")
 
 M.id = "steering"
 M.title = "Steering"
@@ -28,11 +29,14 @@ local function getDisplay(unit)
   return displays[unit]
 end
 
+local sliderLabels = setmetatable({}, {__mode = "k"}) -- setting -> slider label, made once
+
 local function drawSlider(setting, width)
   local steering = simpleTune_steering
   local shown = alignment.toShown(setting, steering.getValue(setting))
   im.SetNextItemWidth(width)
-  local value = widgets.slider(setting.label .. "##" .. setting.name, shown, setting.minShown, setting.maxShown,
+  sliderLabels[setting] = sliderLabels[setting] or setting.label .. "##" .. setting.name
+  local value = widgets.slider(sliderLabels[setting], shown, setting.minShown, setting.maxShown,
     getDisplay(setting.unit), texts[setting.kind] or texts.other)
   if not value then return end
   if setting.unit == "%" then value = math.floor(value + 0.5) end
@@ -68,7 +72,7 @@ local function drawAlignment(settings)
   im.SameLine()
   widgets.mutedText("Letting go of a slider rebuilds the car on the spot.")
   local secondColumn = math.floor(im.GetContentRegionAvailWidth() / 2)
-  local width = math.max(secondColumn - columnGap * im.uiscale[0], narrowestSlider * im.uiscale[0])
+  local width = math.max(secondColumn - columnGap * theme.scale(), narrowestSlider * theme.scale())
   drawRows(settings, secondColumn, width)
   -- The car is rebuilt once, when the player lets go, not on every step of a drag.
   if not im.IsMouseDown(0) then simpleTune_steering.commit() end

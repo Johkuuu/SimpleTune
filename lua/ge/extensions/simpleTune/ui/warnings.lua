@@ -15,17 +15,28 @@ local function isProtected()
   return not settings or settings.indestructible
 end
 
+local torqueEndings = {} -- advice -> end of the torque warning, made once
+
 -- advice is added to the end, for example what to do about it.
 function M.drawTorque(state, advice)
   local rating = state.info.stock.torqueRating
   if isProtected() or not state.result or rating <= 0 or state.result.highestTorque <= rating then return end
-  widgets.status("warning", "Too much torque:", "this engine is built for " .. simpleTune_units.text("torque", rating) .. " and may break." .. (advice or ""))
+  advice = advice or ""
+  torqueEndings[advice] = torqueEndings[advice] or " and may break." .. advice
+  widgets.status("warning", "Too much torque:", widgets.unitText("torqueWarning", "torque", rating, false,
+    "this engine is built for ", torqueEndings[advice]))
 end
+
+local revsWarning = {} -- {rpm, text}, the last text shown
 
 function M.drawRevs(state)
   local settings, physicalRPM = simpleTune_tuner.getSettings(), state.info.stock.physicalRPM
   if isProtected() or (settings.revLimit or 0) <= physicalRPM then return end
-  widgets.status("warning", "Too many revs:", string.format("this engine is built for %.0f RPM and may break.", physicalRPM))
+  if physicalRPM ~= revsWarning.rpm then
+    revsWarning.rpm = physicalRPM
+    revsWarning.text = string.format("this engine is built for %.0f RPM and may break.", physicalRPM)
+  end
+  widgets.status("warning", "Too many revs:", revsWarning.text)
 end
 
 return M

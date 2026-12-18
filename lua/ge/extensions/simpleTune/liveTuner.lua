@@ -24,10 +24,16 @@ function M.new(options)
     return state.info and state.info[options.infoKey] and tunes[state.vehicleId] or nil
   end
 
-  -- Nil without a vehicle.
+  -- Nil without a vehicle. Made again only when the info or the settings change, as the
+  -- window asks every frame. Treat the result as read-only.
   function tuner.getRanges()
     local tune = getActiveTune()
-    return tune and options.getRanges(tune.info, tune.settings)
+    if not tune then return nil end
+    if tune.rangesInfo ~= tune.info or tune.rangesSettings ~= tune.settings then
+      tune.ranges = options.getRanges(tune.info, tune.settings)
+      tune.rangesInfo, tune.rangesSettings = tune.info, tune.settings
+    end
+    return tune.ranges
   end
 
   -- Treat the result as read-only.

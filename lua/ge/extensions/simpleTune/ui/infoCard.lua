@@ -14,7 +14,7 @@ local theme = require("simpleTune/ui/theme")
 local openDelay = 0.15 -- seconds the mouse has to rest on an icon, so passing over one shows nothing
 local fadeInTime, fadeOutTime = 0.16, 0.1
 local cardWidth, firstHeight = 330, 150
-local edge, gap, slide = 8, 10, 10 -- room to the window's edge, to the icon, and how far the card slides in
+local baseEdge, baseGap, slide = 8, 10, 10 -- room to the window's edge, to the icon, and how far the card slides in (at scale 1)
 
 local tags = {
   live = {text = "Works while driving"},
@@ -35,8 +35,9 @@ local function drawIcon(x, y, radius, isLit)
   local drawList = im.GetWindowDrawList()
   local mark = isLit and "text" or "muted"
   shapes.circle(drawList, x, y, radius, isLit and "controlActive" or "control")
-  shapes.circle(drawList, x, y - radius * 0.46, 1.3, mark)
-  shapes.rect(drawList, x - 1, y - radius * 0.14, x + 1, y + radius * 0.58, mark, 0)
+  local scale = theme.scale()
+  shapes.circle(drawList, x, y - radius * 0.46, 1.3 * scale, mark)
+  shapes.rect(drawList, x - scale, y - radius * 0.14, x + scale, y + radius * 0.58, mark, 0)
 end
 
 -- Draws an icon behind the item before it, on the same line. title replaces the info's own.
@@ -68,10 +69,10 @@ end
 
 -- The colors here go through GetColorU322, which fades them along with the card.
 local function drawTag(tag)
-  local corner, height = im.GetCursorScreenPos(), im.GetTextLineHeight()
-  cornerA.x, cornerA.y = corner.x + 4, corner.y + height / 2
-  im.ImDrawList_AddCircleFilled(im.GetWindowDrawList(), cornerA, 3, im.GetColorU322(theme.colors.muted))
-  im.SetCursorPosX(im.GetCursorPosX() + 13)
+  local corner, height, scale = im.GetCursorScreenPos(), im.GetTextLineHeight(), theme.scale()
+  cornerA.x, cornerA.y = corner.x + 4 * scale, corner.y + height / 2
+  im.ImDrawList_AddCircleFilled(im.GetWindowDrawList(), cornerA, 3 * scale, im.GetColorU322(theme.colors.muted))
+  im.SetCursorPosX(im.GetCursorPosX() + 13 * scale)
   im.TextUnformatted(tag.text)
 end
 
@@ -103,6 +104,8 @@ end
 -- explains stays in view, else left of it.
 local function place(width, height)
   local corner, windowSize = im.GetWindowPos(), im.GetWindowSize()
+  local scale = theme.scale()
+  local edge, gap = baseEdge * scale, baseGap * scale
   local left, top = corner.x + edge, corner.y + edge
   local right, bottom = corner.x + windowSize.x - edge, corner.y + windowSize.y - edge
   local x, y = shown.right + gap, shown.top - gap
@@ -126,7 +129,7 @@ local function drawCard()
   local info, scale = shown.info, theme.scale()
   local width = cardWidth * scale
   local x, y = place(width, heights[info] or firstHeight * scale)
-  position.x, position.y = math.floor(x), math.floor(y + (1 - eased) * slide)
+  position.x, position.y = math.floor(x), math.floor(y + (1 - eased) * slide * scale)
   size.x, size.y = width, 0 -- as high as the text needs
   im.SetNextWindowPos(position, im.Cond_Always)
   im.SetNextWindowSize(size, im.Cond_Always)

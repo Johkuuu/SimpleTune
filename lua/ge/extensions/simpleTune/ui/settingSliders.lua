@@ -4,6 +4,7 @@ local M = {}
 
 local im = ui_imgui
 local widgets = require("simpleTune/ui/widgets")
+local theme = require("simpleTune/ui/theme")
 
 local columnGap = 28 -- between the two columns
 local narrowestSlider = 90
@@ -32,7 +33,7 @@ end
 -- The two columns share the width of the window.
 function M.drawRow(tuner, ranges, left, right)
   local secondColumn = math.floor(im.GetContentRegionAvailWidth() / 2)
-  local width = math.max(secondColumn - columnGap * im.uiscale[0], narrowestSlider * im.uiscale[0])
+  local width = math.max(secondColumn - columnGap * theme.scale(), narrowestSlider * theme.scale())
   local hasLeft = left and ranges[left.name]
   local top = im.GetCursorPosY()
   if hasLeft then drawSlider(tuner, left, ranges[left.name], width) end
@@ -44,11 +45,18 @@ function M.drawRow(tuner, ranges, left, right)
   drawSlider(tuner, right, ranges[right.name], width)
 end
 
+local axleRows = {} -- setting name -> {label, front, rear}, made once instead of every frame
+
 -- A row for a setting with a front and a rear value.
 function M.drawAxleRow(tuner, ranges, name, label, display, info, scale)
-  M.drawRow(tuner, ranges,
-    {name = name .. "Front", label = "Front " .. label, display = display, info = info, scale = scale},
-    {name = name .. "Rear", label = "Rear " .. label, display = display, info = info, scale = scale})
+  local row = axleRows[name]
+  if not row or row.label ~= label or row.front.display ~= display or row.front.info ~= info then
+    row = {label = label,
+      front = {name = name .. "Front", label = "Front " .. label, display = display, info = info, scale = scale},
+      rear = {name = name .. "Rear", label = "Rear " .. label, display = display, info = info, scale = scale}}
+    axleRows[name] = row
+  end
+  M.drawRow(tuner, ranges, row.front, row.rear)
 end
 
 return M

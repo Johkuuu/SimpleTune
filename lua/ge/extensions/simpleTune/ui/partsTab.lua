@@ -14,6 +14,7 @@ M.id = "parts"
 M.title = "Parts & Boost"
 M.group = "engine" -- the menu category, see tabGroups.lua
 M.order = 20
+M.needsLive = true -- reads state.live (see mainWindow.lua)
 
 local texts, slotInfo = partInfo.partsTab, partInfo.engine
 
@@ -35,7 +36,7 @@ local function drawOutput(info)
   widgets.labelValue("Output with these parts:", widgets.formatPeaks(stock))
   if stock.nitrousPower > 0.5 then
     im.SameLine()
-    im.TextUnformatted("(+" .. simpleTune_units.text("power", stock.nitrousPower) .. " with nitrous)")
+    im.TextUnformatted(widgets.unitText("nitrous", "power", stock.nitrousPower, false, "(+", " with nitrous)"))
   end
   widgets.info(texts.output)
 end
@@ -44,7 +45,7 @@ local function drawLastChange()
   local change = simpleTune_parts.getLastChange()
   if not change then return end
   im.SameLine()
-  widgets.labelValue("  Last change:", simpleTune_units.text("power", change.after - change.before, true))
+  widgets.labelValue("  Last change:", widgets.unitText("lastChange", "power", change.after - change.before, true))
   im.tooltip(change.name)
   widgets.info(texts.lastChange)
 end
@@ -55,11 +56,16 @@ local function findSlotLabel(slots, category)
   end
 end
 
+local torqueAdvice = {} -- slot label -> advice text, made once
+
 local function drawWarnings(state, slots)
   if not state.info.stock then return end
   warnings.drawBroken(state)
   local label = findSlotLabel(slots, "internals")
-  warnings.drawTorque(state, label and " Choose a stronger " .. label .. ", or turn on Indestructible engine in Quick Tune.")
+  if label and not torqueAdvice[label] then
+    torqueAdvice[label] = " Choose a stronger " .. label .. ", or turn on Indestructible engine in Quick Tune."
+  end
+  warnings.drawTorque(state, label and torqueAdvice[label])
 end
 
 function M.draw(state)

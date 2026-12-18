@@ -7,6 +7,7 @@
 --   order        position, lowest first
 --   draw(state)  draws the content; state comes from bridge.getState()
 --   isAvailable(state)  optional; return false to hide the tab
+--   needsLive    optional; true if draw reads state.live, so the car sends live values
 
 local M = {}
 

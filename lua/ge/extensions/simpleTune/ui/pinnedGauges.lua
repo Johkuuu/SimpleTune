@@ -68,8 +68,9 @@ function M.toggle(key)
   local viewport, size = im.GetMainViewport(), defaultSize * theme.scale()
   local count = 0
   for _ in pairs(pins) do count = count + 1 end
-  local x = viewport.Pos.x + viewport.Size.x / 2 - size / 2 + count * 24
-  local y = viewport.Pos.y + viewport.Size.y / 3 + count * 24
+  local step = 24 * theme.scale() -- each new pin a little lower and to the right
+  local x = viewport.Pos.x + viewport.Size.x / 2 - size / 2 + count * step
+  local y = viewport.Pos.y + viewport.Size.y / 3 + count * step
   pins[key] = newPin(key, math.floor(x), math.floor(y), size, size)
   save(key, pins[key])
 end

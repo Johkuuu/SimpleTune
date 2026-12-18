@@ -6,11 +6,13 @@ local im = ui_imgui
 local warnings = require("simpleTune/ui/warnings")
 local texts = require("simpleTune/ui/infoTexts").quickTune
 local widgets = require("simpleTune/ui/widgets")
+local theme = require("simpleTune/ui/theme")
 
 M.id = "quickTune"
 M.title = "Quick Tune"
 M.group = "engine" -- the menu category, see tabGroups.lua
 M.order = 30
+M.needsLive = true -- reads state.live (see mainWindow.lua)
 
 local sliderWidth = 420
 
@@ -108,7 +110,7 @@ function M.draw(state)
   drawPresets()
   widgets.section("POWER")
 
-  im.PushItemWidth(sliderWidth * im.uiscale[0])
+  im.PushItemWidth(sliderWidth * theme.scale())
   drawPower(settings, ranges)
   if ranges.regen then drawRegen(settings, ranges) end
   if ranges.revLimit then drawRevLimiter(settings, ranges, info.stock) end

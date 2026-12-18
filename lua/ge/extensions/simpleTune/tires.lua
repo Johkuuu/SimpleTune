@@ -19,7 +19,9 @@ local function getTypes()
   if not slots then return {} end
   if typesSlots ~= slots then
     typesSlots = slots
-    local ok, result = pcall(tireTypes.read, carParts.getIoCtx(simpleTune_bridge.getState().vehicleId), slots)
+    local ok, result = pcall(function()
+      return tireTypes.read(carParts.getIoCtx(simpleTune_bridge.getState().vehicleId), slots)
+    end)
     if not ok then log("E", logTag, "Could not read the tire types: " .. tostring(result)) end
     types = ok and result or {}
   end

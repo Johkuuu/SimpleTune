@@ -4,7 +4,7 @@
 
 A BeamNG.drive mod for engine swaps and simple tuning, in one in-game window (F4).
 
-**Version 0.25.2 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
+**Version 1.0.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
 
 ## Read this first: how this mod was made
 
@@ -142,6 +142,8 @@ About 10,500 lines of Lua in small files, one job each.
   drivetrain, suspension, tires, weight, aero and exhaust while driving.
 - `lua/ge/extensions/core/input/actions/` and `settings/inputmaps/`: the F4 hotkey.
 - `scripts/simple_tune/modScript.lua`: loads the mod when the game starts.
+- `tools/pack.ps1`: builds `simple_tune.zip` for the BeamNG mod repository from the
+  last commit. Only `lua/`, `scripts/` and `settings/` go into the zip.
 
 ## License and credits
 

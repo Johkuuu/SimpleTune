@@ -7,7 +7,7 @@ local M = {}
 M.dependencies = {"simpleTune_bridge", "simpleTune_swapper", "simpleTune_parts", "simpleTune_tuner", "simpleTune_ui_mainWindow"}
 
 local logTag = "simpleTune"
-local version = "0.25.2"
+local version = "1.0.0"
 local noVehicle = -1 -- the ID the game uses for "no vehicle"
 
 local activeVehicleId = noVehicle

@@ -39,6 +39,10 @@ Two Lua worlds that share nothing but messages:
   `settings/inputmaps/keyboard_simple_tune.json`: the F4 action and its default key.
 - `scripts/simple_tune/modScript.lua`: loads the `simpleTune` extension when the
   mod is activated; the rest follow through `M.dependencies`.
+- `tools/pack.ps1`: builds `simple_tune.zip` (the BeamNG repository upload) from HEAD
+  with `git archive`. Only `lua/`, `scripts/`, `settings/` are shipped; everything
+  else in the repo (README, CLAUDE.md, LICENSE, `art/`, `tools/`) stays out. Never
+  rename the zip: the repository replaces old versions by file name.
 
 ## GE / vehicle boundary
 

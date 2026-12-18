@@ -10,7 +10,7 @@ local theme = require("simpleTune/ui/theme")
 local cardFlags = bit.bor(im.WindowFlags_NoScrollbar, im.WindowFlags_NoScrollWithMouse)
 local vehicleShare, engineShare = 0.3, 0.38 -- of the row's width, the output gets the rest
 local size, cursor = im.ImVec2(0, 0), im.ImVec2(0, 0) -- reused, so that nothing is created per frame
-local powerText, torqueText, shownPower, shownTorque
+local powerText, torqueText, shownPower, shownTorque, shownRevision
 local numberScale = 1.3 -- the size of the output numbers, compared with normal text
 
 local function getStatus(state)
@@ -57,21 +57,25 @@ local function drawNumber(number, unit)
   return position.x + size.x
 end
 
--- The texts are only made again when the numbers change.
+-- The texts are only made again when the numbers or the units change.
 local function drawOutputCard(peaks, width, height)
   if beginCard("simpleTuneOutput", width, height) then
     drawCaption("OUTPUT")
-    local power, torque = math.floor(peaks.power + 0.5), math.floor(peaks.torque + 0.5)
+    local units = simpleTune_units
+    local power = math.floor(units.toShown("power", peaks.power) + 0.5)
+    local torque = math.floor(units.toShown("torque", peaks.torque) + 0.5)
+    local revision = units.revision()
+    if revision ~= shownRevision then shownRevision, shownPower, shownTorque = revision, nil, nil end
     if power ~= shownPower then shownPower, powerText = power, string.format("%d", power) end
     if torque ~= shownTorque then shownTorque, torqueText = torque, string.format("%d", torque) end
-    local x = drawNumber(powerText, "hp")
+    local x = drawNumber(powerText, units.get("power").label)
     local top, scale = im.GetItemRectMin().y, theme.scale()
     x = x + 12 * scale
     shapes.rect(im.GetWindowDrawList(), x, top + 4 * scale, x + 1, im.GetItemRectMax().y - 2 * scale, "border", 0)
     im.SameLine(0, 0)
     cursor.x, cursor.y = x + 12 * scale, top
     im.SetCursorScreenPos(cursor)
-    drawNumber(torqueText, "Nm")
+    drawNumber(torqueText, units.get("torque").label)
   end
   im.EndChild()
 end

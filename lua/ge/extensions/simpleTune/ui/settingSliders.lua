@@ -8,13 +8,23 @@ local widgets = require("simpleTune/ui/widgets")
 local columnGap = 28 -- between the two columns
 local narrowestSlider = 90
 
--- slider: {name, label, display, info, scale}. The value is multiplied with scale to
--- show it and is rounded to whole steps.
+-- slider: {name, label, display, info, scale}. display is either a number format, then
+-- the value is multiplied with scale to show it and is rounded to whole steps, or
+-- {unit, signed}: the kind of unit (see units.lua) the value is shown in.
 local function drawSlider(tuner, slider, range, width)
-  local scale = slider.scale or 1
   local current = tuner.getSettings()[slider.name] or range.stock
   im.SetNextItemWidth(width)
-  local value = widgets.slider(slider.label, current * scale, range.min * scale, range.max * scale, slider.display, slider.info)
+  local display = slider.display
+  if type(display) == "table" then
+    local units = simpleTune_units
+    local kind, unit = display.unit, units.get(display.unit)
+    local value = widgets.slider(slider.label, current * unit.factor, range.min * unit.factor, range.max * unit.factor,
+      display.signed and unit.signedFormat or unit.format, slider.info)
+    if value then tuner.change({[slider.name] = units.fromShown(kind, value)}) end
+    return
+  end
+  local scale = slider.scale or 1
+  local value = widgets.slider(slider.label, current * scale, range.min * scale, range.max * scale, display, slider.info)
   if value then tuner.change({[slider.name] = math.floor(value + 0.5) / scale}) end
 end
 

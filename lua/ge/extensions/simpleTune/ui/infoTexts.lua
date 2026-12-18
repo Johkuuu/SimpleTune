@@ -61,9 +61,9 @@ M.quickTune = {
   supercharger = {title = "Supercharger boost", tag = "live",
     text = "The pressure the supercharger makes, from 50 to 150 % of what it gives as fitted. It adds torque right from low revs.",
     note = "Other superchargers are on Parts & Boost."},
-  boostUnit = {title = "Boost readout",
-    text = "Chooses the unit for the boost sliders. 1 bar is about 14.5 psi.",
-    points = {{"Now:", "The pressure in the intake at this moment. Drive at full throttle to see what the engine really reaches."}}},
+  boostNow = {title = "Boost now",
+    text = "The pressure in the intake at this moment. Drive at full throttle to see what the engine really reaches.",
+    note = "The unit is chosen on the Settings page."},
   indestructibleEngine = {title = "Indestructible engine", tag = "live",
     text = "The engine takes no damage from heat, revs, torque, water or crashes, so any tune can be driven flat out.",
     note = "Doesn't repair an engine that is already broken. Reset the vehicle for that."},
@@ -252,6 +252,18 @@ M.body = {
   restore = {title = "Restore original body parts", tag = "rebuild",
     text = "Puts back the aero parts and removable weight this car had before you changed them on this tab.",
     note = "The sliders stay as they are."}
+}
+
+M.settings = {
+  units = {title = "Units",
+    text = "The units SimpleTune shows its numbers in. Game uses the units set in the game's own options, so they change with them.",
+    points = {
+      {"Pressure:", "Boost and tire pressure. 1 bar is about 14.5 psi."},
+      {"Power:", "hp is metric horsepower, as the game's engine data uses it. bhp is about 1.4 % less, kW about 26 % less."},
+      {"Length and speed:", "Ride height in cm or inches, top speed in km/h or mph."}},
+    note = "Only what is shown changes. Tunes and saved setups stay the same."},
+  followGame = {title = "Use game units",
+    text = "Sets every unit on this page back to Game, so they follow the game's own options again."}
 }
 
 return M

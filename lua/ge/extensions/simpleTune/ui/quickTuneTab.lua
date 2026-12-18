@@ -12,7 +12,6 @@ M.title = "Quick Tune"
 M.group = "engine" -- the menu category, see tabGroups.lua
 M.order = 30
 
-local barPerPSI = 0.0689476
 local sliderWidth = 420
 
 local presets = {
@@ -22,11 +21,7 @@ local presets = {
   {name = "Insane +150%", power = 2.5}
 }
 
-local boostUnits = {
-  {id = "psi", label = "psi", factor = 1, display = "%.1f psi"},
-  {id = "bar", label = "bar", factor = barPerPSI, display = "%.2f bar"}
-}
-local boostUnit = boostUnits[1]
+local boostNow = {} -- the "Now" readout and its text, only made again when it changes
 
 local function drawPresets()
   for i, preset in ipairs(presets) do
@@ -53,10 +48,23 @@ local function drawRevLimiter(settings, ranges, stock)
   if drop then simpleTune_tuner.change({revDrop = math.floor(drop / 10 + 0.5) * 10}) end
 end
 
+-- Boost is kept in psi and shown in the unit chosen on the Settings page.
 local function drawBoostSlider(label, key, settings, range, info)
-  local factor = boostUnit.factor
-  local value = widgets.slider(label, (settings[key] or range.stock) * factor, range.min * factor, range.max * factor, boostUnit.display, info)
+  local unit = simpleTune_units.get("pressure")
+  local factor = unit.factor
+  local value = widgets.slider(label, (settings[key] or range.stock) * factor, range.min * factor, range.max * factor, unit.format, info)
   if value then simpleTune_tuner.change({[key] = value / factor}) end
+end
+
+local function getBoostNowText(psi)
+  local units = simpleTune_units
+  local unit, revision = units.get("pressure"), units.revision()
+  local shown = math.floor(psi * unit.factor / unit.step + 0.5)
+  if shown ~= boostNow.shown or revision ~= boostNow.revision then
+    boostNow.shown, boostNow.revision = shown, revision
+    boostNow.text = string.format(unit.format, shown * unit.step)
+  end
+  return boostNow.text
 end
 
 local function drawBoost(settings, ranges, live)
@@ -65,13 +73,8 @@ local function drawBoost(settings, ranges, live)
   if ranges.turboPSI then drawBoostSlider("Turbo boost", "turboPSI", settings, ranges.turboPSI, texts.turbo) end
   if ranges.superchargerPSI then drawBoostSlider("Supercharger boost", "superchargerPSI", settings, ranges.superchargerPSI, texts.supercharger) end
 
-  local unitId = widgets.choice(boostUnits, boostUnit.id)
-  for _, unit in ipairs(boostUnits) do
-    if unit.id == unitId then boostUnit = unit end
-  end
-  im.SameLine()
-  widgets.labelValue("  Now:", string.format(boostUnit.display, (live and live.boost or 0) * boostUnit.factor))
-  widgets.info(texts.boostUnit)
+  widgets.labelValue("Now:", getBoostNowText(live and live.boost or 0))
+  widgets.info(texts.boostNow)
 end
 
 local function drawRegen(settings, ranges)

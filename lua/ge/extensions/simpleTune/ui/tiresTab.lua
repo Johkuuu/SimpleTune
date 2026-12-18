@@ -23,7 +23,7 @@ local function drawSliders()
   if not settings or not ranges or tableIsEmpty(ranges) then return end
   widgets.section("GRIP")
   settingSliders.drawAxleRow(simpleTune_tireTuner, ranges, "grip", "grip", "%.0f %%", texts.grip, 100)
-  settingSliders.drawAxleRow(simpleTune_tireTuner, ranges, "pressure", "pressure", "%.0f psi", texts.pressure)
+  settingSliders.drawAxleRow(simpleTune_tireTuner, ranges, "pressure", "pressure", {unit = "pressure"}, texts.pressure)
   if widgets.button("Stock grip", not tableIsEmpty(settings)) then simpleTune_tireTuner.reset() end
   widgets.info(texts.stockGrip)
 end

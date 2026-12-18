@@ -30,6 +30,7 @@ local selected -- the chosen catalog entry
 -- texts are made once, and only the rows that are in view get drawn.
 local matches, matchedFor = {}, {}
 local rowTexts = setmetatable({}, {__mode = "k"}) -- engine -> {label, power, torque}
+local rowTextsRevision -- the units the row texts were made with
 
 local function isVisible(engine, search)
   if engine.isDuplicate then return false end
@@ -52,12 +53,17 @@ local function findMatches(engines)
 end
 
 local function getRowTexts(engine)
+  local units = simpleTune_units
+  if units.revision() ~= rowTextsRevision then
+    rowTextsRevision = units.revision()
+    rowTexts = setmetatable({}, {__mode = "k"})
+  end
   local texts = rowTexts[engine]
   if not texts then
     texts = {
       label = engine.displayName .. "##" .. engine.id,
-      power = engine.powerKW and string.format("%d hp", engine.powerKW * kwToHp) or "-",
-      torque = engine.torque and string.format("%d Nm", engine.torque) or "-"
+      power = engine.powerKW and units.text("power", engine.powerKW * kwToHp) or "-",
+      torque = engine.torque and units.text("torque", engine.torque) or "-"
     }
     rowTexts[engine] = texts
   end

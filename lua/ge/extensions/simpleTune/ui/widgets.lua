@@ -26,14 +26,16 @@ function M.labelValue(label, value)
   im.TextUnformatted(tostring(value))
 end
 
-local peakTexts = setmetatable({}, {__mode = "k"}) -- peaks -> {power, torque, text}
+local peakTexts = setmetatable({}, {__mode = "k"}) -- peaks -> {power, torque, revision, text}
 
 -- peaks: anything with power in hp and torque in Nm. The text is only made again
--- when the numbers change, because this is called every frame.
+-- when the numbers or the units change, because this is called every frame.
 function M.formatPeaks(peaks)
-  local cached = peakTexts[peaks]
-  if not cached or cached.power ~= peaks.power or cached.torque ~= peaks.torque then
-    cached = {power = peaks.power, torque = peaks.torque, text = string.format("%.0f hp, %.0f Nm", peaks.power, peaks.torque)}
+  local cached, units = peakTexts[peaks], simpleTune_units
+  local revision = units.revision()
+  if not cached or cached.power ~= peaks.power or cached.torque ~= peaks.torque or cached.revision ~= revision then
+    local text = units.text("power", peaks.power) .. ", " .. units.text("torque", peaks.torque)
+    cached = {power = peaks.power, torque = peaks.torque, revision = revision, text = text}
     peakTexts[peaks] = cached
   end
   return cached.text

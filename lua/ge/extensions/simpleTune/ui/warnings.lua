@@ -19,7 +19,7 @@ end
 function M.drawTorque(state, advice)
   local rating = state.info.stock.torqueRating
   if isProtected() or not state.result or rating <= 0 or state.result.highestTorque <= rating then return end
-  widgets.status("warning", "Too much torque:", string.format("this engine is built for %.0f Nm and may break.%s", rating, advice or ""))
+  widgets.status("warning", "Too much torque:", "this engine is built for " .. simpleTune_units.text("torque", rating) .. " and may break." .. (advice or ""))
 end
 
 function M.drawRevs(state)

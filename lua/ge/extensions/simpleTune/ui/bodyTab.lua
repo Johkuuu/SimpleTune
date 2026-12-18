@@ -25,9 +25,10 @@ local function drawSummary(info, settings)
   local stock = weight.body + weight.wheels
   local now = weight.wheels + weight.body * (settings.weight or 1)
   local front = weight.frontShare and (weight.frontShare + (settings.balance or 0)) * 100
-  if now ~= shown.now or stock ~= shown.stock or front ~= shown.front then
-    shown.now, shown.stock, shown.front = now, stock, front
-    shown.nowText, shown.stockText = string.format("%.0f kg", now), string.format("%.0f kg", stock)
+  local revision = simpleTune_units.revision()
+  if now ~= shown.now or stock ~= shown.stock or front ~= shown.front or revision ~= shown.revision then
+    shown.now, shown.stock, shown.front, shown.revision = now, stock, front, revision
+    shown.nowText, shown.stockText = simpleTune_units.text("weight", now), simpleTune_units.text("weight", stock)
     shown.frontText = front and string.format("%.0f %%", front)
   end
   widgets.labelStrong("Weight:", shown.nowText)
@@ -47,8 +48,8 @@ local function drawSliders(ranges)
     {name = "weight", label = "Body weight", display = "%.0f %%", scale = 100, info = texts.weight},
     {name = "balance", label = "Weight to the front", display = "%+.0f %%", scale = 100, info = texts.balance})
   settingSliders.drawRow(tuner, ranges,
-    {name = "downforceFront", label = "Front downforce", display = "%.0f kg", info = texts.downforceFront},
-    {name = "downforceRear", label = "Rear downforce", display = "%.0f kg", info = texts.downforceRear})
+    {name = "downforceFront", label = "Front downforce", display = {unit = "weight"}, info = texts.downforceFront},
+    {name = "downforceRear", label = "Rear downforce", display = {unit = "weight"}, info = texts.downforceRear})
   settingSliders.drawRow(tuner, ranges,
     {name = "drag", label = "Air resistance", display = "%.0f %%", scale = 100, info = texts.drag})
   if widgets.button("Stock##bodySliders", not tableIsEmpty(tuner.getSettings())) then tuner.reset() end

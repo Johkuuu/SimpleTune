@@ -4,7 +4,7 @@
 
 A BeamNG.drive mod for engine swaps and simple tuning, in one in-game window (F4).
 
-**Version 0.22.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
+**Version 0.23.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
 
 ## Read this first: how this mod was made
 
@@ -31,9 +31,9 @@ game update. Use it at your own risk and expect bugs.
 All of it works on the game's own vehicles and parts. The mod ships no models, sounds
 or vehicle files. It reads the game's vehicle files to find engines and parts.
 
-The menu has four categories. Engine holds the pages Engine Swap, Parts & Boost and
+The menu has five categories. Engine holds the pages Engine Swap, Parts & Boost and
 Quick Tune. Handling holds Tires & Grip, Suspension & Brakes, Steering and Weight &
-Aero. Drivetrain and Presets are one page each.
+Aero. Drivetrain, Presets and Settings are one page each.
 
 | Page | What you can do |
 |---|---|
@@ -46,6 +46,7 @@ Aero. Drivetrain and Presets are one page each.
 | Weight & Aero | Body weight, weight balance, downforce, air resistance, and the car's own body parts that matter for them. |
 | Quick Tune | Power, rev limit, limiter drop, boost, gearing, and an Indestructible engine option. Electric cars get their own set (power, motor braking, front/rear split). |
 | Presets | Save and load complete builds: engine, parts and all settings. |
+| Settings | Units for pressure (psi, bar, kPa, inHg), power (hp, bhp, kW), torque (Nm, lb-ft), weight (kg, lb) and length and speed (metric, imperial). Each one follows the game's own unit options unless you pick another. Saved in `settings/simpleTune/settings.json`. |
 
 Every setting has a small info icon that explains it. The window has a flat, dark grey look with one orange accent color.
 

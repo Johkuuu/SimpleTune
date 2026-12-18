@@ -8,6 +8,7 @@ local logTag = "simpleTune"
 local body = require("simpleTune/body")
 local chassis = require("simpleTune/chassis")
 local driveDevices = require("simpleTune/driveDevices")
+local liveData = require("simpleTune/liveData")
 local tires = require("simpleTune/tires")
 local combustionTuning = require("simpleTune/tuning")
 local electricTuning = require("simpleTune/electricTuning")
@@ -130,16 +131,14 @@ local function updateGFX(dt)
   if liveTimer < liveInterval then return end
   liveTimer = 0
 
-  sendToGE("onSimpleTuneLive", {
-    rpm = electrics.values.rpm or 0,
-    boost = electrics.values.boost or 0,
-    isBroken = liveEngine ~= nil and liveEngine.isBroken == true
-  })
+  local ok, data = pcall(liveData.read, liveEngine ~= nil and liveEngine.isBroken == true)
+  if ok then sendToGE("onSimpleTuneLive", data) end
 end
 
 local function onExtensionLoaded()
   local engine = findEngine()
   liveEngine = engine
+  pcall(liveData.init, engine)
   tuning = engine and engine.type == "electricMotor" and electricTuning or combustionTuning
   local ok, err = pcall(function() tuning.init(engine) end)
   if not ok then log("E", logTag, "This engine can't be tuned: " .. tostring(err)) end

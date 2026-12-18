@@ -254,12 +254,45 @@ M.body = {
     note = "The sliders stay as they are."}
 }
 
+M.liveData = {
+  engine = {title = "Engine",
+    text = "What the engine does right now, read from the game's own engine simulation ten times per second.",
+    points = {
+      {"Power and torque:", "What the engine makes at this moment, after its own friction. The ring is full at the peak output shown on Quick Tune."},
+      {"Boost:", "Turbo and supercharger pressure together. Only shown when one is fitted."},
+      {"Throttle:", "How far the engine's throttle is open, including what the idle control adds."},
+      {"Engine load:", "How hard the engine works, from 0 to 100 %, as the game calculates it."}},
+    note = "Power is calculated from torque and revs, the way the game does it, not measured at the wheels. Revving in neutral shows little power, because nothing holds the engine back, and it goes below zero while the engine brakes."},
+  motors = {title = "Motors",
+    text = "What the electric motors do right now, read from the game's own simulation ten times per second.",
+    points = {
+      {"Power and torque:", "All motors together. The ring is full at the peak output shown on Quick Tune."},
+      {"Throttle:", "How far the pedal is pressed."}}},
+  heat = {title = "Temperatures and fuel",
+    text = "The engine's temperatures as the game simulates them, and the fuel left in the tank.",
+    points = {
+      {"Coolant:", "Turns yellow above 120 °C, where the game starts to damage the engine. Air-cooled engines have none."},
+      {"Oil:", "Turns yellow above 150 °C, where the oil starts to damage the engine."},
+      {"Exhaust:", "The temperature of the exhaust gas. It rises under load and falls when the engine idles."}},
+    note = "The game does not simulate the air-fuel ratio, so there is no gauge for it."},
+  battery = {title = "Battery",
+    text = "The charge left in the battery."},
+  pinned = {title = "Gauges on the screen",
+    text = "Click a gauge on this page to pin it to the screen. It stays there while you drive, also when the SimpleTune window is closed.",
+    points = {
+      {"Move:", "Drag the gauge."},
+      {"Resize:", "Drag its lower right corner."},
+      {"Remove:", "Click the x in its corner, or click the gauge on this page again."}},
+    note = "Pinned gauges, their places and sizes are kept for the next time you play. They hide while a game menu is open."}
+}
+
 M.settings = {
   units = {title = "Units",
     text = "The units SimpleTune shows its numbers in. \"Game\" marks the unit set in the game's own options. Until you choose another one, SimpleTune uses that and changes with the game's options.",
     points = {
       {"Pressure:", "Boost and tire pressure. 1 bar is about 14.5 psi."},
       {"Power:", "hp is metric horsepower, as the game's engine data uses it. bhp is about 1.4 % less, kW about 26 % less."},
+      {"Temperature:", "The engine temperatures on the Live Data page."},
       {"Length and speed:", "Ride height in cm or inches, top speed in km/h or mph."}},
     note = "Only what is shown changes. Tunes and saved setups stay the same."},
   followGame = {title = "Use game units",

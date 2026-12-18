@@ -6,7 +6,7 @@
 local M = {}
 
 M.dependencies = {"ui_imgui", "simpleTune_bridge", "simpleTune_catalog", "simpleTune_parts", "simpleTune_drivetrain", "simpleTune_tires", "simpleTune_suspension", "simpleTune_steering", "simpleTune_body",
-  "simpleTune_tuner", "simpleTune_tireTuner", "simpleTune_chassisTuner", "simpleTune_bodyTuner", "simpleTune_setups", "simpleTune_builds", "simpleTune_boostKits", "simpleTune_units"}
+  "simpleTune_tuner", "simpleTune_tireTuner", "simpleTune_chassisTuner", "simpleTune_bodyTuner", "simpleTune_setups", "simpleTune_builds", "simpleTune_boostKits", "simpleTune_units", "simpleTune_ui_pinnedGauges"}
 
 local im = ui_imgui
 local header = require("simpleTune/ui/header")
@@ -95,7 +95,7 @@ local function drawContent(state)
   local activeTab = findTabs(state)
   local groups = tabGroups.build(shownTabs)
   local group = tabGroups.find(groups, activeTab)
-  local clickedGroup = sidebar.draw(groups, group and group.id, state)
+  local clickedGroup = sidebar.draw(groups, group and group.id)
   im.SameLine()
   im.BeginGroup()
   header.draw(state)

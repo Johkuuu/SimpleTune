@@ -16,6 +16,7 @@ local info            -- engine details, sent after every spawn and vehicle swit
 local result          -- peak power and torque after tuning
 local live            -- fast-changing values, only sent while live is enabled
 local liveEnabled = false
+local liveUsers = {}  -- who wants live values now: "window", "pins"
 
 local function sendCommand(command)
   local vehicle = vehicleId and getObjectByID(vehicleId)
@@ -52,8 +53,12 @@ local function attach(newVehicleId)
   end
 end
 
-local function setLive(enabled)
-  liveEnabled = enabled == true
+-- user: who asks, so that the car keeps sending while anyone still wants the values.
+local function setLive(enabled, user)
+  liveUsers[user or "window"] = enabled == true or nil
+  local wanted = next(liveUsers) ~= nil
+  if wanted == liveEnabled then return end
+  liveEnabled = wanted
   if not liveEnabled then live = nil end
   sendLiveState(liveEnabled)
 end

@@ -91,8 +91,8 @@ local function fitKits(vehicle, entry)
 end
 
 local function onJbeamLoadingPhase1(_, vehicleId, vehicle, _, config)
-  local entry = config[vehicleConfig.key]
-  if type(entry) ~= "table" then return end
+  if type(config) ~= "table" or type(config[vehicleConfig.key]) ~= "table" then return end
+  local entry = vehicleConfig.clean(config[vehicleConfig.key])
   swapFromConfig(vehicleId, vehicle, entry)
   local ok, err = pcall(fitKits, vehicle, entry)
   if not ok then log("E", logTag, "Could not fit the turbo and supercharger kits: " .. tostring(err)) end

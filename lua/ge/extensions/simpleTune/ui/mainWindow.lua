@@ -27,6 +27,7 @@ local fillSize = im.ImVec2(0, 0) -- the rest of the window
 
 local windowOpen = im.BoolPtr(false)
 local tabErrors = {} -- tab id -> error message, so a broken tab is logged once
+local partErrors = {} -- frame part name -> last error message, so it is logged once
 local activeTabId
 local shownTabs = {} -- reused every frame
 local lastPages = {} -- category id -> id of the page last looked at
@@ -58,6 +59,22 @@ local function drawTab(tab, state)
     log("E", logTag, "Tab " .. tab.id .. " failed: " .. tabErrors[tab.id])
   end
   widgets.errorText("This tab ran into a problem. See the console for details.")
+end
+
+-- Runs one part of the window's frame (menu, header, page choice, info card). An error is
+-- logged once and that part is left out for the frame, so the window's own Begin and End
+-- calls always stay in step. Returns the part's result, nil after an error.
+local function drawPart(name, draw, ...)
+  local ok, result = pcall(draw, ...)
+  if ok then
+    partErrors[name] = nil
+    return result
+  end
+  local message = tostring(result)
+  if partErrors[name] ~= message then
+    partErrors[name] = message
+    log("E", logTag, "The window's " .. name .. " failed: " .. message)
+  end
 end
 
 -- Fills shownTabs with the tabs that can be used now. Returns the one to draw.
@@ -93,13 +110,13 @@ end
 
 local function drawContent(state)
   local activeTab = findTabs(state)
-  local groups = tabGroups.build(shownTabs)
-  local group = tabGroups.find(groups, activeTab)
-  local clickedGroup = sidebar.draw(groups, group and group.id)
+  local groups = drawPart("menu", tabGroups.build, shownTabs) or {}
+  local group = drawPart("menu", tabGroups.find, groups, activeTab)
+  local clickedGroup = drawPart("menu", sidebar.draw, groups, group and group.id)
   im.SameLine()
   im.BeginGroup()
-  header.draw(state)
-  local clickedPage = group and drawPages(group, activeTab)
+  drawPart("header", header.draw, state)
+  local clickedPage = group and drawPart("page choice", drawPages, group, activeTab)
   if group and activeTab then lastPages[group.id] = activeTab.id end
   if clickedPage then
     activeTabId = clickedPage.id
@@ -113,7 +130,7 @@ local function drawContent(state)
   if im.BeginChild1("simpleTuneTab", fillSize, true) and activeTab then drawTab(activeTab, state) end
   im.EndChild()
   im.EndGroup()
-  infoCard.draw() -- last, so that it knows which icon the mouse is on
+  drawPart("info card", infoCard.draw) -- last, so that it knows which icon the mouse is on
 end
 
 local function onUpdate()
@@ -132,7 +149,7 @@ local function onUpdate()
   windowBounds.beforeBegin(minSize, maxSize)
   theme.push()
   if im.Begin("SimpleTune###simpleTuneWindow", windowOpen, im.WindowFlags_NoCollapse) then
-    drawContent(simpleTune_bridge.getState())
+    drawPart("layout", drawContent, simpleTune_bridge.getState())
   end
   windowBounds.remember()
   im.End()

@@ -14,9 +14,56 @@ local function getConfig(vehicleId)
   return data and data.config or {}
 end
 
--- A copy, so changing it has no effect until it is saved.
+local function stringOrNil(value)
+  return type(value) == "string" and value or nil
+end
+
+-- A copy of a part request ({id, folder, part, name, parts}), nil if it is not a table.
+-- folder and part are checked again where a path is made from them (swapper.lua).
+local function cleanPart(request, withParts)
+  if type(request) ~= "table" then return nil end
+  local clean = {id = stringOrNil(request.id), folder = request.folder, part = request.part,
+    name = stringOrNil(request.name)}
+  if withParts and type(request.parts) == "table" then
+    clean.parts = {}
+    for path, partName in pairs(request.parts) do
+      if type(path) == "string" and type(partName) == "string" then clean.parts[path] = partName end
+    end
+  end
+  return clean
+end
+
+-- The entry comes from a car config, which may be a shared .pc file edited by hand. Returns a
+-- copy with every section of the expected type; anything else is left out.
+function M.clean(entry)
+  if type(entry) ~= "table" then return {} end
+  local clean = {engine = cleanPart(entry.engine, true)}
+  if type(entry.kits) == "table" then
+    clean.kits = {}
+    for kind, kit in pairs(entry.kits) do
+      if type(kind) == "string" then clean.kits[kind] = cleanPart(kit) end
+    end
+  end
+  if type(entry.originalParts) == "table" then
+    clean.originalParts = {}
+    for path, slot in pairs(entry.originalParts) do
+      if type(path) == "string" and type(slot) == "table" then clean.originalParts[path] = deepcopy(slot) end
+    end
+  end
+  if type(entry.originalAlignment) == "table" then
+    clean.originalAlignment = {}
+    for name, value in pairs(entry.originalAlignment) do
+      if type(name) == "string" and type(value) == "number" and value == value and math.abs(value) ~= math.huge then
+        clean.originalAlignment[name] = value
+      end
+    end
+  end
+  return clean
+end
+
+-- A cleaned copy, so changing it has no effect until it is saved.
 function M.getEntry(vehicleId)
-  return deepcopy(getConfig(vehicleId)[M.key] or {})
+  return M.clean(getConfig(vehicleId)[M.key])
 end
 
 function M.getPartsTree(vehicleId)

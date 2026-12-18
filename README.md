@@ -16,10 +16,11 @@ this repository, including this README, was written by an AI model:
   language: what to build, what to change, what felt wrong. The author did not write
   the code and has not reviewed it line by line.
 - No human has done a code review. There are no automated tests.
-- Testing was done by the same AI model inside the running game: clicking through the
-  window, reading values back from the game and reading the game's log. That covers
-  whether a feature does what it was built to do. It covers much less of how things
-  feel to drive, and almost nothing of how they sound: the model cannot hear.
+- Testing was done in two ways. The same AI model tested inside the running game:
+  clicking through the window, reading values back from the game and reading the
+  game's log. That covers whether a feature does what it was built to do. The author
+  tested the features all along by playing: driving with them and telling the model
+  what felt wrong. That play testing was informal, not a test plan.
 - It was built over two days (17 and 18 December 2026) and tested on one PC, one
   game version, with no other mods installed.
 

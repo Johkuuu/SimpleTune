@@ -58,7 +58,11 @@ function M.new(modules)
   function runner.init()
     callAll("init")
     local ok, time = pcall(findSettleTime)
-    if ok then settleTime = time end
+    if ok then
+      settleTime = time
+    else
+      log("W", logTag, "Could not work out how long the car takes to settle: " .. tostring(time))
+    end
   end
 
   -- Returns what all modules report, in one table.

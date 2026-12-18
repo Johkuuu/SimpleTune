@@ -5,6 +5,7 @@ local M = {}
 local ffi = require("ffi")
 local im = ui_imgui
 local readiness = require("simpleTune/ui/readiness")
+local theme = require("simpleTune/ui/theme")
 local texts = require("simpleTune/ui/partInfo").engineTab
 local widgets = require("simpleTune/ui/widgets")
 
@@ -27,6 +28,8 @@ local powerNote = "Power is the bare engine's, without turbo, supercharger or up
   .. "intake and exhaust it makes a little less. Swapping rebuilds the car on the spot."
 local selected -- the chosen catalog entry
 local selectedVehicleId, selectedVehicleName -- the car it was chosen on
+local selectedText = "none" -- made when the choice changes, not every frame
+local clipper = im.ImGuiListClipper() -- reused every frame
 local shownVehicleId, shownVehicleName -- the car the page is drawn for now
 
 -- The list has hundreds of engines, so the work is done once and not every frame:
@@ -62,39 +65,41 @@ local function getRowTexts(engine)
     rowTextsRevision = units.revision()
     rowTexts = setmetatable({}, {__mode = "k"})
   end
-  local texts = rowTexts[engine]
-  if not texts then
-    texts = {
+  local row = rowTexts[engine]
+  if not row then
+    row = {
       label = engine.displayName .. "##" .. engine.id,
       power = engine.powerKW and units.text("power", engine.powerKW * kwToHp) or "-",
-      torque = engine.torque and units.text("torque", engine.torque) or "-"
+      torque = engine.torque and units.text("torque", engine.torque) or "-",
+      tooltip = string.format("%s\n%s\nRedline: %d RPM", engine.displayName, engine.vehicleName, engine.maxRPM or 0)
     }
-    rowTexts[engine] = texts
+    rowTexts[engine] = row
   end
-  return texts
+  return row
 end
 
 local function drawRow(engine)
-  local texts = getRowTexts(engine)
+  local row = getRowTexts(engine)
   im.TableNextColumn()
-  if im.Selectable1(texts.label, selected == engine, im.SelectableFlags_SpanAllColumns) then
+  if im.Selectable1(row.label, selected == engine, im.SelectableFlags_SpanAllColumns) then
     selected, selectedVehicleId, selectedVehicleName = engine, shownVehicleId, shownVehicleName
+    selectedText = engine.displayName .. " (" .. engine.vehicleName .. ")"
   end
   if im.IsItemHovered() then
-    widgets.showTooltip(string.format("%s\n%s\nRedline: %d RPM", engine.displayName, engine.vehicleName, engine.maxRPM or 0))
+    widgets.showTooltip(row.tooltip)
   end
   im.TableNextColumn()
   im.TextUnformatted(engine.vehicleName)
   im.TableNextColumn()
-  im.TextUnformatted(texts.power)
+  im.TextUnformatted(row.power)
   im.TableNextColumn()
-  im.TextUnformatted(texts.torque)
+  im.TextUnformatted(row.torque)
   im.TableNextColumn()
   im.TextUnformatted(engine.fuel or "-")
 end
 
 local function drawTable(engines)
-  local scrollsItself = im.GetContentRegionAvail().y >= lowestList * im.uiscale[0]
+  local scrollsItself = im.GetContentRegionAvail().y >= lowestList * theme.scale()
   if not im.BeginTable(scrollsItself and "simpleTuneEngines" or "simpleTuneEnginesPage", 5, scrollsItself and listFlags or pageFlags) then return end
   if scrollsItself then im.TableSetupScrollFreeze(0, 1) end
   im.TableSetupColumn("Engine", im.TableColumnFlags_WidthStretch, 3)
@@ -104,7 +109,6 @@ local function drawTable(engines)
   im.TableSetupColumn("Fuel", im.TableColumnFlags_WidthStretch, 1.1)
   im.TableHeadersRow()
   local shown = findMatches(engines)
-  local clipper = im.ImGuiListClipper()
   im.ImGuiListClipper_Begin(clipper, #shown)
   while im.ImGuiListClipper_Step(clipper) do
     for i = clipper.DisplayStart + 1, clipper.DisplayEnd do drawRow(shown[i]) end
@@ -138,18 +142,18 @@ function M.draw(state)
   shownVehicleId, shownVehicleName = state.vehicleId, state.info and state.info.vehicleName
   -- A choice made on another car is not this car's.
   if selected and (shownVehicleId ~= selectedVehicleId or shownVehicleName ~= selectedVehicleName) then
-    selected = nil
+    selected, selectedText = nil, "none"
   end
   if not readiness.drawCatalogStatus() then return end
 
-  im.SetNextItemWidth(200)
+  im.SetNextItemWidth(200 * theme.scale())
   im.InputText("Search", searchText, 64)
   widgets.info(texts.search)
   im.SameLine()
   local traffic = widgets.checkbox("Traffic versions", showTraffic, texts.traffic)
   if traffic ~= nil then showTraffic = traffic end
   widgets.mutedText(powerNote)
-  widgets.labelValue("Selected:", selected and selected.displayName .. " (" .. selected.vehicleName .. ")" or "none")
+  widgets.labelValue("Selected:", selectedText)
   drawActions(state)
   drawTable(simpleTune_catalog.getEngines())
 end

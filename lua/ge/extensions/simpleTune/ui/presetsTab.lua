@@ -7,6 +7,7 @@ local im = ui_imgui
 local readiness = require("simpleTune/ui/readiness")
 local texts = require("simpleTune/ui/partInfo").presetsTab
 local widgets = require("simpleTune/ui/widgets")
+local theme = require("simpleTune/ui/theme")
 
 M.id = "presets"
 M.title = "Presets"
@@ -29,7 +30,7 @@ local function save(name, state, settings)
 end
 
 local function drawSave(state, settings)
-  im.SetNextItemWidth(220)
+  im.SetNextItemWidth(220 * theme.scale())
   im.InputText("Name", nameText, nameLength)
   im.SameLine()
   local name = getName()
@@ -80,11 +81,20 @@ local function describeBody(body)
   return #parts > 0 and table.concat(parts, ", ") or "changed"
 end
 
-local function getTooltip(setup)
+local maxPartLines = 15 -- a build lists every part, which can be taller than the screen
+
+local function makeTooltip(setup)
   local lines = {"Engine: " .. tostring(setup.engine or "-")}
   if setup.build then
     table.insert(lines, 1, "Saved with: " .. tostring(setup.build.vehicleName))
-    for _, line in ipairs(setup.build.details or {}) do table.insert(lines, line) end
+    local details = type(setup.build.details) == "table" and setup.build.details or {}
+    for i, line in ipairs(details) do
+      if i > maxPartLines then
+        table.insert(lines, string.format("and %d more parts", #details - maxPartLines))
+        break
+      end
+      table.insert(lines, tostring(line))
+    end
   end
   table.insert(lines, "Tune: " .. describeTune(setup.settings))
   local tires = setup.build and setup.build.tires
@@ -96,6 +106,18 @@ local function getTooltip(setup)
   local body = setup.build and setup.build.body
   if body and not tableIsEmpty(body) then table.insert(lines, "Weight and aero: " .. describeBody(body)) end
   return table.concat(lines, "\n")
+end
+
+-- Made once per setup and unit revision, not every frame the mouse rests on it.
+local tooltips, tooltipsRevision = setmetatable({}, {__mode = "k"}), nil
+
+local function getTooltip(setup)
+  if simpleTune_units.revision() ~= tooltipsRevision then
+    tooltipsRevision = simpleTune_units.revision()
+    tooltips = setmetatable({}, {__mode = "k"})
+  end
+  tooltips[setup] = tooltips[setup] or makeTooltip(setup)
+  return tooltips[setup]
 end
 
 local function getLoadHint(build)
@@ -166,7 +188,7 @@ function M.draw(state)
   if not im.BeginTable("simpleTuneSetups", 3, im.TableFlags_RowBg) then return end -- scrolls with the page
   im.TableSetupColumn("Name", im.TableColumnFlags_WidthStretch, 1)
   im.TableSetupColumn("Engine", im.TableColumnFlags_WidthStretch, 1)
-  im.TableSetupColumn("", im.TableColumnFlags_WidthFixed, 235 * im.uiscale[0])
+  im.TableSetupColumn("", im.TableColumnFlags_WidthFixed, 235 * theme.scale())
   im.TableHeadersRow()
   local deleted
   for row, setup in ipairs(setups) do deleted = drawRow(setup, settings ~= nil, row) or deleted end

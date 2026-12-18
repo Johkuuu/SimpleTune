@@ -14,6 +14,7 @@ M.id = "liveData"
 M.title = "Live Data"
 M.group = "live" -- the menu category, see tabGroups.lua
 M.order = 35
+M.needsLive = true -- reads state.live (see mainWindow.lua)
 
 local pinTip, unpinTip = "Click to pin this gauge to the screen.", "Pinned to the screen. Click to take it off."
 

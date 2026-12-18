@@ -9,7 +9,7 @@ M.common = {
     text = "Puts the sliders of this section back to the car's own values.",
     note = "Fitted parts stay as they are."},
   restoreParts = {title = "Restore original parts", tag = "rebuild",
-    text = "Puts back the parts this car had before you changed them on this tab.",
+    text = "Puts back the parts this car had before you changed them on this page.",
     note = "The sliders stay as they are. The button lights up once a part has been changed."},
   parts = {title = "Parts", tag = "rebuild",
     text = "Every row is a place on the car that can take another part. Open a list to see what the game offers for this car and pick one.",
@@ -21,15 +21,15 @@ M.common = {
 
 M.quickTune = {
   output = {title = "Peak output",
-    text = "The most power and torque the engine or motors make with the current parts and the settings on this tab.",
+    text = "The most power and torque the engine or motors make with the current parts and the settings on this page.",
     points = {
-      {"Stock:", "The same parts without the settings on this tab."},
+      {"Stock:", "The same parts without the settings on this page."},
       {"Motors:", "How many electric motors drive the car."}},
     note = "Calculated from the torque curve, not measured on the road."},
   presets = {title = "Power presets", tag = "live",
     text = "One click sets the Power slider.",
     points = {
-      {"Stock:", "Undoes everything on this tab: power, rev limit, limiter drop, boost and protection."},
+      {"Stock:", "Undoes everything on this page: power, rev limit, limiter drop, boost and protection."},
       {"Street:", "125 %. Noticeably faster, and most engines survive it."},
       {"Track:", "160 %. Stock engines often break under the extra torque."},
       {"Insane:", "250 %. Needs strong parts or the Indestructible switch."}}},
@@ -76,7 +76,7 @@ M.drivetrain = {
   summary = {title = "Driven wheels",
     text = "Which wheels get the power with the parts that are fitted now, and how many forward gears the gearbox has.",
     points = {{"Change it:", "Choose another transfer case, differential or gearbox under Parts."}},
-    note = "\"Stepless\" is a gearbox without fixed gears."},
+    note = "\"stepless\" is a gearbox without fixed gears."},
   gearing = {title = "Gearing", tag = "live",
     text = "Makes all gears shorter or longer at once, from 60 to 160 %. 100 % is stock.",
     points = {
@@ -119,7 +119,7 @@ M.tires = {
       {"Off-road:", "For mud, sand and rocks. Less grip on asphalt."}},
     note = "Only the types the game has for these wheels are shown. A name in brackets means that only that axle gets them."},
   restore = {title = "Restore original wheels and tires", tag = "rebuild",
-    text = "Puts back the wheels and tires this car had before you changed them on this tab.",
+    text = "Puts back the wheels and tires this car had before you changed them on this page.",
     note = "The grip and pressure sliders stay as they are."}
 }
 
@@ -166,7 +166,7 @@ M.suspension = {
     text = "How hard the handbrake works, from 50 to 300 %.",
     note = "A stronger one locks the wheels more easily, for example to start a drift."},
   restore = {title = "Restore original suspension and brakes", tag = "rebuild",
-    text = "Puts back the suspension and brake parts this car had before you changed them on this tab.",
+    text = "Puts back the suspension and brake parts this car had before you changed them on this page.",
     note = "Also puts back wheels and tires that were changed after the suspension they are mounted on. The sliders stay as they are."}
 }
 
@@ -216,15 +216,15 @@ M.steering = {
   other = {title = "Alignment setting", tag = "rebuild",
     text = "One of the game's own alignment settings for this suspension, within the game's limits."},
   restore = {title = "Restore original steering", tag = "rebuild",
-    text = "Puts back the steering parts this car had before you changed them on this tab.",
+    text = "Puts back the steering parts this car had before you changed them on this page.",
     note = "The alignment sliders stay as they are."}
 }
 
 M.body = {
   summary = {title = "Weight",
-    text = "What the car weighs with the settings on this tab, and how much of that rests on the front wheels.",
+    text = "What the car weighs with the settings on this page, and how much of that rests on the front wheels.",
     points = {{"Stock:", "The weight without the Body weight slider."}},
-    note = "Without the driver. Parts fitted on this tab are already included."},
+    note = "Without the driver. Parts fitted on this page are already included."},
   weight = {title = "Body weight", tag = "live",
     text = "Makes everything except the wheels lighter or heavier. 100 % is stock.",
     points = {
@@ -250,7 +250,7 @@ M.body = {
     points = {{"Less:", "More top speed and better acceleration at high speed."}},
     note = "The number is approximate."},
   restore = {title = "Restore original body parts", tag = "rebuild",
-    text = "Puts back the aero parts and removable weight this car had before you changed them on this tab.",
+    text = "Puts back the aero parts and removable weight this car had before you changed them on this page.",
     note = "The sliders stay as they are."}
 }
 

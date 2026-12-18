@@ -9,6 +9,7 @@ local slotTable = require("simpleTune/ui/slotTable")
 local infoTexts = require("simpleTune/ui/infoTexts")
 local partInfo = require("simpleTune/ui/partInfo").drivetrain
 local widgets = require("simpleTune/ui/widgets")
+local theme = require("simpleTune/ui/theme")
 
 M.id = "drivetrain"
 M.title = "Drivetrain"
@@ -44,13 +45,20 @@ local function drawWarnings(driveline)
   end
 end
 
+local topSpeed = {} -- {speed, unit, rpm, text}, the last top speed shown
+
 local function drawGearing(state, settings, ranges)
   local percent = widgets.slider("Gearing", (settings.gearing or 1) * 100, ranges.gearing.min * 100, ranges.gearing.max * 100, "%.0f %%", texts.gearing)
   if percent then simpleTune_tuner.change({gearing = math.floor(percent + 0.5) / 100}) end
 
   local maxRPM = state.result and state.result.maxRPM or state.info.maxRPM
   local speed, unit = simpleTune_units.speed(state.info.stock.driveline.speedPerRPM * (settings.gearing or 1) * maxRPM)
-  widgets.labelValue("Top gear reaches:", string.format("%.0f %s at %.0f RPM", speed, unit, maxRPM))
+  speed = math.floor(speed + 0.5)
+  if speed ~= topSpeed.speed or unit ~= topSpeed.unit or maxRPM ~= topSpeed.rpm then -- the text only when it changes
+    topSpeed.speed, topSpeed.unit, topSpeed.rpm = speed, unit, maxRPM
+    topSpeed.text = string.format("%.0f %s at %.0f RPM", speed, unit, maxRPM)
+  end
+  widgets.labelValue("Top gear reaches:", topSpeed.text)
   widgets.info(texts.topSpeed)
 end
 
@@ -64,7 +72,7 @@ local function drawSliders(state)
   local settings, ranges = simpleTune_tuner.getSettings(), simpleTune_tuner.getRanges()
   if not settings or not ranges or not (ranges.gearing or ranges.rearPower) then return end
   widgets.section(ranges.gearing and "GEARING" or "POWER SPLIT")
-  im.PushItemWidth(sliderWidth * im.uiscale[0])
+  im.PushItemWidth(sliderWidth * theme.scale())
   if ranges.gearing then drawGearing(state, settings, ranges) end
   if ranges.rearPower then drawPowerSplit(settings, ranges) end
   im.PopItemWidth()

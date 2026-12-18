@@ -11,11 +11,11 @@ end
 -- Keys are slot categories.
 M.engine = {
   supercharger = part("Superchargers are chosen here. One is driven by the engine and adds power right from low revs.",
-    "Its pressure can then be set on the Quick Tune tab."),
+    "Its pressure can then be set on the Quick Tune page."),
   turbocharger = part("Turbos are chosen here. Bigger ones add more power, but take longer to spin up.",
-    "Its boost can then be set on the Quick Tune tab."),
+    "Its boost can then be set on the Quick Tune page."),
   forcedInduction = part("Turbos and superchargers are chosen here. A turbo gives the most power at high revs, a supercharger works right from low revs.",
-    "The boost can then be set on the Quick Tune tab."),
+    "The boost can then be set on the Quick Tune page."),
   intake = part("Feeds the engine with air. A sport or race intake adds a little power, and some engines take their turbo or supercharger here."),
   ecu = part("The engine's computer. It often sets the rev limit, and race versions allow more revs."),
   internals = part("The inside of the engine: pistons, rods and crankshaft. Stronger parts survive more torque and revs.",
@@ -62,7 +62,7 @@ M.engine = {
 
 M.drivetrain = {
   motor = part("The electric motors. A second motor on the other axle gives all-wheel drive.",
-    "The power of all motors is set on the Quick Tune tab."),
+    "The power of all motors is set on the Quick Tune page."),
   gearbox = part("Manual, automatic, dual-clutch or sequential. Race gearboxes have closer gears.",
     "An automatic works with a torque converter, a manual with a clutch."),
   transferCase = part("Decides which wheels get the power.", "All-wheel drive also needs a front and a rear differential."),
@@ -111,9 +111,9 @@ M.partsTab = {
     note = "Calculated from the torque curve, not measured on the road."},
   lastChange = {title = "Last change",
     text = "How much power the part you chose last added or took away.",
-    note = "Parts for strength or cooling show +0 hp."},
+    note = "Parts for strength or cooling show no change."},
   restore = {title = "Restore original parts", tag = "rebuild",
-    text = "Puts back the engine parts this engine had before you changed them on this tab."}
+    text = "Puts back the engine parts this engine had before you changed them on this page."}
 }
 
 M.engineTab = {

@@ -8,6 +8,21 @@ local widgets = require("simpleTune/ui/widgets")
 -- The table does not scroll by itself: the page it is on scrolls as a whole.
 local tableFlags = im.TableFlags_RowBg
 
+-- slot -> {id, isCurrent}, made once per slot list instead of every frame
+local slotHelpers = setmetatable({}, {__mode = "k"})
+
+local function getHelpers(slot)
+  local helpers = slotHelpers[slot]
+  if not helpers then
+    helpers = {
+      id = (slot.source or "") .. slot.path,
+      isCurrent = function(option) return option.part == slot.chosen end
+    }
+    slotHelpers[slot] = helpers
+  end
+  return helpers
+end
+
 -- Returns the picked option, if any.
 local function drawSlot(slot, info)
   im.TableNextColumn()
@@ -15,9 +30,8 @@ local function drawSlot(slot, info)
   im.TextUnformatted(slot.label)
   widgets.info(info, slot.label)
   im.TableNextColumn()
-  return widgets.dropdown((slot.source or "") .. slot.path, slot.options, slot.chosenName, function(option)
-    return option.part == slot.chosen
-  end)
+  local helpers = getHelpers(slot)
+  return widgets.dropdown(helpers.id, slot.options, slot.chosenName, helpers.isCurrent)
 end
 
 -- getInfo(slot) returns what the slot's info icon shows, see partInfo.lua. Returns the slot and the option the player

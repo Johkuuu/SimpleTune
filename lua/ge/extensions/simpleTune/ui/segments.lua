@@ -34,7 +34,8 @@ function M.segment(label, isChosen)
   local clicked = im.InvisibleButton(ids[label], size)
   local isHovered, drawList = im.IsItemHovered(), im.GetWindowDrawList()
   if isChosen then
-    shapes.rect(drawList, position.x + 2, position.y + 2, position.x + size.x - 2, position.y + size.y - 2, "controlActive", 3 * scale)
+    local inset = 2 * scale
+    shapes.rect(drawList, position.x + inset, position.y + inset, position.x + size.x - inset, position.y + size.y - inset, "controlActive", 3 * scale)
   end
   local textY = position.y + (size.y - im.GetTextLineHeight()) / 2
   local hiddenFrom = label:find("##", 1, true)

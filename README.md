@@ -4,7 +4,7 @@
 
 A BeamNG.drive mod for engine swaps and simple tuning, in one in-game window (F4).
 
-**Version 0.25.1 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
+**Version 0.25.2 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
 
 ## Read this first: how this mod was made
 
@@ -39,12 +39,12 @@ Aero. Drivetrain, Live Data, Presets and Settings are one page each.
 |---|---|
 | Engine Swap | Put any of the game's combustion engines into any car with a combustion engine. The game's vehicles are scanned once and cached (155 engines on 0.41). |
 | Parts & Boost | Fit the engine parts the game offers for that engine (turbo, supercharger, intake, ECU, internals, exhaust, radiator, oil pan, nitrous). Adds a Straight Pipe exhaust option, a Custom Turbo Manifold that takes any turbo in the game and a Belt Supercharger Kit that takes any supercharger. Both kits fit any combustion engine and can be used together (compound charging). |
-| Drivetrain | Fit the car's own gearboxes, differentials and final drives. On electric cars also the motors. A differential that gets no drive (for example the front one behind a rear-wheel-drive transfer case) is removed and hidden, and fitted again to match the other one when it gets drive back. |
+| Drivetrain | Fit the car's own gearboxes, differentials and final drives. A gearing slider, and on cars with two motors a front/rear power split. On electric cars also the motors. A differential that gets no drive (for example the front one behind a rear-wheel-drive transfer case) is removed and hidden, and fitted again to match the other one when it gets drive back. |
 | Tires & Grip | Tire type, wheels and tires, plus grip and pressure sliders. |
 | Suspension & Brakes | Stiffness, damping, sway bar and ride height per axle, brake force, brake balance, handbrake, presets (Comfort, Sport, Track, Drift, Off-road), and the car's own suspension and brake parts. |
 | Steering | The game's own wheel alignment settings (toe, camber, caster and so on) within the game's limits, and the car's own steering parts. |
 | Weight & Aero | Body weight, weight balance, downforce, air resistance, and the car's own body parts that matter for them. |
-| Quick Tune | Power, rev limit, limiter drop, boost, gearing, and an Indestructible engine option. Electric cars get their own set (power, motor braking, front/rear split). |
+| Quick Tune | Power, rev limit, limiter drop, boost and an Indestructible engine option. Electric cars get their own set (power, motor braking). |
 | Live Data | Round gauges with what the engine does right now: revs, power, torque, boost, throttle, engine load, coolant, oil and exhaust temperature, and fuel. Electric cars show revs, power, torque, throttle and battery. The values are the game's own simulation; power is torque times revs at the engine, not at the wheels. The game does not simulate the air-fuel ratio, so there is no gauge for it. Click a gauge to pin it to the screen: it stays while driving, also with the window closed, and can be moved and resized. |
 | Presets | Save and load complete builds: engine, parts and all settings. |
 | Settings | Units for pressure (psi, bar, kPa, inHg), power (hp, bhp, kW), torque (Nm, lb-ft), weight (kg, lb), temperature (°C, °F, K) and length and speed (metric, imperial). Each one follows the game's own unit options, marked "Game" under the unit, unless you pick another. Saved in `settings/simpleTune/settings.json`. |
@@ -64,9 +64,11 @@ the spot, which also repairs it.
 
 The key can be changed in the game's controls (search for "SimpleTune").
 
-To remove it, delete the folder. The mod writes two files of its own outside it:
-`settings/simpleTune/setups.json` (your saved builds) and
-`temp/simpleTune/partsIndex.json` (the parts cache), both in the user folder.
+To remove it, delete the folder. The mod writes three files of its own outside it:
+`settings/simpleTune/setups.json` (your saved builds),
+`settings/simpleTune/settings.json` (the Settings page) and
+`temp/simpleTune/partsIndex.json` (the parts cache), all in the user folder. If saved
+builds can't be read, a copy of `setups.json` is kept next to it before it is written again.
 
 ## What is simplified or made up
 
@@ -121,7 +123,8 @@ AI model chose, and they are stated here so nobody mistakes them for data.
 - A build saved on one car model only carries the engine, its parts and the engine
   tune to another model.
 - The game logs a warning that the mod's vehicle code is slow to load (about 0.2 s
-  per vehicle spawn).
+  per vehicle spawn), and the same warning for several of its game-side modules after
+  a Lua reload (0.05 to 0.3 s each).
 - Not covered by testing: long drives, crash damage with tuned parts, trailers, heavy
   trucks with changed grip, how most changes feel on a wheel or controller.
 - Windows only as far as anyone knows. Nothing in it is knowingly Windows specific,
@@ -129,7 +132,7 @@ AI model chose, and they are stated here so nobody mistakes them for data.
 
 ## Code layout
 
-About 8,000 lines of Lua in small files, one job each.
+About 10,500 lines of Lua in small files, one job each.
 
 - `lua/ge/extensions/simpleTune.lua` and `simpleTune/`: the game-side code. Scanning
   and caching parts (`index/`), engine swaps (`swap/`), part lists (`parts/`), one

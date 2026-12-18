@@ -128,7 +128,8 @@ end
 local function getSwap(vehicleId) return getResult(vehicleId, resultKey) end
 
 -- "turbocharger" or "supercharger" -> {applied, id, name} for each kit on the vehicle
-local function getKits(vehicleId) return getResult(vehicleId, kitsKey) or {} end
+local noKits = {} -- shared, so that asking every frame creates nothing; never changed
+local function getKits(vehicleId) return getResult(vehicleId, kitsKey) or noKits end
 
 M.onJbeamLoadingPhase1 = onJbeamLoadingPhase1
 

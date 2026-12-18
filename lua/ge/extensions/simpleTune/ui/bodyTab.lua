@@ -41,17 +41,22 @@ local function drawSummary(info, settings)
   widgets.info(texts.summary)
 end
 
+-- The sliders, made once. See settingSliders.lua.
+local weightDisplay = {unit = "weight"}
+local sliders = {
+  weight = {name = "weight", label = "Body weight", display = "%.0f %%", scale = 100, info = texts.weight},
+  balance = {name = "balance", label = "Weight to the front", display = "%+.0f %%", scale = 100, info = texts.balance},
+  downforceFront = {name = "downforceFront", label = "Front downforce", display = weightDisplay, info = texts.downforceFront},
+  downforceRear = {name = "downforceRear", label = "Rear downforce", display = weightDisplay, info = texts.downforceRear},
+  drag = {name = "drag", label = "Air resistance", display = "%.0f %%", scale = 100, info = texts.drag}
+}
+
 local function drawSliders(ranges)
   local tuner = simpleTune_bodyTuner
   widgets.section("WEIGHT AND AERO")
-  settingSliders.drawRow(tuner, ranges,
-    {name = "weight", label = "Body weight", display = "%.0f %%", scale = 100, info = texts.weight},
-    {name = "balance", label = "Weight to the front", display = "%+.0f %%", scale = 100, info = texts.balance})
-  settingSliders.drawRow(tuner, ranges,
-    {name = "downforceFront", label = "Front downforce", display = {unit = "weight"}, info = texts.downforceFront},
-    {name = "downforceRear", label = "Rear downforce", display = {unit = "weight"}, info = texts.downforceRear})
-  settingSliders.drawRow(tuner, ranges,
-    {name = "drag", label = "Air resistance", display = "%.0f %%", scale = 100, info = texts.drag})
+  settingSliders.drawRow(tuner, ranges, sliders.weight, sliders.balance)
+  settingSliders.drawRow(tuner, ranges, sliders.downforceFront, sliders.downforceRear)
+  settingSliders.drawRow(tuner, ranges, sliders.drag)
   if widgets.button("Stock##bodySliders", not tableIsEmpty(tuner.getSettings())) then tuner.reset() end
   widgets.info(common.stockSliders)
 end

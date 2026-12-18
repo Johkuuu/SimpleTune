@@ -23,7 +23,7 @@ function M.getBlockReason(info, allowsElectric)
   if not info then return "Waiting for the vehicle..." end
   if not info.hasEngine then return "This vehicle has no engine to change." end
   if info.deviceType ~= "combustionEngine" and not allowsElectric then
-    return "Electric cars keep their own motors. Their power is on the Quick Tune tab, other motors on the Drivetrain tab."
+    return "Electric cars keep their own motors. Their power is on the Quick Tune page, other motors on the Drivetrain page."
   end
 end
 

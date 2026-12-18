@@ -39,7 +39,7 @@ function M.sliderTrack(x, y, width, height, fraction, grabSize, isLit)
   local drawList, scale = im.GetWindowDrawList(), theme.scale()
   local trackTop = math.floor(y + height / 2 - 2 * scale)
   local trackBottom = trackTop + 4 * scale
-  local handle = math.floor(x + 2 + grabSize / 2 + fraction * (width - 4 - grabSize))
+  local handle = math.floor(x + 2 * scale + grabSize / 2 + fraction * (width - 4 * scale - grabSize))
   local color = isLit and "accentHover" or "accent"
   M.rect(drawList, x, trackTop, x + width, trackBottom, "control", 2 * scale)
   if handle > x then M.rect(drawList, x, trackTop, handle, trackBottom, color, 2 * scale) end
@@ -50,7 +50,7 @@ end
 function M.toggle(x, y, width, height, isOn, isHovered)
   local drawList, radius = im.GetWindowDrawList(), height / 2
   M.rect(drawList, x, y, x + width, y + height, isOn and "accent" or (isHovered and "controlHover" or "control"), radius)
-  M.circle(drawList, isOn and x + width - radius or x + radius, y + radius, radius - 3, isOn and "onAccent" or "muted")
+  M.circle(drawList, isOn and x + width - radius or x + radius, y + radius, radius - 3 * theme.scale(), isOn and "onAccent" or "muted")
 end
 
 -- Bold text that stands on the same baseline as normal text on its line. color is

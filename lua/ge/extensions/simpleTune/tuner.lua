@@ -60,10 +60,13 @@ local function getRangesFor(tune)
   }
 end
 
--- Limits of the controls for the current engine.
+-- Limits of the controls for the current engine. Made again only when the engine info
+-- changes, as the window asks every frame. Treat the result as read-only.
 local function getRanges()
   local tune = getActiveTune()
-  return tune and getRangesFor(tune)
+  if not tune then return nil end
+  if tune.rangesInfo ~= tune.info then tune.ranges, tune.rangesInfo = getRangesFor(tune), tune.info end
+  return tune.ranges
 end
 
 -- Makes any set of settings safe for a tune's engine, for example one saved

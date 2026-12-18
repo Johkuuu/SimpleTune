@@ -27,7 +27,8 @@ local function getDiffType(ioCtx, partName)
 end
 
 -- The usable option with the same name apart from the axle, nil if there is none.
-function M.findSame(ioCtx, options, modelPartName, isUsable)
+-- Takes the same arguments as find, but has no use for the first one.
+function M.findSame(_, options, modelPartName, isUsable)
   local wantedName = withoutAxle(modelPartName)
   for _, option in ipairs(options) do
     if option.part ~= "" and withoutAxle(option.part) == wantedName and isUsable(option) then return option end

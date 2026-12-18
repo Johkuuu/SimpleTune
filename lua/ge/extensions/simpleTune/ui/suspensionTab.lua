@@ -51,17 +51,23 @@ local function drawPresets()
   widgets.info(texts.presets)
 end
 
+-- The sliders, made once. See settingSliders.lua.
+local percent = "%.0f %%"
+local heightDisplay = {unit = "length", signed = true}
+local sliders = {
+  brakeForce = {name = "brakeForce", label = "Brake force", display = percent, scale = 100, info = texts.brakeForce},
+  brakeBias = {name = "brakeBias", label = "Front brakes", display = percent, scale = 100, info = texts.brakeBias},
+  handbrake = {name = "handbrake", label = "Handbrake", display = percent, scale = 100, info = texts.handbrake}
+}
+
 local function drawSliders(ranges)
-  local tuner, percent = simpleTune_chassisTuner, "%.0f %%"
+  local tuner = simpleTune_chassisTuner
   settingSliders.drawAxleRow(tuner, ranges, "stiffness", "stiffness", percent, texts.stiffness, 100)
   settingSliders.drawAxleRow(tuner, ranges, "damping", "damping", percent, texts.damping, 100)
   settingSliders.drawAxleRow(tuner, ranges, "antiRoll", "sway bar", percent, texts.antiRoll, 100)
-  settingSliders.drawAxleRow(tuner, ranges, "height", "height", {unit = "length", signed = true}, texts.height)
-  settingSliders.drawRow(tuner, ranges,
-    {name = "brakeForce", label = "Brake force", display = percent, scale = 100, info = texts.brakeForce},
-    {name = "brakeBias", label = "Front brakes", display = percent, scale = 100, info = texts.brakeBias})
-  settingSliders.drawRow(tuner, ranges,
-    {name = "handbrake", label = "Handbrake", display = percent, scale = 100, info = texts.handbrake})
+  settingSliders.drawAxleRow(tuner, ranges, "height", "height", heightDisplay, texts.height)
+  settingSliders.drawRow(tuner, ranges, sliders.brakeForce, sliders.brakeBias)
+  settingSliders.drawRow(tuner, ranges, sliders.handbrake)
 end
 
 local function drawParts(slots)

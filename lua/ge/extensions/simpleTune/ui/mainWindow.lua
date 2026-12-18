@@ -33,11 +33,17 @@ local shownTabs = {} -- reused every frame
 local lastPages = {} -- category id -> id of the page last looked at
 
 local isHidden = false -- open, but out of the way of a game menu
+local pageNeedsLive = false -- the page on show uses the car's live values (tab.needsLive)
+
+-- The car only sends live data while a page that shows it is looked at.
+local function updateLive()
+  simpleTune_bridge.setLive(windowOpen[0] and not isHidden and pageNeedsLive)
+end
 
 local function setOpen(open)
   windowOpen[0] = open
   isHidden = false
-  simpleTune_bridge.setLive(open) -- the car only sends live data while someone is looking
+  updateLive()
 end
 
 -- An open ImGui window covers the game's own menus and takes the keyboard from
@@ -58,7 +64,7 @@ local function drawTab(tab, state)
     tabErrors[tab.id] = tostring(err)
     log("E", logTag, "Tab " .. tab.id .. " failed: " .. tabErrors[tab.id])
   end
-  widgets.errorText("This tab ran into a problem. See the console for details.")
+  widgets.errorText("This page ran into a problem. See the console for details.")
 end
 
 -- Runs one part of the window's frame (menu, header, page choice, info card). An error is
@@ -127,6 +133,7 @@ local function drawContent(state)
   else
     activeTabId = activeTab and activeTab.id
   end
+  pageNeedsLive = activeTab ~= nil and activeTab.needsLive == true
   if im.BeginChild1("simpleTuneTab", fillSize, true) and activeTab then drawTab(activeTab, state) end
   im.EndChild()
   im.EndGroup()
@@ -138,7 +145,7 @@ local function onUpdate()
   local hidden = isGameMenuOpen()
   if hidden ~= isHidden then
     isHidden = hidden
-    simpleTune_bridge.setLive(not hidden) -- nobody is looking while a menu is open
+    updateLive() -- nobody is looking while a menu is open
   end
   if hidden then return end
 
@@ -155,7 +162,11 @@ local function onUpdate()
   im.End()
   theme.pop()
 
-  if not windowOpen[0] then setOpen(false) end -- closed with the window's X button
+  if not windowOpen[0] then
+    setOpen(false) -- closed with the window's X button
+  else
+    updateLive()
+  end
 end
 
 -- The car has changed or was rebuilt, so a tab that failed gets another try.

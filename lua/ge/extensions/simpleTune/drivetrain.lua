@@ -17,6 +17,7 @@ local group = require("simpleTune/parts/partGroup").new("drivetrain")
 
 local logTag = "simpleTune"
 
+local ioCtxError -- the last error reading the car's parts
 local shown -- {slots = the list it was made from, devices, list, hiddenLabels}
 -- Set when the player fits a part: {vehicleId, time, rounds, noDrive, known, done}, the last three slot path -> true.
 local pending
@@ -31,6 +32,10 @@ local function getDrive()
   local devices = state.info and state.info.devices
   if not state.vehicleId or type(devices) ~= "table" then return nil end
   local ok, ioCtx = pcall(carParts.getIoCtx, state.vehicleId)
+  if not ok and ioCtxError ~= tostring(ioCtx) then
+    ioCtxError = tostring(ioCtx) -- this runs every frame, so each cause is logged once
+    log("W", logTag, "Could not read the car's parts: " .. ioCtxError)
+  end
   return ok and ioCtx or nil, devices
 end
 

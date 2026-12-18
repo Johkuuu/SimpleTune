@@ -276,7 +276,14 @@ M.liveData = {
       {"Exhaust:", "The temperature of the exhaust gas. It rises under load and falls when the engine idles."}},
     note = "The game does not simulate the air-fuel ratio, so there is no gauge for it."},
   battery = {title = "Battery",
-    text = "The charge left in the battery."}
+    text = "The charge left in the battery."},
+  pinned = {title = "Gauges on the screen",
+    text = "Click a gauge on this page to pin it to the screen. It stays there while you drive, also when the SimpleTune window is closed.",
+    points = {
+      {"Move:", "Drag the gauge."},
+      {"Resize:", "Drag its lower right corner."},
+      {"Remove:", "Click the x in its corner, or click the gauge on this page again."}},
+    note = "Pinned gauges, their places and sizes are kept for the next time you play. They hide while a game menu is open."}
 }
 
 M.settings = {

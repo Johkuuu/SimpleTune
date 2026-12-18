@@ -14,7 +14,7 @@ end
 -- max: the full ring, in the mod's own unit. The ring turns to the warning color above
 -- warnAbove, above warnShare of max, or below warnBelow.
 M.engine = {
-  {key = "rpm", title = "Revs", unit = "RPM", factor = 1, step = 50, warnShare = 0.9,
+  {key = "rpm", title = "Revs", unit = "RPM", factor = 1, step = 1, warnShare = 0.9,
     max = function(state) return peaks(state).maxRPM or state.info.maxRPM end},
   {key = "power", title = "Power", kind = "power", max = function(state) return peaks(state).power end},
   {key = "torque", title = "Torque", kind = "torque",

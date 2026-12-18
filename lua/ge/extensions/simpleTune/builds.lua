@@ -5,6 +5,7 @@
 -- Build: model, vehicleName: the car it was made with
 --        engine:    the swapped engine, nil if the car had its own (see vehicleConfig.lua)
 --        ownEngine: the car's own engine in the same format, for use in other cars
+--        kits:      turbo and supercharger kits (see boostKits.lua), nil if there are none
 --        carParts:  slot path -> part name, only fits the same model
 --        tires:     grip and pressure settings (see tireTuner.lua), only for the same model
 --        chassis:   suspension and brake settings (see chassisTuner.lua), same here
@@ -18,7 +19,7 @@ local M = {}
 
 M.dependencies = {"simpleTune_bridge", "simpleTune_catalog", "simpleTune_parts", "simpleTune_drivetrain", "simpleTune_tires",
   "simpleTune_suspension", "simpleTune_steering", "simpleTune_body", "simpleTune_tuner", "simpleTune_tireTuner", "simpleTune_chassisTuner",
-  "simpleTune_bodyTuner"}
+  "simpleTune_bodyTuner", "simpleTune_boostKits"}
 
 local partsList = require("simpleTune/parts/partsList")
 local slotTree = require("simpleTune/parts/slotTree")
@@ -81,6 +82,9 @@ local function describe(state, slots, otherSlots)
   build.body = deepcopy(simpleTune_bodyTuner.getSettings())
   build.alignment = simpleTune_steering.getAlignmentValues()
 
+  build.kits = simpleTune_boostKits.getCurrent()
+  for _, kit in pairs(build.kits or {}) do table.insert(build.details, "Kit: " .. tostring(kit.name)) end
+
   if info.deviceType == "electricMotor" then
     build.isElectric = true
   elseif info.swap and info.swap.applied then
@@ -123,6 +127,7 @@ local function fitBuild(vehicleId, build)
   else
     entry.engine = deepcopy(build.engine or build.ownEngine)
   end
+  entry.kits = deepcopy(build.kits) -- builds from before 0.20.0 have none
   vehicleConfig.save(vehicleId, entry, tree, vars)
 end
 

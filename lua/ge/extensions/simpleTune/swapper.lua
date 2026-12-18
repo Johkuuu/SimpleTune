@@ -1,10 +1,11 @@
--- SimpleTune: engine swaps.
+-- SimpleTune: engine swaps, and the turbo and supercharger kits fitted on top.
 -- The chosen engine is stored in the vehicle's config, so it survives resets.
 -- The game calls onJbeamLoadingPhase1 each time it assembles a vehicle, and the
 -- engine data is replaced there, in memory. No game or vehicle file is changed.
 
 local M = {}
 
+local boostKit = require("simpleTune/swap/boostKit")
 local cooling = require("simpleTune/swap/cooling")
 local donorResolver = require("simpleTune/swap/donorResolver")
 local drivetrainMatch = require("simpleTune/swap/drivetrainMatch")
@@ -13,7 +14,8 @@ local engineStats = require("simpleTune/swap/engineStats")
 local vehicleConfig = require("simpleTune/vehicleConfig")
 
 local logTag = "simpleTune"
-local resultKey = "simpleTuneSwap" -- our entry in the finished vehicle data
+local resultKey = "simpleTuneSwap" -- our entries in the finished vehicle data
+local kitsKey = "simpleTuneKits"
 
 local function hasCombustionEngine(vehicle)
   if type(vehicle.mainEngine) ~= "table" then return false end
@@ -41,14 +43,14 @@ local function swapEngine(vehicle, request)
   if not ok then log("W", logTag, "Could not match the drivetrain to the engine: " .. tostring(err)) end
 end
 
--- A folder or part name from a car's config, which can be edited by hand.
+-- A folder or part name from a car's config, which can be edited by hand. A few official part
+-- names hold a comma.
 local function isPlainName(name)
-  return type(name) == "string" and name:match("^[%w_%-%.]+$") ~= nil and not name:find("..", 1, true)
+  return type(name) == "string" and name:match("^[%w_%-%.,]+$") ~= nil and not name:find("..", 1, true)
 end
 
-local function onJbeamLoadingPhase1(_, vehicleId, vehicle, _, config)
-  local entry = config[vehicleConfig.key]
-  local request = type(entry) == "table" and entry.engine
+local function swapFromConfig(vehicleId, vehicle, entry)
+  local request = entry.engine
   if not request then return end
   if type(request) ~= "table" or not isPlainName(request.folder) or not isPlainName(request.part) then
     log("E", logTag, "Ignoring an engine swap with an unusable engine name")
@@ -63,6 +65,37 @@ local function onJbeamLoadingPhase1(_, vehicleId, vehicle, _, config)
   else
     log("E", logTag, string.format("Could not swap to engine %s: %s", tostring(request.id), tostring(err)))
   end
+end
+
+local function isPart(request)
+  return type(request) == "table" and isPlainName(request.folder) and isPlainName(request.part)
+end
+
+-- After the engine swap, so that a kit ends up on the engine the car really has.
+local function fitKits(vehicle, entry)
+  local kits = {}
+  for _, kind in ipairs(boostKit.kinds) do
+    local request = type(entry.kits) == "table" and entry.kits[kind] or nil
+    if isPart(request) then
+      kits[kind] = request
+    elseif request ~= nil then
+      log("E", logTag, "Ignoring a " .. kind .. " kit with an unusable part name")
+    end
+  end
+  if next(kits) == nil then return end
+  if not hasCombustionEngine(vehicle) then
+    log("W", logTag, "This vehicle has no combustion engine, so its turbo and supercharger kits are left out")
+    return
+  end
+  vehicle[kitsKey] = boostKit.apply(vehicle, kits)
+end
+
+local function onJbeamLoadingPhase1(_, vehicleId, vehicle, _, config)
+  local entry = config[vehicleConfig.key]
+  if type(entry) ~= "table" then return end
+  swapFromConfig(vehicleId, vehicle, entry)
+  local ok, err = pcall(fitKits, vehicle, entry)
+  if not ok then log("E", logTag, "Could not fit the turbo and supercharger kits: " .. tostring(err)) end
 end
 
 -- Called from the window's draw code, so a problem is logged instead of raised.
@@ -86,16 +119,22 @@ local function restore(vehicleId)
   setEngineRequest(vehicleId, nil)
 end
 
--- nil if the vehicle has its own engine, otherwise {applied, id, name}
-local function getSwap(vehicleId)
+local function getResult(vehicleId, key)
   local data = vehicleId and core_vehicle_manager.getVehicleData(vehicleId)
-  return data and data.vdata and data.vdata[resultKey]
+  return data and data.vdata and data.vdata[key]
 end
+
+-- nil if the vehicle has its own engine, otherwise {applied, id, name}
+local function getSwap(vehicleId) return getResult(vehicleId, resultKey) end
+
+-- "turbocharger" or "supercharger" -> {applied, id, name} for each kit on the vehicle
+local function getKits(vehicleId) return getResult(vehicleId, kitsKey) or {} end
 
 M.onJbeamLoadingPhase1 = onJbeamLoadingPhase1
 
 M.swap = swap
 M.restore = restore
 M.getSwap = getSwap
+M.getKits = getKits
 
 return M

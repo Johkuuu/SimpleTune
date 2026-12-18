@@ -9,6 +9,7 @@ local widgets = require("simpleTune/ui/widgets")
 
 M.id = "quickTune"
 M.title = "Quick Tune"
+M.group = "engine" -- the menu category, see tabGroups.lua
 M.order = 30
 
 local barPerPSI = 0.0689476

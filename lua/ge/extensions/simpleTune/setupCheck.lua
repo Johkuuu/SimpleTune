@@ -29,6 +29,19 @@ local function cleanEngine(build, key)
   return true
 end
 
+-- Keeps the turbo and supercharger kits that name a part. Nil if none is left.
+local function cleanKits(kits)
+  local clean = {}
+  for _, kind in ipairs({"turbocharger", "supercharger"}) do
+    local kit = type(kits) == "table" and kits[kind]
+    if type(kit) == "table" and isText(kit.folder) and isText(kit.part) then
+      local id = isText(kit.id) and kit.id or kit.folder .. "/" .. kit.part
+      clean[kind] = {id = id, folder = kit.folder, part = kit.part, name = isText(kit.name) and kit.name or kit.part}
+    end
+  end
+  return next(clean) ~= nil and clean or nil
+end
+
 -- Returns the build, or nil if it can't be trusted to describe a car.
 local function cleanBuild(build)
   if type(build) ~= "table" or not isText(build.model) then return nil end
@@ -36,6 +49,7 @@ local function cleanBuild(build)
   build.vehicleName = isText(build.vehicleName) and build.vehicleName or build.model
   build.carParts = textMap(build.carParts) or {}
   build.isElectric = build.isElectric == true or nil
+  build.kits = cleanKits(build.kits)
   for _, name in ipairs(sections) do
     if type(build[name]) ~= "table" then build[name] = nil end
   end

@@ -54,7 +54,8 @@ local function readView(vehicleId)
   local entry = vehicleConfig.getEntry(vehicleId)
   local changed = carParts.splitOriginals(vehicleId, entry, vehicleConfig.getPartsTree(vehicleId), slotGroups.engine)
   local hasDonorParts = entry.engine ~= nil and entry.engine.parts ~= nil
-  return {vehicleId = vehicleId, slots = readSlots(vehicleId), hasChanges = changed ~= nil or hasDonorParts}
+  local hasKits = entry.kits ~= nil -- see boostKits.lua
+  return {vehicleId = vehicleId, slots = readSlots(vehicleId), hasChanges = changed ~= nil or hasDonorParts or hasKits}
 end
 
 local pendingSeconds = 30
@@ -101,8 +102,8 @@ local function fit(slot, option)
   end
 end
 
--- Puts back the parts the car and the swapped engine came with. The engine and the
--- parts of the other tabs stay.
+-- Puts back the parts the car and the swapped engine came with, and takes off the turbo
+-- and supercharger kits. The engine and the parts of the other tabs stay.
 local function restoreOriginals()
   local vehicleId = simpleTune_bridge.getState().vehicleId
   startChange(vehicleId, "Original parts")
@@ -112,6 +113,7 @@ local function restoreOriginals()
     originals.restoreAll(own, tree)
     entry.originalParts = others
     if entry.engine then entry.engine.parts = nil end
+    entry.kits = nil
     vehicleConfig.save(vehicleId, entry, tree)
   end)
   if not ok then
@@ -141,6 +143,8 @@ M.isCarCategory = function(category) return carCategories[category] == true end
 -- Needs a loaded catalog. Returns nil if the parts could not be read.
 M.getSlots = function() return getView().slots end
 M.fit = fit
+-- For a change that is made elsewhere, so that its effect on the power is shown too.
+M.noteChange = function(name) startChange(simpleTune_bridge.getState().vehicleId, name) end
 M.hasChanges = function() return getView().hasChanges == true end
 M.restoreOriginals = restoreOriginals
 M.getLastChange = getLastChange

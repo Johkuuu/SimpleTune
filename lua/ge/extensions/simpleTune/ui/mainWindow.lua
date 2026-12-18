@@ -1,17 +1,18 @@
 -- SimpleTune: the main window.
--- Responsibility: open/close state and the layout: the menu on the left, the cards
--- on top and the chosen tab below them.
+-- Responsibility: open/close state and the layout: the menu of categories on the left,
+-- the cards on top and below them the pages of the chosen category.
 -- Tab content lives in the "*Tab.lua" files next to this one.
 
 local M = {}
 
 M.dependencies = {"ui_imgui", "simpleTune_bridge", "simpleTune_catalog", "simpleTune_parts", "simpleTune_drivetrain", "simpleTune_tires", "simpleTune_suspension", "simpleTune_steering", "simpleTune_body",
-  "simpleTune_tuner", "simpleTune_tireTuner", "simpleTune_chassisTuner", "simpleTune_bodyTuner", "simpleTune_setups", "simpleTune_builds"}
+  "simpleTune_tuner", "simpleTune_tireTuner", "simpleTune_chassisTuner", "simpleTune_bodyTuner", "simpleTune_setups", "simpleTune_builds", "simpleTune_boostKits"}
 
 local im = ui_imgui
 local header = require("simpleTune/ui/header")
 local infoCard = require("simpleTune/ui/infoCard")
 local sidebar = require("simpleTune/ui/sidebar")
+local tabGroups = require("simpleTune/ui/tabGroups")
 local tabRegistry = require("simpleTune/ui/tabRegistry")
 local theme = require("simpleTune/ui/theme")
 local widgets = require("simpleTune/ui/widgets")
@@ -27,6 +28,9 @@ local windowOpen = im.BoolPtr(false)
 local tabErrors = {} -- tab id -> error message, so a broken tab is logged once
 local activeTabId
 local shownTabs = {} -- reused every frame
+local lastPages = {} -- category id -> id of the page last looked at
+
+local isHidden = false -- open, but out of the way of a game menu
 
 local function setOpen(open)
   windowOpen[0] = open
@@ -68,19 +72,50 @@ local function findTabs(state)
   return activeTab or shownTabs[1]
 end
 
+-- A category with several pages gets a row of buttons to choose between them.
+-- Returns the page the player clicked, if any.
+local function drawPages(group, activeTab)
+  if #group.pages < 2 then return nil end
+  local picked
+  for i, page in ipairs(group.pages) do
+    if i > 1 then im.SameLine(0, 4 * theme.scale()) end
+    if widgets.optionButton(page.title, page == activeTab) then picked = page end
+  end
+  return picked
+end
+
+-- The page a category opens with: the one last looked at, otherwise its first.
+local function findPage(group)
+  for _, page in ipairs(group.pages) do
+    if page.id == lastPages[group.id] then return page end
+  end
+  return group.pages[1]
+end
+
 local function drawContent(state)
   local activeTab = findTabs(state)
-  activeTabId = sidebar.draw(shownTabs, activeTab and activeTab.id, state) or (activeTab and activeTab.id)
+  local groups = tabGroups.build(shownTabs)
+  local group = tabGroups.find(groups, activeTab)
+  local clickedGroup = sidebar.draw(groups, group and group.id, state)
   im.SameLine()
   im.BeginGroup()
   header.draw(state)
+  local clickedPage = group and drawPages(group, activeTab)
+  if group and activeTab then lastPages[group.id] = activeTab.id end
+  if clickedPage then
+    activeTabId = clickedPage.id
+  elseif clickedGroup then
+    for _, other in ipairs(groups) do
+      if other.id == clickedGroup then activeTabId = findPage(other).id end
+    end
+  else
+    activeTabId = activeTab and activeTab.id
+  end
   if im.BeginChild1("simpleTuneTab", fillSize, true) and activeTab then drawTab(activeTab, state) end
   im.EndChild()
   im.EndGroup()
   infoCard.draw() -- last, so that it knows which icon the mouse is on
 end
-
-local isHidden = false -- open, but out of the way of a game menu
 
 local function onUpdate()
   if not windowOpen[0] then return end

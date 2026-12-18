@@ -12,6 +12,7 @@ local widgets = require("simpleTune/ui/widgets")
 
 M.id = "drivetrain"
 M.title = "Drivetrain"
+M.group = "drivetrain" -- the menu category, see tabGroups.lua
 M.order = 25
 
 local sliderWidth = 300
@@ -73,6 +74,8 @@ local function drawSliders(state)
   widgets.info(common.stockSliders)
 end
 
+local hiddenFor, hiddenText -- the text is made once per list
+
 local function drawParts(slots)
   widgets.section("PARTS", common.parts)
   if #slots == 0 then
@@ -86,6 +89,11 @@ local function drawParts(slots)
   widgets.info(common.restoreParts, "Restore original drivetrain")
   im.SameLine()
   widgets.mutedText("Choosing a part rebuilds the car on the spot.")
+  local hidden = simpleTune_drivetrain.getHiddenLabels()
+  if #hidden > 0 then
+    if hidden ~= hiddenFor then hiddenFor, hiddenText = hidden, "Not listed, as it gets no drive with these parts: " .. table.concat(hidden, ", ") end
+    widgets.mutedText(hiddenText)
+  end
   local slot, option = slotTable.draw("simpleTuneDrivetrain", slots, function(slot) return partInfo[slot.category] end)
   if slot then simpleTune_drivetrain.fit(slot, option) end
 end
@@ -102,7 +110,7 @@ function M.draw(state)
     drawWarnings(driveline)
     drawSliders(state)
   end
-  local slots = simpleTune_drivetrain.getSlots()
+  local slots = simpleTune_drivetrain.getShownSlots()
   if slots then
     drawParts(slots)
   else

@@ -3,6 +3,7 @@
 -- new module only has to add its file. A tab file returns a table with:
 --   id           unique text
 --   title        label shown on the tab
+--   group        optional; the menu category it is a page of, see tabGroups.lua
 --   order        position, lowest first
 --   draw(state)  draws the content; state comes from bridge.getState()
 --   isAvailable(state)  optional; return false to hide the tab

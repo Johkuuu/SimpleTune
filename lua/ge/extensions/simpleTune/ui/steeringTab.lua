@@ -12,6 +12,7 @@ local widgets = require("simpleTune/ui/widgets")
 
 M.id = "steering"
 M.title = "Steering"
+M.group = "handling" -- the menu category, see tabGroups.lua
 M.order = 29
 
 local texts, common = infoTexts.steering, infoTexts.common

@@ -2,6 +2,7 @@
 -- The config is kept by the game through resets and respawns.
 --
 -- Entry: engine = {id, folder, part, name, parts = {slot path -> part name}},
+--        kits = {turbocharger = {id, folder, part, name}, supercharger = ...} (see boostKits.lua)
 --        originalParts = {slot path -> slot} (see parts/originals.lua)
 
 local M = {}

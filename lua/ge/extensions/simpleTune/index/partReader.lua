@@ -69,6 +69,15 @@ local function getCategory(part, slotTypes)
   return "other"
 end
 
+-- A whole turbo or supercharger, not a part that only adjusts one (an ECU, a wastegate).
+-- Only these can be fitted to another engine, see swap/boostKit.lua.
+local function isWholeUnit(part, category)
+  local unit = part[category]
+  if type(unit) ~= "table" then return false end
+  if category == "turbocharger" then return type(unit.engineDef) == "table" and type(unit.pressurePSI) == "table" end
+  return category == "supercharger" and unit.pressurePSIPer1kRPM ~= nil and type(unit.type) == "string"
+end
+
 -- Returns "engine" or "part" plus the index entry, or nil if not relevant.
 -- Part names repeat between vehicles, so an ID is always folder + part name.
 function M.read(partName, part, folder, filename)
@@ -92,6 +101,7 @@ function M.read(partName, part, folder, filename)
     return "engine", entry
   elseif affectsEngine(part) then
     entry.category = getCategory(part, entry.slotTypes)
+    entry.isWholeUnit = isWholeUnit(part, entry.category) or nil
     return "part", entry
   end
 end

@@ -12,6 +12,7 @@ local widgets = require("simpleTune/ui/widgets")
 
 M.id = "parts"
 M.title = "Parts & Boost"
+M.group = "engine" -- the menu category, see tabGroups.lua
 M.order = 20
 
 local texts, slotInfo = partInfo.partsTab, partInfo.engine
@@ -75,6 +76,7 @@ function M.draw(state)
   end
 
   slots = exhaustOption.addTo(slots) -- with the straight pipe
+  slots = simpleTune_boostKits.addTo(slots) -- with the turbo and supercharger kits
   drawOutput(state.info)
   if #slots == 0 then
     widgets.mutedText("The game has no other parts for this engine.")
@@ -89,10 +91,15 @@ function M.draw(state)
   widgets.info(texts.restore)
   drawLastChange()
   widgets.mutedText(canHaveBoost(slots) and "Choosing a part rebuilds the car on the spot."
-    or "Choosing a part rebuilds the car on the spot. No turbo or supercharger is made for this engine.")
+    or "Choosing a part rebuilds the car on the spot. No turbo or supercharger is made for this engine, but the two kits fit any.")
   drawWarnings(state, slots)
   local slot, option = slotTable.draw("simpleTuneParts", slots, getInfo)
-  if slot then exhaustOption.pick(slot, option) end
+  if not slot then return end
+  if simpleTune_boostKits.isKitRow(slot) then
+    simpleTune_boostKits.pick(slot, option)
+  else
+    exhaustOption.pick(slot, option)
+  end
 end
 
 return M

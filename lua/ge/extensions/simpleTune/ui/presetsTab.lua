@@ -10,6 +10,7 @@ local widgets = require("simpleTune/ui/widgets")
 
 M.id = "presets"
 M.title = "Presets"
+M.group = "presets" -- the menu category, see tabGroups.lua
 M.order = 40
 
 local nameLength = 48

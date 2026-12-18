@@ -1,5 +1,5 @@
 -- SimpleTune: the menu on the left side of the window.
--- Responsibility: the title, one entry per tab and the rev gauge.
+-- Responsibility: the title, one entry per category and the rev gauge.
 
 local M = {}
 
@@ -65,7 +65,7 @@ local function drawGauge(rpm, maxRPM, scale)
   shapes.text(drawList, x - im.CalcTextSize("RPM").x / 2, y + radius * 0.55, "muted", "RPM")
 end
 
--- tabs: the tabs that can be shown. Returns the id of the tab the player clicked, if any.
+-- tabs: the categories to list, each {id, title}. Returns the id of the one the player clicked, if any.
 function M.draw(tabs, activeId, state)
   local scale, clickedId = theme.scale(), nil
   size.x, size.y = width * scale, 0

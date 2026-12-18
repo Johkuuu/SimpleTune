@@ -24,12 +24,14 @@ end
 
 -- Bodywork, nodes and gearboxes are dropped. They are not needed here, and some of
 -- them expect variables that only exist in the donor's own car.
-local function keepEngineSections(root, journal)
+-- extraSection: one more section to keep, for a part that leaves the link to its engine.
+local function keepEngineSections(root, journal, extraSection)
   local parts = {root}
   for _, entry in ipairs(journal) do table.insert(parts, entry[2]) end
 
   local wanted = {}
   for _, name in ipairs(structuralSections) do wanted[name] = true end
+  if extraSection then wanted[extraSection] = true end
   for _, part in ipairs(parts) do
     for _, key in ipairs(linkedKeys) do
       local name = type(part.mainEngine) == "table" and part.mainEngine[key]
@@ -54,18 +56,33 @@ local function loadParts(folder, partName, choices)
   return ioCtx, config, slotSystem.findParts(ioCtx, config)
 end
 
--- Raises an error if the engine can't be built. Returns:
---   engine:   the finished "mainEngine" section
---   sections: engine key -> the section it refers to (only those that exist)
-function M.resolve(folder, partName, choices)
+-- The part with its default sub-parts and variables, merged into one table.
+local function build(folder, partName, choices, extraSection)
   -- Same steps, in the same order, as loadJbeam in the game's jbeam/loader.lua
   local ioCtx, config, root, journal, componentJournal = loadParts(folder, partName, choices)
-  keepEngineSections(root, journal)
+  keepEngineSections(root, journal, extraSection)
   local vars = variables.getAllVariables(root, journal, config)
   variables.processComponents(root, componentJournal, config, vars)
   variables.processParts(root, journal, config, vars)
   slotSystem.unifyPartJournal(ioCtx, journal)
+  return root
+end
 
+-- For a part that is no engine but brings one of the linked sections, for example a
+-- turbo. key: "turbocharger" or "supercharger". Raises an error if it has none.
+function M.resolveSection(folder, partName, key)
+  local root = build(folder, partName, nil, key)
+  local name = type(root.mainEngine) == "table" and root.mainEngine[key] or key
+  local section = root[name]
+  if type(section) ~= "table" then error("part " .. folder .. "/" .. partName .. " has no " .. key) end
+  return section
+end
+
+-- Raises an error if the engine can't be built. Returns:
+--   engine:   the finished "mainEngine" section
+--   sections: engine key -> the section it refers to (only those that exist)
+function M.resolve(folder, partName, choices)
+  local root = build(folder, partName, choices)
   local engine = root.mainEngine
   if type(engine) ~= "table" or not engine.torque or not engine.maxRPM then
     error("part " .. folder .. "/" .. partName .. " is not a usable engine")

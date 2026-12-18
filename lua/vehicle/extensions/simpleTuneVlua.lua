@@ -7,6 +7,7 @@ local M = {}
 local logTag = "simpleTune"
 local body = require("simpleTune/body")
 local chassis = require("simpleTune/chassis")
+local driveDevices = require("simpleTune/driveDevices")
 local tires = require("simpleTune/tires")
 local combustionTuning = require("simpleTune/tuning")
 local electricTuning = require("simpleTune/electricTuning")
@@ -38,6 +39,13 @@ local function isFitted(forcedInduction)
   return forcedInduction ~= nil and forcedInduction.isExisting == true
 end
 
+-- nil if the drivetrain can't be read. The parts menu then lists everything.
+local function readDevices()
+  local ok, devices = pcall(driveDevices.read)
+  if ok then return devices end
+  log("W", logTag, "Could not read the drivetrain devices: " .. tostring(devices))
+end
+
 local function collectInfo()
   local engine = findEngine()
   if not engine then return {hasEngine = false} end
@@ -53,7 +61,8 @@ local function collectInfo()
     stock = tuning.getStockInfo(), -- nil if the engine can't be tuned
     tires = tires.getInfo(), -- nil if they could not be read
     chassis = chassis.getInfo(),
-    body = body.getInfo()
+    body = body.getInfo(),
+    devices = readDevices() -- see driveDevices.lua
   }
 end
 

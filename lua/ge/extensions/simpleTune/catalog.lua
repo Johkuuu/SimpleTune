@@ -5,6 +5,7 @@ local M = {}
 
 M.dependencies = {"core_jobsystem"}
 
+local boostGain = require("simpleTune/index/boostGain")
 local cache = require("simpleTune/index/cache")
 local names = require("simpleTune/names")
 local scanner = require("simpleTune/index/scanner")
@@ -70,6 +71,7 @@ local function scanJob(job)
   local timer = hptimer()
   local ok, err = pcall(function()
     local newIndex = scanner.scan(job, function(value) progress = value end)
+    boostGain.addTo(newIndex.parts, job) -- kept in the cache with the rest
     cache.save(newIndex)
     useIndex(newIndex, string.format("scanned in %.1f s", timer:stop() / 1000))
   end)
@@ -112,6 +114,14 @@ M.ensureLoaded = ensureLoaded
 M.getStatus = getStatus
 M.getEngines = function() return index and index.engines or {} end
 M.findEngine = findEngine
+-- kind: "turbocharger" or "supercharger". Every whole one in the game, sorted by vehicle.
+M.getBoostUnits = function(kind)
+  local units = {}
+  for _, part in ipairs(index and index.parts or {}) do
+    if part.category == kind and part.isWholeUnit then table.insert(units, part) end
+  end
+  return units
+end
 M.getPartCategory = function(folder, partName) return partCategories[folder .. "/" .. partName] end
 
 return M

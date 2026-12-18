@@ -1,17 +1,160 @@
 -- SimpleTune: drivetrain parts of the current vehicle: gearbox, transfer case,
 -- differentials and similar. They always come from the car itself.
+--
+-- Parts that follow another part are kept in step with it. A differential that gets
+-- no drive, for example the front one behind a rear-wheel-drive transfer case, is
+-- taken out and not listed. When it gets drive again it is listed and fitted with
+-- the part that matches the car's other differential.
 
 local M = {}
 
 M.dependencies = {"simpleTune_bridge"}
 
+local carParts = require("simpleTune/parts/carParts")
+local counterpart = require("simpleTune/drivetrain/counterpart")
+local driveCheck = require("simpleTune/drivetrain/driveCheck")
 local group = require("simpleTune/parts/partGroup").new("drivetrain")
 
-M.onSimpleTuneEngineReady = group.invalidate
+local logTag = "simpleTune"
 
+local shown -- {slots = the list it was made from, devices, list, hiddenLabels}
+-- Set when the player fits a part: {vehicleId, rounds, noDrive, known, done}, the last three slot path -> true.
+local pending
+
+local maxRounds = 3 -- a differential first, then the final drive inside it
+local matched = {differential = true, finalDrive = true} -- kept the same as on the other axle
+
+-- ioCtx and the car's devices, nil if the car hasn't reported them (yet).
+local function getDrive()
+  local state = simpleTune_bridge.getState()
+  local devices = state.info and state.info.devices
+  if not state.vehicleId or type(devices) ~= "table" then return nil end
+  local ok, ioCtx = pcall(carParts.getIoCtx, state.vehicleId)
+  return ok and ioCtx or nil, devices
+end
+
+local function hasDrive(ioCtx, devices, slot)
+  local ok, result = pcall(driveCheck.hasDrive, ioCtx, devices, slot)
+  return not ok or result -- when in doubt the slot stays
+end
+
+-- The slots the player can do something with, and the labels of those left out.
+local function getShown()
+  local slots = group.getSlots()
+  if not slots then return nil end
+  local ioCtx, devices = getDrive()
+  if shown and shown.slots == slots and shown.devices == devices then return shown end
+  shown = {slots = slots, devices = devices, list = {}, hiddenLabels = {}}
+  for _, slot in ipairs(slots) do
+    if not ioCtx or hasDrive(ioCtx, devices, slot) then
+      table.insert(shown.list, slot)
+    else
+      table.insert(shown.hiddenLabels, slot.label)
+    end
+  end
+  return shown
+end
+
+local function findOption(slot, partName)
+  for _, option in ipairs(slot.options) do
+    if option.part == partName then return option end
+  end
+end
+
+-- The part of the same kind on an axle that had drive all along, as the model.
+local function findModel(slots, before, slot)
+  for _, other in ipairs(slots) do
+    if other.category == slot.category and other.path ~= slot.path and other.chosen ~= ""
+      and before.known[other.path] and not before.noDrive[other.path] then
+      return other.chosen
+    end
+  end
+end
+
+-- The option that matches the other axle, nil if there is nothing (better) to fit.
+local function findMatch(ioCtx, devices, slots, before, slot)
+  local model = findModel(slots, before, slot)
+  if not model then return nil end
+  local function isUsable(option) return driveCheck.wouldBeDriven(ioCtx, devices, option.part) ~= false end
+  local find = slot.category == "differential" and counterpart.find or counterpart.findSame
+  local option = find(ioCtx, slot.options, model, isUsable)
+  return option and option.part ~= slot.chosen and option or nil
+end
+
+-- What has to change now that the car is rebuilt with the part the player picked.
+local function findFollowUps(before)
+  local slots = group.getSlots()
+  local ioCtx, devices = getDrive()
+  local fits = {}
+  if not slots or not ioCtx then return fits end
+  for _, slot in ipairs(slots) do
+    local drive = driveCheck.hasDrive(ioCtx, devices, slot)
+    local none = findOption(slot, "")
+    local isBack = before.noDrive[slot.path] or not before.known[slot.path]
+    if not drive and slot.chosen ~= "" and none then
+      table.insert(fits, {slot = slot, option = none}) -- it does nothing anymore
+    elseif drive and isBack and matched[slot.category] and not before.done[slot.path] then
+      -- A differential comes back empty, its final drive with the default ratio.
+      local option = (slot.chosen == "" or slot.category ~= "differential") and findMatch(ioCtx, devices, slots, before, slot)
+      if option then
+        table.insert(fits, {slot = slot, option = option})
+        before.done[slot.path] = true
+      end
+    end
+  end
+  return fits
+end
+
+-- Remembers which slots had no drive, to tell afterwards which ones got it back.
+local function rememberDrive()
+  local state = simpleTune_bridge.getState()
+  local ioCtx, devices = getDrive()
+  pending = nil
+  if not ioCtx then return end
+  pending = {vehicleId = state.vehicleId, rounds = 0, noDrive = {}, known = {}, done = {}}
+  for _, slot in ipairs(group.getSlots() or {}) do
+    pending.known[slot.path] = true
+    if not hasDrive(ioCtx, devices, slot) then pending.noDrive[slot.path] = true end
+  end
+end
+
+function M.fit(slot, option)
+  rememberDrive()
+  group.fit(slot, option)
+end
+
+function M.onSimpleTuneEngineReady(vehicleId)
+  group.invalidate()
+  shown = nil
+  local before = pending
+  pending = nil
+  if not before or before.vehicleId ~= vehicleId then return end
+  local ok, fits = pcall(findFollowUps, before)
+  if not ok then
+    log("E", logTag, "Could not match the drivetrain parts: " .. tostring(fits))
+  elseif #fits > 0 then
+    before.rounds = before.rounds + 1
+    if before.rounds < maxRounds then pending = before end -- a fitted part can bring new slots
+    group.fitAll("Matching the drivetrain parts to the new one", fits)
+  end
+end
+
+-- Every drivetrain slot, for saved builds. Nil if they could not be read.
 M.getSlots = group.getSlots
+
+-- The slots for the menu, nil if they could not be read.
+function M.getShownSlots()
+  local view = getShown()
+  return view and view.list
+end
+
+-- Labels of the slots that are left out of the menu because they get no drive.
+function M.getHiddenLabels()
+  local view = getShown()
+  return view and view.hiddenLabels or {}
+end
+
 M.hasChanges = group.hasChanges
-M.fit = group.fit
 M.restoreOriginals = group.restoreOriginals
 
 return M

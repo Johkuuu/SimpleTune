@@ -32,7 +32,32 @@ M.engine = {
   },
   cooling = part("Keeps the engine from overheating under hard use.", "Adds no power."),
   oilpan = part("Keeps the engine oiled in hard corners and on steep slopes.", "Adds no power."),
-  nitrous = part("A short power boost from a bottle, used with the game's nitrous key.", "Fit the system first, then a bottle.")
+  nitrous = part("A short power boost from a bottle, used with the game's nitrous key.", "Fit the system first, then a bottle."),
+  turboKit = {
+    text = "A custom exhaust manifold that takes any turbo in the game, on any engine.", tag = "rebuild",
+    points = {
+      {"Choice", "Every whole turbo of every official car, from the smallest power gain at the top to the biggest at the bottom."},
+      {"Fit", "The turbo keeps its own size, boost and sound. Its map is stretched to this engine's rev range, so a truck turbo "
+        .. "on a small engine comes in late."},
+      {"Compound", "Works together with the Belt Supercharger Kit, or with a supercharger the engine has itself."},
+      {"Strength", "An engine built without boost can break from the extra torque. Fit stronger internals or turn on "
+        .. "Indestructible engine in Quick Tune."}
+    },
+    note = "The order is an estimate. Made up by SimpleTune: no such manifold exists in the game, the car looks the same, and engine size plays no part. "
+      .. "It takes the place of a turbo the engine has itself. A turbo whose boost is set by its own car's computer gets a middling boost."
+  },
+  superchargerKit = {
+    text = "A custom bracket and belt drive that takes any supercharger in the game, on any engine.", tag = "rebuild",
+    points = {
+      {"Choice", "Every supercharger of every official car, from the smallest power gain at the top to the biggest at the bottom."},
+      {"Fit", "The supercharger keeps its own pulley ratio, so an engine that revs higher than the one it was made for gets more boost."},
+      {"Compound", "Works together with the Custom Turbo Manifold, or with a turbo the engine has itself."},
+      {"Strength", "An engine built without boost can break from the extra torque. Fit stronger internals or turn on "
+        .. "Indestructible engine in Quick Tune."}
+    },
+    note = "The order is an estimate. Made up by SimpleTune: no such kit exists in the game and the car looks the same. "
+      .. "It takes the place of a supercharger the engine has itself."
+  }
 }
 
 M.drivetrain = {

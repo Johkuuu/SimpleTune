@@ -10,6 +10,7 @@ local widgets = require("simpleTune/ui/widgets")
 
 M.id = "engine"
 M.title = "Engine Swap"
+M.group = "engine" -- the menu category, see tabGroups.lua
 M.order = 10
 
 local kwToHp = 1.35962

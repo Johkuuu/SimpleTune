@@ -262,7 +262,7 @@ M.liveData = {
       {"Boost:", "Turbo and supercharger pressure together. Only shown when one is fitted."},
       {"Throttle:", "How far the engine's throttle is open, including what the idle control adds."},
       {"Engine load:", "How hard the engine works, from 0 to 100 %, as the game calculates it."}},
-    note = "Power is calculated from torque and revs, the way the game does it, not measured at the wheels. Revving in neutral shows little power, because nothing holds the engine back."},
+    note = "Power is calculated from torque and revs, the way the game does it, not measured at the wheels. Revving in neutral shows little power, because nothing holds the engine back, and it goes below zero while the engine brakes."},
   motors = {title = "Motors",
     text = "What the electric motors do right now, read from the game's own simulation ten times per second.",
     points = {

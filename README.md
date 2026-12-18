@@ -4,7 +4,7 @@
 
 A BeamNG.drive mod for engine swaps and simple tuning, in one in-game window (F4).
 
-**Version 1.0.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
+**Version 1.1.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
 
 ## Read this first: how this mod was made
 
@@ -40,7 +40,7 @@ Aero. Drivetrain, Live Data, Presets and Settings are one page each.
 |---|---|
 | Engine Swap | Put any of the game's combustion engines into any car with a combustion engine. The game's vehicles are scanned once and cached (155 engines on 0.41). |
 | Parts & Boost | Fit the engine parts the game offers for that engine (turbo, supercharger, intake, ECU, internals, exhaust, radiator, oil pan, nitrous). Adds a Straight Pipe exhaust option, a Custom Turbo Manifold that takes any turbo in the game and a Belt Supercharger Kit that takes any supercharger. Both kits fit any combustion engine and can be used together (compound charging). |
-| Drivetrain | Fit the car's own gearboxes, differentials and final drives. A gearing slider, and on cars with two motors a front/rear power split. On electric cars also the motors. A differential that gets no drive (for example the front one behind a rear-wheel-drive transfer case) is removed and hidden, and fitted again to match the other one when it gets drive back. |
+| Drivetrain | Fit the car's own gearboxes, differentials and final drives. A swap gearbox, the ZF 8HP70 8-speed automatic, can replace the car's gearbox on combustion cars. A gearing slider, and on cars with two motors a front/rear power split. On electric cars also the motors. A differential that gets no drive (for example the front one behind a rear-wheel-drive transfer case) is removed and hidden, and fitted again to match the other one when it gets drive back. |
 | Tires & Grip | Tire type, wheels and tires, plus grip and pressure sliders. |
 | Suspension & Brakes | Stiffness, damping, sway bar and ride height per axle, brake force, brake balance, handbrake, presets (Comfort, Sport, Track, Drift, Off-road), and the car's own suspension and brake parts. |
 | Steering | The game's own wheel alignment settings (toe, camber, caster and so on) within the game's limits, and the car's own steering parts. |
@@ -99,6 +99,21 @@ AI model chose, and they are stated here so nobody mistakes them for data.
 - **Engine swaps.** The engine's data is replaced in memory when the car is built.
   The engine's weight and looks do not change: the car keeps its original engine
   model and mass. Cooling and gearing are adapted with simple rules.
+- **ZF 8HP70 swap gearbox.** The game has no such part: the car's own gearbox data
+  is replaced in memory with an 8-speed automatic and a torque converter, and SimpleTune's
+  own control code shifts it. The car's looks, weight and sound do not change. Taken
+  from published data: the eight ratios and reverse (4.714 to 0.667, -3.317), the 700 Nm
+  rating, shift times of about 0.2 s, about 0.1 s of clutch fill, the direct multi-gear
+  downshifts (for example 8 to 4 to 2), the converter's 1.8 torque multiplication and
+  the lock-up speeds by pedal. Not public, so estimated by the model: the whole shift
+  map (at which speed and pedal it shifts in D and S), the converter's stall speed, how
+  much engine torque is taken away in a shift, the throttle blip, how long a gear is
+  held after a quick lift, in corners and after braking. Full-pedal upshift points are
+  worked out from the fitted engine's torque curve. Left out: the real gearbox's
+  neutral-at-standstill function, its learning of the driver over time, hill detection,
+  temperature programs and any torque limit: above 700 Nm the tab only shows a note.
+  The feel was tuned from the game's log and from Johku's driving on one car, not
+  against a real 8HP car.
 - **Suspension sliders.** They scale the car's springs, dampers and sway bars. The
   height in centimetres is approximate.
 - **Body weight and balance.** Only part of the car's weight can be removed or moved
@@ -120,6 +135,12 @@ AI model chose, and they are stated here so nobody mistakes them for data.
   Steering tab was tested on seven vehicles. Every turbo and supercharger was checked
   for being readable (248 units), but only a few were fitted and run, on the ETK 800
   with its own engine and a swapped V8.
+- The ZF 8HP70 swap gearbox was tuned on one car, the ETK 800 with its 4.4 V8 and
+  automatic gearbox, which Johku drove on a track in the game's realistic gearbox
+  mode. Fitting it to a car with a manual gearbox and to one with a dual-clutch
+  gearbox (both ETK 800), the arcade gearbox mode, going back to the car's own gearbox
+  and saved builds were each checked once with a short straight-line drive. No other
+  car model was tried.
 - Combustion engines cannot be swapped into electric cars or the other way round.
 - A build saved on one car model only carries the engine, its parts and the engine
   tune to another model.

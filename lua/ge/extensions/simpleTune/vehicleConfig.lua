@@ -4,6 +4,7 @@
 -- Entry: engine = {id, folder, part, name, parts = {slot path -> part name}},
 --        kits = {turbocharger = {id, folder, part, name}, supercharger = ...} (see boostKits.lua)
 --        originalParts = {slot path -> slot} (see parts/originals.lua)
+--        gearbox = {id}, the swap gearbox (see swapper.lua), nil for the car's own
 
 local M = {}
 
@@ -38,6 +39,7 @@ end
 function M.clean(entry)
   if type(entry) ~= "table" then return {} end
   local clean = {engine = cleanPart(entry.engine, true)}
+  if type(entry.gearbox) == "table" and type(entry.gearbox.id) == "string" then clean.gearbox = {id = entry.gearbox.id} end
   if type(entry.kits) == "table" then
     clean.kits = {}
     for kind, kit in pairs(entry.kits) do

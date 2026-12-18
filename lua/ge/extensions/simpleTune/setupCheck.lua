@@ -50,6 +50,7 @@ local function cleanBuild(build)
   build.carParts = textMap(build.carParts) or {}
   build.isElectric = build.isElectric == true or nil
   build.kits = cleanKits(build.kits)
+  build.gearbox = type(build.gearbox) == "table" and isText(build.gearbox.id) and {id = build.gearbox.id} or nil
   for _, name in ipairs(sections) do
     if type(build[name]) ~= "table" then build[name] = nil end
   end

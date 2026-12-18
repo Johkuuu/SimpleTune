@@ -55,24 +55,27 @@ function M.new(groupId)
   function group.getSlots() return getView().slots end -- nil if they could not be read
   function group.hasChanges() return getView().hasChanges == true end
 
-  -- fits: list of {slot, option} from getSlots()
-  function group.fitAll(name, fits)
+  -- fits: list of {slot, option} from getSlots(). editEntry(entry), optional, changes
+  -- the mod's config entry in the same rebuild, e.g. to take out the swap gearbox.
+  function group.fitAll(name, fits, editEntry)
     rebuild(name, function(vehicleId, entry, tree)
       for _, fit in ipairs(fits) do carParts.fit(vehicleId, entry, tree, fit.slot.path, fit.option.part) end
+      if editEntry then editEntry(entry) end
     end)
   end
 
-  function group.fit(slot, option)
-    group.fitAll("Fitting: " .. slot.label .. " - " .. option.name, {{slot = slot, option = option}})
+  function group.fit(slot, option, editEntry)
+    group.fitAll("Fitting: " .. slot.label .. " - " .. option.name, {{slot = slot, option = option}}, editEntry)
   end
 
-  function group.restoreOriginals()
+  function group.restoreOriginals(editEntry)
     local slots = getView().slots
     rebuild("Restoring the original parts (" .. groupId .. ")", function(vehicleId, entry, tree)
       local own, others = carParts.splitOriginals(vehicleId, entry, tree, groupId)
       originals.restoreAll(own, tree)
       originals.restoreAll(carParts.findNestedOriginals(entry, slots), tree)
       entry.originalParts = others
+      if editEntry then editEntry(entry) end
     end)
   end
 

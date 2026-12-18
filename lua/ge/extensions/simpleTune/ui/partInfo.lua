@@ -70,7 +70,22 @@ M.drivetrain = {
   finalDrive = part("The last gear before the wheels. A higher number accelerates faster, a lower number gives more top speed.",
     "The front and rear one have to match on an all-wheel drive car."),
   clutch = part("Connects the engine to a manual gearbox. A lighter flywheel lets the engine rev up faster."),
-  converter = part("Connects the engine to an automatic gearbox. A high stall one launches harder.")
+  converter = part("Connects the engine to an automatic gearbox. A high stall one launches harder."),
+  -- The gearbox row while the swap gearbox is fitted.
+  swapGearbox = {
+    text = "The ZF 8HP70 eight-speed automatic, the 8HP most used in engine swaps. It is also offered here for every car "
+      .. "with a combustion engine.", tag = "rebuild",
+    points = {
+      {"Gears", "4.71, 3.14, 2.11, 1.67, 1.29, 1.00, 0.84, 0.67 and reverse 3.32, the real ratios. The car keeps its own final drive."},
+      {"D", "Shifts up early when driven gently and late at full throttle. Flooring it jumps down several gears at once."},
+      {"S", "Holds the revs higher, shifts faster, holds the gear in corners and blips the throttle on downshifts."},
+      {"M", "Shift up and down yourself. It still shifts up at the rev limit and down near idle, as the real one does."},
+      {"Converter", "Locks up soon after pulling away, so it drives almost like a clutch."}
+    },
+    note = "Made up by SimpleTune: the game has no such part, so the car looks and weighs the same. The ratios, shift times "
+      .. "and lock-up speeds come from ZF and published calibration data; the shift points are worked out for the engine "
+      .. "it sits behind."
+  }
 }
 
 M.tires = {

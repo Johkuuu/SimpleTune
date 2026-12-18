@@ -8,6 +8,7 @@ local readiness = require("simpleTune/ui/readiness")
 local slotTable = require("simpleTune/ui/slotTable")
 local infoTexts = require("simpleTune/ui/infoTexts")
 local partInfo = require("simpleTune/ui/partInfo").drivetrain
+local gearboxOption = require("simpleTune/drivetrain/gearboxOption")
 local widgets = require("simpleTune/ui/widgets")
 local theme = require("simpleTune/ui/theme")
 
@@ -84,14 +85,19 @@ end
 
 local hiddenFor, hiddenText -- the text is made once per list
 
+local function getPartInfo(slot)
+  if slot.category == "gearbox" and gearboxOption.isFitted() then return partInfo.swapGearbox end
+  return partInfo[slot.category]
+end
+
 local function drawParts(slots)
   widgets.section("PARTS", common.parts)
   if #slots == 0 then
     widgets.mutedText("The game has no other drivetrain parts for this vehicle.")
     return
   end
-  if widgets.button("Restore original drivetrain", simpleTune_drivetrain.hasChanges()) then
-    simpleTune_drivetrain.restoreOriginals()
+  if widgets.button("Restore original drivetrain", simpleTune_drivetrain.hasChanges() or gearboxOption.isFitted()) then
+    simpleTune_drivetrain.restoreOriginals(gearboxOption.clearEdit)
     return
   end
   widgets.info(common.restoreParts, "Restore original drivetrain")
@@ -102,8 +108,12 @@ local function drawParts(slots)
     if hidden ~= hiddenFor then hiddenFor, hiddenText = hidden, "Not listed, as it gets no drive with these parts: " .. table.concat(hidden, ", ") end
     widgets.mutedText(hiddenText)
   end
-  local slot, option = slotTable.draw("simpleTuneDrivetrain", slots, function(slot) return partInfo[slot.category] end)
-  if slot then simpleTune_drivetrain.fit(slot, option) end
+  local slot, option = slotTable.draw("simpleTuneDrivetrain", slots, getPartInfo)
+  if slot then gearboxOption.pick(slot, option) end
+  local note, isError = gearboxOption.getNote()
+  if note then
+    if isError then widgets.errorText(note) else widgets.mutedText(note) end
+  end
 end
 
 function M.draw(state)
@@ -118,7 +128,7 @@ function M.draw(state)
     drawWarnings(driveline)
     drawSliders(state)
   end
-  local slots = simpleTune_drivetrain.getShownSlots()
+  local slots = gearboxOption.addTo(simpleTune_drivetrain.getShownSlots()) -- with the swap gearbox
   if slots then
     drawParts(slots)
   else

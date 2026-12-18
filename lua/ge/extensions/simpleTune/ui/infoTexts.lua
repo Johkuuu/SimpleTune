@@ -29,7 +29,7 @@ M.quickTune = {
   presets = {title = "Power presets", tag = "live",
     text = "One click sets the Power slider.",
     points = {
-      {"Stock:", "Undoes everything on this tab: power, rev limit, limiter, boost and protection."},
+      {"Stock:", "Undoes everything on this tab: power, rev limit, limiter drop, boost and protection."},
       {"Street:", "125 %. Noticeably faster, and most engines survive it."},
       {"Track:", "160 %. Stock engines often break under the extra torque."},
       {"Insane:", "250 %. Needs strong parts or the Indestructible switch."}}},
@@ -46,13 +46,12 @@ M.quickTune = {
     points = {
       {"Higher:", "Lets you stay in a gear longer. It only helps if the engine still makes power up there."},
       {"Risk:", "Revs beyond what the engine was built for damage it. A warning appears when the limit is set too high."}}},
-  limiter = {title = "Limiter style", tag = "live",
-    text = "How the engine behaves when it reaches the rev limit.",
+  revDrop = {title = "Limiter drop", tag = "live",
+    text = "How far the revs fall after the limiter cuts the power, before the power comes back. The slider starts at the engine's own value and moves in steps of 10 RPM.",
     points = {
-      {"Stock:", "The engine's own limiter."},
-      {"Soft:", "The power fades out smoothly just at the limit."},
-      {"Hard:", "The power is cut until the revs have dropped a little, so the engine bounces on the limit."},
-      {"Pop & Bang:", "Cuts the ignition in short bursts, with bangs and flames from the exhaust."}}},
+      {"0 RPM:", "The power returns as soon as the revs are back under the limit, so the engine holds the limit with a fast buzz."},
+      {"Higher:", "The revs fall further on every cut, so the engine bounces on the limit slower and harder."}},
+    note = "Engines whose own limiter fades the power out smoothly show 0 RPM. Moving the slider replaces the engine's own limiter with a simple cut-and-drop one."},
   turbo = {title = "Turbo boost", tag = "live",
     text = "The pressure the turbo may build before its wastegate opens. More boost means more torque where the turbo is working.",
     points = {

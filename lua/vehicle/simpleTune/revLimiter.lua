@@ -1,17 +1,11 @@
 -- SimpleTune (vehicle side): rev limiter.
--- Responsibility: where the limiter cuts in and how the cut feels and sounds.
+-- Responsibility: where the limiter cuts in and how far the revs drop before the
+-- power comes back.
 
 local M = {}
 
 local min, max = math.min, math.max
 local rpmToAV = math.pi / 30
-
-local softRange = 0.02     -- soft cut: power fades out over this share of the limit
-local hardDrop = 0.03      -- hard cut: revs fall by this share before power returns
-local popCutTime = 0.12    -- pop & bang: seconds without ignition per cut
-local popMaxDrop = 0.08
-local popInstantFire = 1.2 -- exhaust bangs; the game's race engines use about the same
-local popSustainedFire = 1.5
 
 -- A dual-clutch gearbox opens its clutch 5% above the limit, so a soft stock
 -- limiter must not let the engine get that far.
@@ -22,60 +16,43 @@ local savedFields = {"maxRPM", "maxAV", "revLimiterRPM", "revLimiterAV", "applyR
 
 local engine
 local stock
-local popTimer = 0
+local stockDropRPM = 0
+local dropAV = 0
 
-local function getLimitAV(device)
-  return min(device.revLimiterAV, device.tempRevLimiterAV)
-end
-
--- Gearbox logic and sounds watch these two fields.
-local function markActive(device)
-  device.revLimiterActive = true
-  device.revLimiterWasActiveTimer = 0
-end
-
--- These replace the engine's applyRevLimiter and return the throttle to use.
-local cutStyles = {
-  soft = function(device, engineAV, throttle)
-    local limitAV = getLimitAV(device)
-    if engineAV <= limitAV then return throttle end
-    return throttle * max(1 - (engineAV - limitAV) / (limitAV * softRange), 0)
-  end,
-
-  hard = function(device, engineAV, throttle)
-    local limitAV = getLimitAV(device)
-    if engineAV > limitAV or (device.revLimiterActive and engineAV > limitAV * (1 - hardDrop)) then
-      markActive(device)
-      return 0
-    end
-    device.revLimiterActive = false
-    return throttle
-  end,
-
-  pop = function(device, engineAV, throttle, dt)
-    local limitAV = getLimitAV(device)
-    popTimer = max(popTimer - dt, 0)
-    if engineAV > limitAV and popTimer <= 0 then
-      popTimer = popCutTime
-      device:cutIgnition(popCutTime)
-    end
-    if popTimer > 0 and engineAV > limitAV * (1 - popMaxDrop) then
-      markActive(device)
-      return 0
-    end
-    device.revLimiterActive = false
-    return throttle
+-- Works like the game's own "rpmDrop" limiter (combustionEngine.lua), with our drop.
+-- It replaces the engine's applyRevLimiter and returns the throttle to use.
+local function cutWithDrop(device, engineAV, throttle)
+  local limitAV = min(device.revLimiterAV, device.tempRevLimiterAV)
+  if device.revLimiterActive or engineAV > limitAV then
+    device.revLimiterActive = engineAV > limitAV - dropAV -- gearbox logic and sounds watch this
+    device.revLimiterWasActiveTimer = 0
+    return 0
   end
-}
+  return throttle
+end
+
+-- The engine's own drop: "rpmDrop" and "timeBased" limiters have one, "soft" ones and
+-- engines without a limiter don't.
+local function readStockDrop(device)
+  if not device.hasRevLimiter then return 0 end
+  local av = device.revLimiterType == "rpmDrop" and device.revLimiterAVDrop
+    or device.revLimiterType == "timeBased" and device.revLimiterMaxAVDrop
+  return max(tonumber(av) or 0, 0) / rpmToAV
+end
 
 function M.init(device)
   engine = device
   stock = {}
   for _, field in ipairs(savedFields) do stock[field] = device[field] end
+  stockDropRPM = readStockDrop(device)
 end
 
 function M.getStockLimit()
   return stock.maxRPM
+end
+
+function M.getStockDrop()
+  return stockDropRPM
 end
 
 local function moveLimit(limitRPM)
@@ -88,20 +65,18 @@ local function moveLimit(limitRPM)
   end
 end
 
--- limitRPM: nil for the stock limit. cutStyle: "stock", "soft", "hard" or "pop".
-function M.apply(limitRPM, cutStyle)
+-- limitRPM: nil for the stock limit. dropRPM: nil for the engine's own limiter.
+function M.apply(limitRPM, dropRPM)
   for _, field in ipairs(savedFields) do engine[field] = stock[field] end
   engine.revLimiterActive = false
 
   local isMoved = limitRPM ~= nil and limitRPM ~= stock.maxRPM
-  local style = cutStyles[cutStyle]
   -- Some engines have no limiter at all, but a chosen limit has to work anyway.
-  if not style and isMoved and not engine.hasRevLimiter then style = cutStyles.hard end
-  if isMoved or style then moveLimit(limitRPM or stock.maxRPM) end
-  if style then engine.applyRevLimiter = style end
-  if cutStyle == "pop" then
-    engine.instantAfterFireCoef = max(stock.instantAfterFireCoef or 0, popInstantFire)
-    engine.sustainedAfterFireCoef = max(stock.sustainedAfterFireCoef or 0, popSustainedFire)
+  local useDrop = dropRPM ~= nil or (isMoved and not engine.hasRevLimiter)
+  if isMoved or useDrop then moveLimit(limitRPM or stock.maxRPM) end
+  if useDrop then
+    dropAV = max(dropRPM or stockDropRPM, 0) * rpmToAV
+    engine.applyRevLimiter = cutWithDrop
   end
   if not engine.isTempRevLimiterActive then engine:resetTempRevLimiter() end
 end

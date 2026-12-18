@@ -5,7 +5,7 @@
 
 local M = {}
 
-local min, max, abs = math.min, math.max, math.abs
+local min, max = math.min, math.max
 local avToRPM = 30 / math.pi
 
 local engine, gearbox, params, smoother
@@ -13,7 +13,8 @@ local isLocked = false
 
 function M.init(engineDevice, gearboxDevice, paramTable)
   engine, gearbox, params = engineDevice, gearboxDevice, paramTable
-  smoother = newTemporalSmoothing(params.lockup.rateIn, params.lockup.rateOut)
+  -- The game's smoother takes the rate towards zero first, then the rate away from it.
+  smoother = newTemporalSmoothing(params.lockup.rateOut, params.lockup.rateIn)
   isLocked = false
   electrics.values.lockupClutchRatio = 0
 end
@@ -32,8 +33,14 @@ end
 local function target(mode, pedal, brake, isShifting)
   local p = params.lockup
   if gearbox.gearIndex < 1 or gearbox.mode ~= "drive" then return 0 end
-  if engine.outputAV1 < (engine.idleAV or 0) * 1.05 then return 0 end -- keep the engine running
-  local outRPM = abs(gearbox.outputAV1) * avToRPM
+  -- Keep the engine running: open when it gets near idle, and at once when the car
+  -- rolls against the gear (after a spin), which would turn the engine backwards.
+  local outRPM = (gearbox.outputAV1 or 0) * avToRPM
+  if outRPM <= 0 or engine.outputAV1 < (engine.idleAV or 0) * p.openIdle then
+    isLocked = false
+    smoother:set(0)
+    return 0
+  end
   if brake > 0.2 and outRPM < p.brakeOpenRPM then return 0 end
 
   if mode ~= "D" then pedal = min(pedal, p.sportPedal) end

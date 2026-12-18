@@ -22,8 +22,9 @@ local M = {}
 -- than one gear is made of these steps. Upshifts use the same pairs the other way.
 M.directDown = {[8] = {6, 4, 2}, [7] = {5, 1}, [6] = {4, 3}, [5] = {3, 1}, [4] = {2}, [3] = {1}}
 
--- Seconds from the shift command until the ratio starts to change (clutch fill). Estimate.
-M.fillTime = {D = 0.08, S = 0.05, M = 0.04}
+-- Seconds from the shift command until the ratio starts to change (clutch fill). About
+-- 0.1 s in stock calibrations [HPT]; the shorter S and M values are estimates.
+M.fillTime = {D = 0.1, S = 0.06, M = 0.05}
 
 -- Seconds the ratio change itself takes. D: from light to full pedal. The 0.33 s
 -- comfort value is the stock Chrysler target [HPT], 0.2 s the ZF figure [ZF][WIK].
@@ -73,7 +74,8 @@ M.lockup = {
   slipAmount = 0.6,      -- lock-up clutch share while slipping. Estimate.
   unlockShare = 0.8,     -- once locked, it opens again below this share of the slip speed
   sportPedal = 0.2,      -- S and M lock up as if the pedal were never above this
-  duringShift = {D = 0.5, S = 0.85, M = 0.85}, -- lock-up kept while the ratio changes
+  duringShift = {D = 0.8, S = 0.95, M = 0.95}, -- lock-up kept while the ratio changes: the 8HP shifts with the converter closed [ZF]
+  openIdle = 1.25,       -- opens below this times idle engine speed
   brakeOpenRPM = 600,    -- opens when braking below this output speed, so the engine can't stall
   rateIn = 4, rateOut = 10 -- per second
 }

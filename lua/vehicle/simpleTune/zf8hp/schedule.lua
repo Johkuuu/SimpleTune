@@ -20,9 +20,10 @@ function M.update(dt)
   bestShift.update(dt)
 end
 
--- Engine speed (rad/s) the gear gives at this output shaft speed.
+-- Engine speed (rad/s) the gear gives at this output shaft speed. Rolling against the
+-- gear (a spin, rolling back in D) counts as standing still.
 local function gearAV(gear, outAV)
-  return abs(outAV * (gearbox.gearRatios[gear] or 0))
+  return max(outAV * (gearbox.gearRatios[gear] or 0), 0)
 end
 M.gearAV = gearAV
 
@@ -99,7 +100,7 @@ local function upshiftAllowed(c)
   if c.brake > 0.05 then return false end
   -- Sitting on the rev limit, the gearbox shifts up whatever else holds the gear.
   if c.limitTime >= params.limitHold then return true end
-  if not c.slipUp or c.liftHold > 0 then return false end
+  if not c.slipUp or c.liftHold > 0 or c.pedalRising then return false end
   if abs(c.sideAccel) > params.corneringAccel[c.mode] then return false end -- holds the gear in a corner
   return c.timeInGear >= params.minGearTime[c.mode]
 end

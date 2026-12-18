@@ -66,7 +66,7 @@ local function moveLever(direction)
     if not gear then
       -- Out of M1 past the bottom only when nearly stopped, like the game's own automatics.
       if safety and (electrics.values.wheelspeed or 0) > 2 then return end
-    elseif direction < 0 and safety and schedule.wouldOverRev(gear, outputAV()) then
+    elseif direction < 0 and schedule.wouldOverRev(gear, outputAV()) then
       return -- the real gearbox refuses a downshift that would over-rev the engine
     end
   elseif to == "M1" then
@@ -186,7 +186,7 @@ local function init(jbeamData, sharedFunctionTable)
   schedule.init(engine, gearbox, params)
   shiftControl.init(engine, gearbox, params)
   lockup.init(engine, gearbox, params)
-  pedalSmoother = newTemporalSmoothing(8, 1.5)
+  pedalSmoother = newTemporalSmoothing(1.5, 8) -- the game's smoother: rate towards zero, rate away from it
   forwardPosition, manualGear, timeInGear, lastGear = "D", nil, 0, 0
   limitTime, liftHold, lastThrottle = 0, 0, 0
   M.currentGearIndex, M.throttle, M.brake = 0, 0, 0

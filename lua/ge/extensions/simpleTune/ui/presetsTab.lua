@@ -56,12 +56,14 @@ end
 -- Stock values are not saved, so only changed ones are listed.
 local function describeChassis(chassis)
   local parts = {}
-  for _, entry in ipairs({{"stiffness", "stiffness", "%.0f%%"}, {"height", "height", "%+.0f cm"}}) do
-    local front, rear = tonumber(chassis[entry[1] .. "Front"]), tonumber(chassis[entry[1] .. "Rear"])
-    if front or rear then
-      local stock = entry[1] == "height" and 0 or 1
-      table.insert(parts, string.format("%s " .. entry[3] .. " / " .. entry[3], entry[2], (front or stock) * 100, (rear or stock) * 100))
-    end
+  local front, rear = tonumber(chassis.stiffnessFront), tonumber(chassis.stiffnessRear)
+  if front or rear then
+    table.insert(parts, string.format("stiffness %.0f%% / %.0f%%", (front or 1) * 100, (rear or 1) * 100))
+  end
+  front, rear = tonumber(chassis.heightFront), tonumber(chassis.heightRear)
+  if front or rear then
+    local units = simpleTune_units
+    table.insert(parts, "height " .. units.text("length", front or 0, true) .. " / " .. units.text("length", rear or 0, true))
   end
   if tonumber(chassis.brakeForce) then table.insert(parts, string.format("brakes %.0f%%", chassis.brakeForce * 100)) end
   return #parts > 0 and table.concat(parts, ", ") or "changed"
@@ -71,7 +73,9 @@ local function describeBody(body)
   local parts = {}
   if tonumber(body.weight) then table.insert(parts, string.format("weight %.0f%%", body.weight * 100)) end
   local front, rear = tonumber(body.downforceFront) or 0, tonumber(body.downforceRear) or 0
-  if front + rear > 0 then table.insert(parts, string.format("downforce %.0f / %.0f kg", front, rear)) end
+  if front + rear > 0 then
+    table.insert(parts, "downforce " .. simpleTune_units.text("weight", front) .. " / " .. simpleTune_units.text("weight", rear))
+  end
   if tonumber(body.drag) then table.insert(parts, string.format("air resistance %.0f%%", body.drag * 100)) end
   return #parts > 0 and table.concat(parts, ", ") or "changed"
 end

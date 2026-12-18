@@ -56,7 +56,7 @@ local function drawSliders(ranges)
   settingSliders.drawAxleRow(tuner, ranges, "stiffness", "stiffness", percent, texts.stiffness, 100)
   settingSliders.drawAxleRow(tuner, ranges, "damping", "damping", percent, texts.damping, 100)
   settingSliders.drawAxleRow(tuner, ranges, "antiRoll", "sway bar", percent, texts.antiRoll, 100)
-  settingSliders.drawAxleRow(tuner, ranges, "height", "height", "%+.0f cm", texts.height, 100)
+  settingSliders.drawAxleRow(tuner, ranges, "height", "height", {unit = "length", signed = true}, texts.height)
   settingSliders.drawRow(tuner, ranges,
     {name = "brakeForce", label = "Brake force", display = percent, scale = 100, info = texts.brakeForce},
     {name = "brakeBias", label = "Front brakes", display = percent, scale = 100, info = texts.brakeBias})

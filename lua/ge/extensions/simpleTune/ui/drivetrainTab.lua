@@ -49,7 +49,7 @@ local function drawGearing(state, settings, ranges)
   if percent then simpleTune_tuner.change({gearing = math.floor(percent + 0.5) / 100}) end
 
   local maxRPM = state.result and state.result.maxRPM or state.info.maxRPM
-  local speed, unit = translateVelocity(state.info.stock.driveline.speedPerRPM * (settings.gearing or 1) * maxRPM, true)
+  local speed, unit = simpleTune_units.speed(state.info.stock.driveline.speedPerRPM * (settings.gearing or 1) * maxRPM)
   widgets.labelValue("Top gear reaches:", string.format("%.0f %s at %.0f RPM", speed, unit, maxRPM))
   widgets.info(texts.topSpeed)
 end

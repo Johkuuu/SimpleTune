@@ -35,7 +35,7 @@ local function drawOutput(info)
   widgets.labelValue("Output with these parts:", widgets.formatPeaks(stock))
   if stock.nitrousPower > 0.5 then
     im.SameLine()
-    im.TextUnformatted(string.format("(+%.0f hp with nitrous)", stock.nitrousPower))
+    im.TextUnformatted("(+" .. simpleTune_units.text("power", stock.nitrousPower) .. " with nitrous)")
   end
   widgets.info(texts.output)
 end
@@ -44,7 +44,7 @@ local function drawLastChange()
   local change = simpleTune_parts.getLastChange()
   if not change then return end
   im.SameLine()
-  widgets.labelValue("  Last change:", string.format("%+.0f hp", change.after - change.before))
+  widgets.labelValue("  Last change:", simpleTune_units.text("power", change.after - change.before, true))
   im.tooltip(change.name)
   widgets.info(texts.lastChange)
 end

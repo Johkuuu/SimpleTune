@@ -20,7 +20,7 @@ this repository, including this README, was written by an AI model:
   clicking through the window, reading values back from the game and reading the
   game's log. That covers whether a feature does what it was built to do. The author
   tested the features all along by playing: driving with them and telling the model
-  what felt or sounded wrong. That play testing was informal, not a test plan.
+  what felt wrong. That play testing was informal, not a test plan.
 - It was built over two days (17 and 18 December 2026) and tested on one PC, one
   game version, with no other mods installed.
 

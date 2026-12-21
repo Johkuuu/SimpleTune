@@ -157,8 +157,8 @@ M.suspension = {
   brakeForce = {title = "Brake force", tag = "live",
     text = "How hard all brakes work, from 50 to 200 %.",
     note = "The tires need enough grip to make use of it. With too much the wheels lock up."},
-  brakeBias = {title = "Front brakes", tag = "live",
-    text = "The front wheels' share of the braking. The rest goes to the rear.",
+  brakeBias = {title = "Brake balance", tag = "live",
+    text = "Splits the braking between the front and rear wheels. The slider shows the front's share, the rest goes to the rear: 60 % front means 40 % rear.",
     points = {
       {"More front:", "Stable when braking, but the front can lock up and slide straight on."},
       {"Less front:", "The car turns in under braking. With too little it spins."}}},

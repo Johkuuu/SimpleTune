@@ -56,7 +56,8 @@ local percent = "%.0f %%"
 local heightDisplay = {unit = "length", signed = true}
 local sliders = {
   brakeForce = {name = "brakeForce", label = "Brake force", display = percent, scale = 100, info = texts.brakeForce},
-  brakeBias = {name = "brakeBias", label = "Front brakes", display = percent, scale = 100, info = texts.brakeBias},
+  brakeBias = {name = "brakeBias", label = "Brake balance", display = "%.0f %% front", scale = 100,
+    info = texts.brakeBias},
   handbrake = {name = "handbrake", label = "Handbrake", display = percent, scale = 100, info = texts.handbrake}
 }
 

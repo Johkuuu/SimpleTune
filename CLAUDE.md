@@ -43,6 +43,9 @@ Two Lua worlds that share nothing but messages:
   with `git archive`. Only `lua/`, `scripts/`, `settings/` are shipped; everything
   else in the repo (README, CLAUDE.md, LICENSE, `art/`, `tools/`) stays out. Never
   rename the zip: the repository replaces old versions by file name.
+- `tools/game.ps1`: developer tool that drives a running game from PowerShell through
+  the game's own MCP server (local only): run GE or car Lua, reload, read the log, take
+  screenshots. Not shipped. Its commands are listed at the top of the file.
 
 ## GE / vehicle boundary
 
@@ -77,3 +80,8 @@ Two Lua worlds that share nothing but messages:
 There is no Lua interpreter outside the game. Load changes in the game: Ctrl+L
 reloads GE Lua, Ctrl+R reloads the car. Then check
 `<user folder>/beamng.log` for lines containing `simpleTune` with `|E|` or `|W|`.
+
+Without the keyboard: `& tools\game.ps1 start`, then `level`, `reload`, `reloadcar`,
+`lua`, `vlua`, `tab`, `shot` and `logs`. End with `stop`, which also switches the
+game's MCP server off again. ImGui widgets cannot be clicked this way: call the module
+functions the widgets call, and use `shot` to look at the window.

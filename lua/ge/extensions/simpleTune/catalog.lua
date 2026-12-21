@@ -99,6 +99,7 @@ end
 
 -- model: the car's own folder. Its engine can also come from the shared folder.
 local function findEngine(model, partName)
+  if type(model) ~= "string" or type(partName) ~= "string" then return nil end
   for _, id in ipairs({model .. "/" .. partName, sharedFolder .. "/" .. partName}) do
     for _, engine in ipairs(index and index.engines or {}) do
       if engine.id == id then return engine end

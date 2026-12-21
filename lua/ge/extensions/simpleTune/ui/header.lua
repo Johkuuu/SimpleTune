@@ -92,6 +92,8 @@ function M.draw(state)
 
   local info = state.info
   local peaks = state.result or info.stock
+  -- A figure that was "not a number" is left out on the way from the car (see simpleTuneVlua.lua).
+  if peaks and (type(peaks.power) ~= "number" or type(peaks.torque) ~= "number") then peaks = nil end
   local spacing = 8 * scale
   local free = peaks and width - spacing * 2 or width - spacing
   local vehicleWidth = math.floor(free * (peaks and vehicleShare or 0.45))

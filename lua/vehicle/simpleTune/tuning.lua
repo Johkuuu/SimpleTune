@@ -112,6 +112,11 @@ local function limited(newSettings)
     local value = tonumber(clean[name])
     clean[name] = value and value == value and math.min(math.max(value, range[1]), range[2]) or nil
   end
+  -- Boost has its own range per turbo and supercharger (see boost.lua); here it only has to be a number.
+  for _, name in ipairs({"turboPSI", "superchargerPSI"}) do
+    local value = tonumber(clean[name])
+    clean[name] = value and value == value and value or nil
+  end
   return clean
 end
 

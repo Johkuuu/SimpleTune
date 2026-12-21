@@ -27,9 +27,22 @@ end
 
 function M.isSupported() return isSupported end
 
+-- Safety limits on this side too, so that the car doesn't rely on its caller. The GE side
+-- (tuner.lua) has the real ranges.
+local limits = {power = {0.5, 3}, regen = {0, 2}, rearPower = {0.1, 0.9}}
+
+local function limited(newSettings)
+  local clean = shallowcopy(type(newSettings) == "table" and newSettings or {})
+  for name, range in pairs(limits) do
+    local value = tonumber(clean[name])
+    clean[name] = value and value == value and math.min(math.max(value, range[1]), range[2]) or nil
+  end
+  return clean
+end
+
 -- Settings are applied on the next frame, so several changes at once cost nothing extra.
 function M.apply(newSettings)
-  settings = newSettings
+  settings = limited(newSettings)
   isPending = isSupported
 end
 

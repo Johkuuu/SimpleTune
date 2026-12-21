@@ -43,11 +43,10 @@ function M.apply(engine, limitRPM)
   local maxUpAV = limitRPM * math.pi / 30 * belowLimit
   for gear, original in pairs(stock) do
     local current = points[gear]
-    if type(current) ~= "table" then
-      -- the game dropped this gear's entry, nothing to move
-    elseif ratio == 1 then
+    -- Without a table the game dropped this gear's entry, and there is nothing to move.
+    if type(current) == "table" and ratio == 1 then
       for key, value in pairs(original) do current[key] = value end
-    else
+    elseif type(current) == "table" then
       -- A gearbox may leave out some of the four values.
       local highUp, lowUp = tonumber(original.highShiftUpAV), tonumber(original.lowShiftUpAV)
       local highDown, lowDown = tonumber(original.highShiftDownAV), tonumber(original.lowShiftDownAV)

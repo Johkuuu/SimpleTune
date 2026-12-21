@@ -72,5 +72,4 @@ function M.apply(settings)
   end
 end
 
-
 return M

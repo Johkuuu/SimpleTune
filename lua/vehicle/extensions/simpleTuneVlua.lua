@@ -137,7 +137,14 @@ local function updateGFX(dt)
   tires.update(dt)
   chassis.update(dt)
   body.update(dt)
-  if tuning.update() then sendToGE("onSimpleTuneResult", tuning.getResult()) end
+  if tuning.update() then
+    local ok, result = pcall(tuning.getResult)
+    if ok then
+      sendToGE("onSimpleTuneResult", result)
+    else
+      log("W", logTag, "Could not read the engine's output: " .. tostring(result))
+    end
+  end
   if not liveEnabled then return end
 
   liveTimer = liveTimer + dt

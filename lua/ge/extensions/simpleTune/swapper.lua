@@ -61,7 +61,7 @@ local function swapFromConfig(vehicleId, vehicle, entry)
   local ok, err = pcall(swapEngine, vehicle, request)
   vehicle[resultKey] = {applied = ok, id = request.id, name = request.name}
   if ok then
-    log("I", logTag, string.format("Vehicle %s now has engine %s", tostring(vehicleId), request.id))
+    log("I", logTag, string.format("Vehicle %s now has engine %s", tostring(vehicleId), tostring(request.id)))
   else
     log("E", logTag, string.format("Could not swap to engine %s: %s", tostring(request.id), tostring(err)))
   end

@@ -74,7 +74,7 @@ function M.withoutGameManaged(nodes)
   return free
 end
 
--- Returns the mass of all wheel nodes, in kg, in kg.
+-- Returns the mass of all wheel nodes, in kg.
 function M.readWheelMass()
   local mass = 0
   for _, node in pairs(v.data.nodes or {}) do

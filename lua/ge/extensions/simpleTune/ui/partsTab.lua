@@ -46,7 +46,7 @@ local function drawLastChange()
   if not change then return end
   im.SameLine()
   widgets.labelValue("  Last change:", widgets.unitText("lastChange", "power", change.after - change.before, true))
-  im.tooltip(change.name)
+  if im.IsItemHovered() then widgets.showTooltip(change.name) end -- a part name can hold a "%"
   widgets.info(texts.lastChange)
 end
 

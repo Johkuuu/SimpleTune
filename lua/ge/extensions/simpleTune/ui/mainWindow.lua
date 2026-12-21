@@ -11,6 +11,7 @@ M.dependencies = {"ui_imgui", "simpleTune_bridge", "simpleTune_catalog", "simple
 local im = ui_imgui
 local header = require("simpleTune/ui/header")
 local infoCard = require("simpleTune/ui/infoCard")
+local scrollKeeper = require("simpleTune/ui/scrollKeeper")
 local segments = require("simpleTune/ui/segments")
 local sidebar = require("simpleTune/ui/sidebar")
 local tabGroups = require("simpleTune/ui/tabGroups")
@@ -134,7 +135,10 @@ local function drawContent(state)
     activeTabId = activeTab and activeTab.id
   end
   pageNeedsLive = activeTab ~= nil and activeTab.needsLive == true
-  if im.BeginChild1("simpleTuneTab", fillSize, true) and activeTab then drawTab(activeTab, state) end
+  if im.BeginChild1("simpleTuneTab", fillSize, true) and activeTab then
+    drawTab(activeTab, state)
+    drawPart("scroll position", scrollKeeper.afterPage, activeTab.id)
+  end
   im.EndChild()
   im.EndGroup()
   drawPart("info card", infoCard.draw) -- last, so that it knows which icon the mouse is on

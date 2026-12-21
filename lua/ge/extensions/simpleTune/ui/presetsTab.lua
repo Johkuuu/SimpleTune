@@ -41,10 +41,11 @@ local function drawSave(state, settings)
 end
 
 local function describeTune(settings)
-  local text = string.format("%d%% power", (tonumber(settings.power) or 1) * 100)
-  if tonumber(settings.revLimit) then text = text .. string.format(", %d RPM", settings.revLimit) end
-  if tonumber(settings.regen) then text = text .. string.format(", %d%% motor braking", settings.regen * 100 + 0.5) end
-  if tonumber(settings.gearing) then text = text .. string.format(", %d%% gearing", settings.gearing * 100 + 0.5) end
+  -- "%.0f" rounds. "%d" cuts off, and 1.15 * 100 is a hair under 115.
+  local text = string.format("%.0f%% power", (tonumber(settings.power) or 1) * 100)
+  if tonumber(settings.revLimit) then text = text .. string.format(", %.0f RPM", settings.revLimit) end
+  if tonumber(settings.regen) then text = text .. string.format(", %.0f%% motor braking", settings.regen * 100) end
+  if tonumber(settings.gearing) then text = text .. string.format(", %.0f%% gearing", settings.gearing * 100) end
   if settings.indestructible then text = text .. ", indestructible" end
   if settings.exhaust == "straight" then text = text .. ", straight pipe" end
   return text
@@ -136,7 +137,7 @@ local function drawLoadButtons(setup, canLoad)
     if widgets.button("Load", canLoad and simpleTune_builds.fitsCurrentDrive(setup.build)) then
       errorMessage = simpleTune_builds.load(setup.build, setup.settings)
     end
-    im.tooltip(getLoadHint(setup.build))
+    if im.IsItemHovered() then widgets.showTooltip(getLoadHint(setup.build)) end
     im.SameLine()
   end
   if widgets.button("Tune only", canLoad) then simpleTune_tuner.setEngine(setup.settings) end

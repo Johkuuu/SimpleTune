@@ -102,7 +102,7 @@ local function refresh(vehicleId)
     local id = type(kit) == "table" and type(kit.id) == "string" and kit.id or ""
     if row.chosen ~= id or row.result ~= result then
       row.chosen, row.result = id, result
-      row.chosenName = id == "" and noneOption.name or findName(row, id) or tostring(kit.name)
+      row.chosenName = id == "" and noneOption.name or findName(row, id) or type(kit.name) == "string" and kit.name or id
       if result and not result.applied then row.chosenName = row.chosenName .. " (could not be fitted)" end
     end
   end

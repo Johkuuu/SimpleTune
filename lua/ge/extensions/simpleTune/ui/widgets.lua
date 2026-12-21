@@ -75,9 +75,13 @@ function M.errorText(message)
   M.status("error", nil, message)
 end
 
+-- Wraps at the edge of the window. The text can hold part names, so it is not given to
+-- a function that reads "%" as a format code.
 function M.mutedText(message)
   im.PushStyleColor2(im.Col_Text, mutedColor)
-  im.TextWrapped(message)
+  im.PushTextWrapPos(0)
+  im.TextUnformatted(message)
+  im.PopTextWrapPos()
   im.PopStyleColor()
 end
 
@@ -145,7 +149,9 @@ local percentTexts = {} -- percent -> "n%", made once
 -- fraction goes from 0 to 1
 function M.progress(message, fraction)
   im.Spacing()
-  im.TextWrapped(message)
+  im.PushTextWrapPos(0)
+  im.TextUnformatted(message)
+  im.PopTextWrapPos()
   size.x, size.y = im.GetContentRegionAvailWidth(), 0
   local percent = math.floor(fraction * 100)
   percentTexts[percent] = percentTexts[percent] or string.format("%d%%", percent)

@@ -141,11 +141,16 @@ M.presetsTab = {
     text = "Saves the car as it is now under the name on the left: the engine with its parts, drivetrain, tires, suspension, steering, brakes, weight, aero and all slider settings.",
     points = {{"Overwrite:", "Shown when the name is already in use."}},
     note = "Builds are kept in the game's settings folder and stay when the game is closed."},
+  paste = {title = "Paste build code",
+    text = "Adds a build that somebody shared with you. Copy the whole code first, it starts with \"ST1-\", then click this button.",
+    points = {{"After that:", "The build is in the list below. The car changes only when you press Load."}},
+    note = "A code holds the names of the parts, not the parts themselves. A build made with another mod needs that mod."},
   list = {title = "Saved builds",
     text = "Rest the mouse on a name to see what a build holds.",
     points = {
       {"Load:", "On the same car model everything is fitted. On another car the engine comes along with its parts and tune, and the rest of the car stays."},
       {"Tune only:", "Only the Quick Tune settings this car has, without rebuilding it."},
+      {"Copy code:", "Puts the whole build on the clipboard as a short text to send to other SimpleTune players. The car's look is not part of a build: paint, body panels and the like."},
       {"Delete:", "Click twice to remove the build for good."}},
     note = "Engine builds fit any car with a combustion engine. Electric cars only take builds from electric cars."}
 }

@@ -30,6 +30,9 @@ Two Lua worlds that share nothing but messages:
   - `simpleTune/vehicleConfig.lua`: the mod's entry in a car's config (`simpleTune` key).
   - `simpleTune/builds.lua`, `setups.lua`, `setupCheck.lua`: saved builds in
     `/settings/simpleTune/setups.json`.
+  - `simpleTune/share/`: a saved build as a text code and back (`buildCode.lua`). The packing
+    (`textModel.lua`, `textCodec.lua`, `primer.lua`) is frozen: any change to it breaks every
+    code players have already shared, unless `codeVersion` is raised.
   - `simpleTune/ui/`: the window. `*Tab.lua` files are found by `ui/tabRegistry.lua`
     by file name, so nothing requires them.
 - **Vehicle Lua**: `lua/vehicle/`. One VM per car, recreated on every respawn or part change.

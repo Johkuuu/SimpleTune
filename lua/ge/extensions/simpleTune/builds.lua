@@ -141,11 +141,10 @@ local function load(build, settings)
   if not fitsCurrentDrive(build) then
     return build.isElectric and "This build is for an electric car." or "This build is for a car with a combustion engine."
   end
-  local engine = build.engine or build.ownEngine
-  local isValid = not engine or (type(engine.folder) == "string" and type(engine.part) == "string")
-  local isKnown = isValid and (not engine or simpleTune_catalog.findEngine(engine.folder, engine.part))
-  if not isKnown then return missingParts.describe("This build's engine", isValid and engine or {}) end
+  local missing = missingParts.findEngine(build)
+  if missing then return missing end
 
+  local engine = build.engine or build.ownEngine
   local vehicleId = simpleTune_bridge.getState().vehicleId
   pendingTune = {
     vehicleId = vehicleId, settings = settings, tires = build.tires, chassis = build.chassis, body = build.body,

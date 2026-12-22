@@ -117,8 +117,9 @@ local function onSimpleTuneResult(senderId, data)
   if senderId == vehicleId and type(data) == "table" then result = data end
 end
 
+-- The car sends an empty table when it can't read its values, so that no old ones stay on show.
 local function onSimpleTuneLive(senderId, data)
-  if senderId == vehicleId and liveEnabled and type(data) == "table" then live = data end
+  if senderId == vehicleId and liveEnabled then live = type(data) == "table" and next(data) ~= nil and data or nil end
 end
 
 M.onVehicleSpawned = onVehicleSpawned

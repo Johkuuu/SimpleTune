@@ -69,13 +69,22 @@ local function getCategory(part, slotTypes)
   return "other"
 end
 
+local superchargerTypes = {screws = true, roots = true, centrifugal = true} -- the ones the game knows
+
+-- pressure: a number, or a tuning variable that is resolved when the unit is built.
+local function isWholeSupercharger(unit)
+  local pressure = unit.pressurePSIPer1kRPM
+  local hasPressure = type(pressure) == "number" or type(pressure) == "string" and pressure:sub(1, 1) == "$"
+  return hasPressure and type(unit.type) == "string" and superchargerTypes[unit.type:lower()] == true
+end
+
 -- A whole turbo or supercharger, not a part that only adjusts one (an ECU, a wastegate).
 -- Only these can be fitted to another engine, see swap/boostKit.lua.
 local function isWholeUnit(part, category)
   local unit = part[category]
   if type(unit) ~= "table" then return false end
   if category == "turbocharger" then return type(unit.engineDef) == "table" and type(unit.pressurePSI) == "table" end
-  return category == "supercharger" and unit.pressurePSIPer1kRPM ~= nil and type(unit.type) == "string"
+  return category == "supercharger" and isWholeSupercharger(unit)
 end
 
 -- Returns "engine" or "part" plus the index entry, or nil if not relevant.

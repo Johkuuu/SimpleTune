@@ -52,7 +52,8 @@ function M.pack(text)
   return table.concat(bytes)
 end
 
--- Returns nil if the bytes hold no text, or one longer than maxLength.
+-- Returns nil if the bytes hold no text, or one longer than maxLength, and how many
+-- letters were read until then.
 function M.unpack(bytes, maxLength)
   local guess, learn = newModel()
   local low, high, number, position = 0, rangeEnd, 0, 0
@@ -79,7 +80,7 @@ function M.unpack(bytes, maxLength)
     if byte == 0 then return table.concat(text) end
     table.insert(text, string.char(byte))
   end
-  return nil
+  return nil, #text
 end
 
 return M

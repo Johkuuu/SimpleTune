@@ -10,6 +10,7 @@ local M = {}
 
 local boostKit = require("simpleTune/swap/boostKit")
 
+local logTag = "simpleTune"
 local torquePerPSI = 0.0000087 * 6894.757 -- the game's torque gain per pascal of boost
 local avToRPM = 9.549296596425384
 local referenceRPM = 6000 -- the engine a supercharger is rated on
@@ -113,7 +114,11 @@ function M.addTo(parts, job)
       local ok, gain = pcall(function()
         return estimators[part.category](boostKit.build(part.category, part))
       end)
-      if ok and gain == gain and math.abs(gain) ~= math.huge then part.gain = math.floor(gain * 1000 + 0.5) / 1000 end
+      if ok and gain == gain and math.abs(gain) ~= math.huge then
+        part.gain = math.floor(gain * 1000 + 0.5) / 1000
+      else
+        log("W", logTag, string.format("Could not estimate the gain of %s: %s", tostring(part.id), tostring(gain)))
+      end
       job.yield()
     end
   end

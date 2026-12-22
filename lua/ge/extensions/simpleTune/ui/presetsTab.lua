@@ -113,7 +113,7 @@ function M.draw(state)
   if not im.BeginTable("simpleTuneSetups", 3, im.TableFlags_RowBg) then return end -- scrolls with the page
   im.TableSetupColumn("Name", im.TableColumnFlags_WidthStretch, 1)
   im.TableSetupColumn("Engine", im.TableColumnFlags_WidthStretch, 1)
-  im.TableSetupColumn("", im.TableColumnFlags_WidthFixed, 335 * theme.scale())
+  im.TableSetupColumn("", im.TableColumnFlags_WidthFixed, 302 * theme.scale())
   im.TableHeadersRow()
   local deleted
   for row, setup in ipairs(setups) do deleted = drawRow(setup, settings ~= nil, row) or deleted end

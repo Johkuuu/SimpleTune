@@ -67,7 +67,7 @@ end
 
 -- Setups from before version 0.8.0 have no build to share.
 function M.drawCopyButton(setup)
-  if widgets.button("Copy code", setup.build ~= nil) then M.copy(setup) end
+  if widgets.button("Share", setup.build ~= nil) then M.copy(setup) end
 end
 
 function M.drawPaste()

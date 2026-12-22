@@ -150,7 +150,7 @@ M.presetsTab = {
     points = {
       {"Load:", "On the same car model everything is fitted. On another car the engine comes along with its parts and tune, and the rest of the car stays."},
       {"Tune only:", "Only the Quick Tune settings this car has, without rebuilding it."},
-      {"Copy code:", "Puts the whole build on the clipboard as a short text to send to other SimpleTune players. The car's look is not part of a build: paint, body panels and the like."},
+      {"Share:", "Puts the whole build on the clipboard as a short text to send to other SimpleTune players. The car's look is not part of a build: paint, body panels and the like."},
       {"Delete:", "Click twice to remove the build for good."}},
     note = "Engine builds fit any car with a combustion engine. Electric cars only take builds from electric cars."}
 }

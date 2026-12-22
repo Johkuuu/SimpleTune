@@ -1,11 +1,11 @@
--- SimpleTune: saves the parts index as JSON, so the files are only scanned once
--- per game version and mod version.
+-- SimpleTune: saves the parts index as JSON, so the files are only scanned once per
+-- game version and mod version. Changed mods are up to the caller, see catalog.lua.
 
 local M = {}
 
 local logTag = "simpleTune"
 local cacheFile = "/temp/simpleTune/partsIndex.json"
-local formatVersion = 2 -- raise this whenever the index layout changes
+local formatVersion = 3 -- raise this whenever the index layout changes
 
 -- A new mod version can sort parts differently, so it gets a fresh scan as well.
 local function getKey()
@@ -23,8 +23,7 @@ function M.load()
   end
   if data.key ~= getKey() then return nil end
   local index = data.index
-  local valid = type(index) == "table" and type(index.engines) == "table"
-    and type(index.parts) == "table" and type(index.vehicles) == "table"
+  local valid = type(index) == "table" and type(index.files) == "table" and type(index.vehicles) == "table"
   return valid and index or nil
 end
 

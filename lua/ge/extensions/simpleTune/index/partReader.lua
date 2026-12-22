@@ -5,7 +5,7 @@ local M = {}
 
 local enginePower = require("simpleTune/index/enginePower")
 
-local engineDevice = "mainEngine" -- every vanilla combustion engine uses this name
+local engineDevice = "mainEngine" -- every combustion engine of the game uses this name, and so do most mods
 local sectionPrefixes = {engineDevice, "turbocharger", "supercharger"}
 
 -- First match wins. "key" is looked up in the part's mainEngine section,
@@ -97,7 +97,7 @@ function M.read(partName, part, folder, filename)
     entry.torque = peaks.torque
     entry.powerKW = peaks.powerKW
     entry.maxRPM = tonumber(engine.maxRPM) or tonumber(engine.maxPhysicalRPM) -- nil if it is not a plain number
-    entry.fuel = engine.requiredEnergyType
+    entry.fuel = type(engine.requiredEnergyType) == "string" and engine.requiredEnergyType or nil
     return "engine", entry
   elseif affectsEngine(part) then
     entry.category = getCategory(part, entry.slotTypes)

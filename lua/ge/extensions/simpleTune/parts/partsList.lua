@@ -2,6 +2,7 @@
 
 local M = {}
 
+local jbeamIO = require("jbeam/io")
 local originals = require("simpleTune/parts/originals")
 local slotTree = require("simpleTune/parts/slotTree")
 
@@ -25,16 +26,19 @@ local function isRemembered(remembered, path)
 end
 
 -- parts: slot path -> part name ("" is empty). Changes the tree.
--- Returns the updated originals, see originals.lua.
+-- A part that doesn't exist, for example because its mod was removed, leaves its slot as
+-- it is. Returns the updated originals, see originals.lua, and the number of those parts.
 function M.fit(ioCtx, tree, remembered, parts)
-  local paths = tableKeys(parts)
+  local paths, known, skipped = tableKeys(parts), jbeamIO.getAvailableParts(ioCtx) or {}, 0
   table.sort(paths, function(a, b) -- a part comes before its own sub-parts
     if #a ~= #b then return #a < #b end
     return a < b
   end)
   for _, path in ipairs(paths) do
     local slot = slotTree.find(tree, path)
-    if slot and (slot.chosenPartName or "") ~= parts[path] then
+    if parts[path] ~= "" and not known[parts[path]] then
+      skipped = skipped + 1
+    elseif slot and (slot.chosenPartName or "") ~= parts[path] then
       remembered = originals.remember(remembered, tree, path)
       slotTree.setPart(ioCtx, slot, parts[path])
     elseif not slot and isRemembered(remembered, path) then
@@ -42,7 +46,7 @@ function M.fit(ioCtx, tree, remembered, parts)
       if slot then slot.chosenPartName = parts[path] end
     end
   end
-  return remembered
+  return remembered, skipped
 end
 
 return M

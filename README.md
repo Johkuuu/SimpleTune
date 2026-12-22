@@ -4,7 +4,7 @@
 
 A BeamNG.drive mod for engine swaps and simple tuning, in one in-game window (F4).
 
-**Version 1.0.1 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
+**Version 1.1.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
 
 ## Read this first: how this mod was made
 
@@ -29,8 +29,9 @@ game update. Use it at your own risk and expect bugs.
 
 ## What it does
 
-All of it works on the game's own vehicles and parts. The mod ships no models, sounds
-or vehicle files. It reads the game's vehicle files to find engines and parts.
+It works on the game's own vehicles and on vehicles from other mods, as far as those are
+built like the game's. The mod ships no models, sounds or vehicle files. It reads the
+vehicle files of the game and of your active mods to find engines and parts.
 
 The menu has six categories. Engine holds the pages Engine Swap, Parts & Boost and
 Quick Tune. Handling holds Tires & Grip, Suspension & Brakes, Steering and Weight &
@@ -38,8 +39,8 @@ Aero. Drivetrain, Live Data, Presets and Settings are one page each.
 
 | Page | What you can do |
 |---|---|
-| Engine Swap | Put any of the game's combustion engines into any car with a combustion engine. The game's vehicles are scanned once and cached (155 engines on 0.41). |
-| Parts & Boost | Fit the engine parts the game offers for that engine (turbo, supercharger, intake, ECU, internals, exhaust, radiator, oil pan, nitrous). Adds a Straight Pipe exhaust option, a Custom Turbo Manifold that takes any turbo in the game and a Belt Supercharger Kit that takes any supercharger. Both kits fit any combustion engine and can be used together (compound charging). |
+| Engine Swap | Put any combustion engine of the game (155 on 0.41) or of your other mods into any car with a combustion engine. Engines from mods are marked "(mod)" and can be hidden with one switch. The vehicle files are scanned once and cached; after a change to your mods only the changed ones are read again. |
+| Parts & Boost | Fit the engine parts the game offers for that engine (turbo, supercharger, intake, ECU, internals, exhaust, radiator, oil pan, nitrous). Adds a Straight Pipe exhaust option, a Custom Turbo Manifold that takes any turbo of the game or of your mods and a Belt Supercharger Kit that takes any supercharger. Both kits fit any combustion engine and can be used together (compound charging). |
 | Drivetrain | Fit the car's own gearboxes, differentials and final drives. A gearing slider, and on cars with two motors a front/rear power split. On electric cars also the motors. A differential that gets no drive (for example the front one behind a rear-wheel-drive transfer case) is removed and hidden, and fitted again to match the other one when it gets drive back. |
 | Tires & Grip | Tire type, wheels and tires, plus grip and pressure sliders. |
 | Suspension & Brakes | Stiffness, damping, sway bar and ride height per axle, brake force, brake balance, handbrake, presets (Comfort, Sport, Track, Drift, Off-road), and the car's own suspension and brake parts. |
@@ -112,10 +113,7 @@ AI model chose, and they are stated here so nobody mistakes them for data.
 - Tested on BeamNG.drive 0.41.0.0 only. The mod uses internal game functions and data
   that can change in any update. In a few places it reads the game's internal
   variables through Lua's debug library, which is fragile.
-- Not tested with other mods, in multiplayer (BeamMP), in career mode or on modded
-  vehicles. Only the game's own engines and engine parts are offered: the scanner
-  skips files that come from mods.
-- Most features were tested on a handful of vehicles each, mainly the ETK 800,
+@@MODS@@- Most features were tested on a handful of vehicles each, mainly the ETK 800,
   D-Series, SBR4, Covet, Piccolina and the electric SBR and Vivace variants. The
   Steering tab was tested on seven vehicles. Every turbo and supercharger was checked
   for being readable (248 units), but only a few were fitted and run, on the ETK 800

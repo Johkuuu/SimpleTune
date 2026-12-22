@@ -1,8 +1,9 @@
 -- SimpleTune: reads and writes the mod's own entry in a vehicle's config.
 -- The config is kept by the game through resets and respawns.
 --
--- Entry: engine = {id, folder, part, name, parts = {slot path -> part name}},
---        kits = {turbocharger = {id, folder, part, name}, supercharger = ...} (see boostKits.lua)
+-- Entry: engine = {id, folder, part, name, mod, parts = {slot path -> part name}},
+--                 mod is the title of the mod it comes from, nil if it is the game's own
+--        kits = {turbocharger = {id, folder, part, name, mod}, supercharger = ...} (see boostKits.lua)
 --        originalParts = {slot path -> slot} (see parts/originals.lua)
 
 local M = {}
@@ -23,7 +24,7 @@ end
 local function cleanPart(request, withParts)
   if type(request) ~= "table" then return nil end
   local clean = {id = stringOrNil(request.id), folder = request.folder, part = request.part,
-    name = stringOrNil(request.name)}
+    name = stringOrNil(request.name), mod = stringOrNil(request.mod)}
   if withParts and type(request.parts) == "table" then
     clean.parts = {}
     for path, partName in pairs(request.parts) do

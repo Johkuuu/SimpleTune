@@ -18,8 +18,9 @@ Two Lua worlds that share nothing but messages:
 - **GE (game engine) Lua**: `lua/ge/extensions/`. One VM for the whole game.
   - `simpleTune.lua`: entry point, holds `version`.
   - `simpleTune/bridge.lua`: the only file that talks to vehicle Lua.
-  - `simpleTune/catalog.lua` + `index/`: scan official `/vehicles/` jbeam files into a
-    parts index, cached in `/temp/simpleTune/partsIndex.json`.
+  - `simpleTune/catalog.lua` + `index/`: scan the `/vehicles/` jbeam files of the game and
+    of other mods into a parts index, cached in `/temp/simpleTune/partsIndex.json`. After a
+    change to the player's mods only new or changed files are read (`index/modFiles.lua`).
   - `simpleTune/swapper.lua` + `swap/`: engine swap, done in memory in
     `onJbeamLoadingPhase1`. No game or vehicle file is ever written.
   - `simpleTune/parts.lua`, `drivetrain.lua`, `tires.lua`, `suspension.lua`,
@@ -68,7 +69,7 @@ Two Lua worlds that share nothing but messages:
 - Logging: `log("I"|"W"|"E", "simpleTune", message)`. No `print`.
 - `pcall` around file access, jbeam work, game internals and anything called from
   draw code: an error in a tab's draw function disables that tab.
-- Data read from disk (cache, setups, car config) is untrusted: check types, clamp numbers.
+- Data read from disk (cache, setups, car config, files of other mods) is untrusted: check types, clamp numbers.
 - No per-frame allocations in `ui/`: create `ImVec2`, pointers and buffers at file
   level and reuse them. Multiply pixel sizes by `theme.scale()`.
 - Bump `version` in `simpleTune.lua` and the version line in `README.md` together.

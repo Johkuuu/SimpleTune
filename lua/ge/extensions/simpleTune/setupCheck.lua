@@ -25,6 +25,7 @@ local function cleanEngine(build, key)
   if type(engine) ~= "table" or not isText(engine.folder) or not isText(engine.part) then return false end
   engine.id = isText(engine.id) and engine.id or engine.folder .. "/" .. engine.part
   engine.name = isText(engine.name) and engine.name or engine.part
+  engine.mod = isText(engine.mod) and engine.mod or nil
   engine.parts = textMap(engine.parts)
   return true
 end
@@ -36,7 +37,8 @@ local function cleanKits(kits)
     local kit = type(kits) == "table" and kits[kind]
     if type(kit) == "table" and isText(kit.folder) and isText(kit.part) then
       local id = isText(kit.id) and kit.id or kit.folder .. "/" .. kit.part
-      clean[kind] = {id = id, folder = kit.folder, part = kit.part, name = isText(kit.name) and kit.name or kit.part}
+      clean[kind] = {id = id, folder = kit.folder, part = kit.part, name = isText(kit.name) and kit.name or kit.part,
+        mod = isText(kit.mod) and kit.mod or nil}
     end
   end
   return next(clean) ~= nil and clean or nil

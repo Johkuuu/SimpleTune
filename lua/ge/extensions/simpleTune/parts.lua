@@ -138,6 +138,8 @@ local function onSimpleTuneEngineReady(vehicleId, info)
 end
 
 M.onSimpleTuneEngineReady = onSimpleTuneEngineReady
+-- The index decides which slots hold engine parts, so they are read again.
+M.onSimpleTuneCatalogChanged = function() view = nil end
 
 M.isCarCategory = function(category) return carCategories[category] == true end
 -- Needs a loaded catalog. Returns nil if the parts could not be read.

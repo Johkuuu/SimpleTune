@@ -11,6 +11,7 @@ local donorResolver = require("simpleTune/swap/donorResolver")
 local drivetrainMatch = require("simpleTune/swap/drivetrainMatch")
 local engineGraft = require("simpleTune/swap/engineGraft")
 local engineStats = require("simpleTune/swap/engineStats")
+local partNames = require("simpleTune/partNames")
 local vehicleConfig = require("simpleTune/vehicleConfig")
 
 local logTag = "simpleTune"
@@ -43,32 +44,27 @@ local function swapEngine(vehicle, request)
   if not ok then log("W", logTag, "Could not match the drivetrain to the engine: " .. tostring(err)) end
 end
 
--- A folder or part name from a car's config, which can be edited by hand. A few official part
--- names hold a comma.
-local function isPlainName(name)
-  return type(name) == "string" and name:match("^[%w_%-%.,]+$") ~= nil and not name:find("..", 1, true)
+-- request: a folder and part name from a car's config, which can be edited by hand.
+local function isPart(request)
+  return type(request) == "table" and partNames.isFolder(request.folder) and partNames.isPart(request.part)
 end
 
 local function swapFromConfig(vehicleId, vehicle, entry)
   local request = entry.engine
   if not request then return end
-  if type(request) ~= "table" or not isPlainName(request.folder) or not isPlainName(request.part) then
+  if not isPart(request) then
     log("E", logTag, "Ignoring an engine swap with an unusable engine name")
     vehicle[resultKey] = {applied = false, name = "Unknown engine"}
     return
   end
 
   local ok, err = pcall(swapEngine, vehicle, request)
-  vehicle[resultKey] = {applied = ok, id = request.id, name = request.name}
+  vehicle[resultKey] = {applied = ok, id = request.id, name = request.name, mod = request.mod}
   if ok then
     log("I", logTag, string.format("Vehicle %s now has engine %s", tostring(vehicleId), tostring(request.id)))
   else
     log("E", logTag, string.format("Could not swap to engine %s: %s", tostring(request.id), tostring(err)))
   end
-end
-
-local function isPart(request)
-  return type(request) == "table" and isPlainName(request.folder) and isPlainName(request.part)
 end
 
 -- After the engine swap, so that a kit ends up on the engine the car really has.
@@ -111,7 +107,8 @@ end
 -- engine is an entry from simpleTune_catalog. The vehicle is rebuilt in place.
 local function swap(vehicleId, engine)
   log("I", logTag, "Swapping to engine " .. engine.id)
-  setEngineRequest(vehicleId, {id = engine.id, folder = engine.folder, part = engine.part, name = engine.displayName})
+  setEngineRequest(vehicleId, {id = engine.id, folder = engine.folder, part = engine.part, name = engine.displayName,
+    mod = engine.mod})
 end
 
 local function restore(vehicleId)
@@ -124,7 +121,7 @@ local function getResult(vehicleId, key)
   return data and data.vdata and data.vdata[key]
 end
 
--- nil if the vehicle has its own engine, otherwise {applied, id, name}
+-- nil if the vehicle has its own engine, otherwise {applied, id, name, mod}
 local function getSwap(vehicleId) return getResult(vehicleId, resultKey) end
 
 -- "turbocharger" or "supercharger" -> {applied, id, name} for each kit on the vehicle

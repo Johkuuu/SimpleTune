@@ -20,14 +20,15 @@ local function addOwnEngine(result, vehicleId, model, tree)
   for _, slot in ipairs(slotReader.read(ioCtx, tree, classify)) do result[slot.path] = slot.chosen end
 end
 
--- The words the game's own cars, and most mods, use for the slots that carry the wheels and
--- for the driving aids ("DSE", which brings the ABS).
-local carrierNames = {"hub", "subframe", "suspension", "axle", "_dse"}
+-- How the game's own cars, and most mods, name the slots that carry the wheels, the driving
+-- aids ("DSE", which brings the ABS) and the engine or the front motor of an electric car.
+local carrierNames = {"hub", "subframe", "suspension", "axle", "_dse$", "_engine$"}
 
 local function isCarrier(slot)
   local name = (slot.path:match("([^/]+)/$") or ""):lower()
-  for _, word in ipairs(carrierNames) do
-    if name:find(word, 1, true) then return true end
+  if name:find("hubcap", 1, true) then return false end
+  for _, pattern in ipairs(carrierNames) do
+    if name:find(pattern) then return true end
   end
   return false
 end

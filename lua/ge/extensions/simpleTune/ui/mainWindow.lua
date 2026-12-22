@@ -10,6 +10,7 @@ M.dependencies = {"ui_imgui", "simpleTune_bridge", "simpleTune_catalog", "simple
 
 local im = ui_imgui
 local closeKey = require("simpleTune/ui/closeKey")
+local gameMenu = require("simpleTune/ui/gameMenu")
 local header = require("simpleTune/ui/header")
 local infoCard = require("simpleTune/ui/infoCard")
 local scrollKeeper = require("simpleTune/ui/scrollKeeper")
@@ -54,14 +55,8 @@ local function setOpen(open)
   updateLive()
 end
 
--- An open ImGui window covers the game's own menus and takes the keyboard from
--- them, so SimpleTune hides itself until the player is back in the game.
-local function isGameMenuOpen()
-  return core_input_bindings.getMenuActionMapEnabled() == true
-end
-
 local function toggle()
-  if isGameMenuOpen() then return end
+  if gameMenu.isOpen() then return end
   setOpen(not windowOpen[0])
 end
 
@@ -160,7 +155,9 @@ local function onUpdate()
     closeKey.setListening(false)
     return
   end
-  local hidden = isGameMenuOpen()
+  -- An open ImGui window covers the game's own menus and takes the keyboard from
+  -- them, so SimpleTune hides itself until the player is back in the game.
+  local hidden = gameMenu.isOpen()
   if hidden ~= isHidden then
     isHidden = hidden
     updateLive() -- nobody is looking while a menu is open

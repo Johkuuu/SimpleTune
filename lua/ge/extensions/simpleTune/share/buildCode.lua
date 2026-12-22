@@ -21,7 +21,8 @@ local logTag = "simpleTune"
 local codeVersion = 1
 local headerLength = 6 -- bytes, exactly 8 letters
 local maxBytes = 2 ^ 16 - 1
-local maxText = 32 * 1024 -- a big build is about 10 KB. All tries together may read this much, as it takes time.
+local maxText = 32 * 1024 -- a big build is about 10 KB
+local sureText = 16 * 1024 -- what every try may read, also after damaged codes have used up maxText
 local maxTries = 5 -- how many times "ST1-" is looked for in one text
 
 local noCode = "There is no build code on the clipboard. Copy the whole code first. It starts with ST1-."
@@ -63,8 +64,8 @@ local function toBinary(letters)
   return mime.unb64(letters .. ("="):rep(-#letters % 4)) or ""
 end
 
--- text: starts right behind the "ST1-". budget: {left}, how many letters may still be
--- unpacked. Returns the setup, nil if there is no whole code.
+-- text: starts right behind the "ST1-". budget: {left}, what is left of maxText for
+-- all tries together, as unpacking takes time. Returns the setup, nil if there is no whole code.
 local function decode(text, budget)
   -- A code can stand in the middle of a message: its own length says where it ends.
   local longest = math.ceil((headerLength + maxBytes) * 4 / 3)
@@ -74,7 +75,7 @@ local function decode(text, budget)
   local length = headerLength + toNumber(header:sub(1, 2))
   local bytes = toBinary(letters:sub(1, math.ceil(length * 4 / 3)))
   if #bytes < length then return nil end
-  local content, read = textCodec.unpack(bytes:sub(headerLength + 1, length), budget.left)
+  local content, read = textCodec.unpack(bytes:sub(headerLength + 1, length), math.max(budget.left, sureText))
   budget.left = budget.left - (content and #content or read)
   if not content or getChecksum(content) ~= toNumber(header:sub(3, 6)) then return nil end
   return plainBuild.restore(jsonDecode(content))
@@ -93,7 +94,6 @@ local function find(text)
       if ok and setup then return setup end
       if not ok then log("W", logTag, "Could not read a build code: " .. tostring(setup)) end
       problem = damaged
-      if budget.left <= 0 then break end
     elseif problem == noCode then
       problem = otherVersion
     end

@@ -9,6 +9,7 @@ local M = {}
 M.dependencies = {"ui_imgui", "simpleTune_bridge", "simpleTune_units"}
 
 local im = ui_imgui
+local gameMenu = require("simpleTune/ui/gameMenu")
 local liveGauge = require("simpleTune/ui/liveGauge")
 local liveGauges = require("simpleTune/ui/liveGauges")
 local shapes = require("simpleTune/ui/shapes")
@@ -28,7 +29,6 @@ local open = im.BoolPtr(true) -- the windows have no close button, so this stays
 local position, windowSize, sizeMin, sizeMax = im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(0, 0)
 local buttonSize = im.ImVec2(0, 0)
 local closeWidth, closeHeight = 0, nil -- the size of the "x", measured again when the text size changes
-local hasMenuError = false
 
 local function newPin(key, x, y, width, height)
   return {x = x, y = y, width = width, height = height, needsPlacing = true,
@@ -158,23 +158,9 @@ local function setLive(wanted)
   simpleTune_bridge.setLive(wanted, liveUser)
 end
 
-local function readMenuState()
-  return core_input_bindings.getMenuActionMapEnabled() == true
-end
-
-local function isGameMenuOpen()
-  local ok, isOpen = pcall(readMenuState)
-  if ok then return isOpen end
-  if not hasMenuError then
-    hasMenuError = true
-    log("W", "simpleTune", "Pinned gauges can't tell if the game's menu is open: " .. tostring(isOpen))
-  end
-  return false
-end
-
 local function onUpdate()
   if not pins then load() end
-  local isMenuOpen = isGameMenuOpen()
+  local isMenuOpen = gameMenu.isOpen()
   setLive(next(pins) ~= nil and not isMenuOpen) -- the car only sends live data while someone is looking
   if isMenuOpen or not next(pins) then return end
 

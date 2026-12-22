@@ -84,10 +84,11 @@ AI model chose, and they are stated here so nobody mistakes them for data.
   one. The split and the limits are the model's choice, based on general knowledge,
   not on sources that were looked up.
 - **Straight Pipe sound.** The pipe ends are opened and the game's exhaust equalizer
-  is changed. Loudness was measured by recording the PC's audio output. Nobody tuned
-  it by ear.
-- **Straight Pipe and turbo.** 12 % more turbine drive and a 35 % louder whistle.
-  Both numbers are estimates.
+  is changed. It plays up to 4.5 dB louder than the engine's own recording, which is
+  above the limit the game sets itself. The amounts are chosen, not measured.
+- **Straight Pipe and turbo.** 12 % more turbine drive, which is an estimate. The
+  whistle is three times as loud and comes in earlier, so that it is heard over the
+  exhaust. That is a choice, not physics.
 - **Custom Turbo Manifold and Belt Supercharger Kit.** Neither exists in the game.
   The turbo's or supercharger's data is copied from its own car and linked to the
   current engine in memory when the car is built. Nothing is added to the car's looks

@@ -23,6 +23,7 @@ local longestContext = 6
 local slotCount = 2 ^ 18 -- per context
 local hashPrime = 16777213 -- small enough that hash * hashFactor stays exact
 local hashFactor = 271
+local evenChance = 32768 -- of 65536
 local countLimit = 60 -- how settled a guess can get
 local learningRate = 14
 local firstWeight = 22000 -- 65536 is 1
@@ -53,10 +54,11 @@ end
 -- Returns two functions: guess() gives the chance (1 to 4095, of 4096) that the next bit is
 -- a 1, and learn(bit) tells the model what it was. Always call them in turn.
 function M.new()
+  -- chances: from 0 to 65535, stored minus evenChance, so that new memory (all zero) is ready
+  -- for use. Filling it by hand would take most of the time.
   local chances, counts, contexts, slots, scores = {}, {}, {}, {}, {}
   for i = 1, contextCount do
-    chances[i], counts[i] = ffi.new("uint16_t[?]", slotCount), ffi.new("uint8_t[?]", slotCount)
-    for slot = 0, slotCount - 1 do chances[i][slot] = 32768 end
+    chances[i], counts[i] = ffi.new("int16_t[?]", slotCount), ffi.new("uint8_t[?]", slotCount)
     contexts[i], slots[i], scores[i] = 0, 0, 0
   end
   local history = {} -- the last bytes, the newest first
@@ -72,7 +74,7 @@ function M.new()
     local sum, weights = 0, mixers[partial]
     for i = 1, contextCount do
       local slot = (contexts[i] * hashFactor + partial * 40503) % hashPrime % slotCount
-      local score = toScore[rightShift(chances[i][slot], 4)]
+      local score = toScore[rightShift(chances[i][slot] + evenChance, 4)]
       slots[i], scores[i] = slot, score
       sum = sum + score * weights[i]
     end
@@ -99,8 +101,8 @@ function M.new()
     for i = 1, contextCount do
       weights[i] = weights[i] + floor((scores[i] * mistake + 32768) / 65536)
       local slot = slots[i]
-      local old, count = chances[i][slot], counts[i][slot]
-      chances[i][slot] = old + floor((target - old) * 2 / (2 * count + 3))
+      local old, count = chances[i][slot] + evenChance, counts[i][slot]
+      chances[i][slot] = old - evenChance + floor((target - old) * 2 / (2 * count + 3))
       if count < countLimit then counts[i][slot] = count + 1 end
     end
     partial = partial * 2 + value

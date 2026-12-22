@@ -16,7 +16,16 @@ local settings       -- last settings received, see simpleTune/tireTuner.lua on 
 local isPending = false
 local settleTimer    -- seconds until everything is applied once more, see update
 
+-- The stock friction is kept with the node, as applyGrip changes the node's own values.
+local function keepStockFriction(nodeId)
+  local node = v.data.nodes[nodeId]
+  if not node or node.simpleTuneStock then return end
+  local friction = tonumber(node.frictionCoef) or 1
+  node.simpleTuneStock = {friction = friction, sliding = tonumber(node.slidingFrictionCoef) or friction}
+end
+
 local function readTire(wheelId, wheel)
+  for _, nodeId in pairs(wheel.treadNodes) do keepStockFriction(nodeId) end
   local pressureGroup = v.data.pressureGroups and v.data.pressureGroups[wheel.pressureGroup]
   local pressure = pressureGroup and tonumber(wheel.pressurePSI)
   return {
@@ -51,13 +60,24 @@ function M.getInfo()
   return info
 end
 
+-- The new friction also goes into the car's data, where other mods read the friction they
+-- start from. Without it, a mod that scales the grip on snow would undo ours.
 local function applyGrip(tire, grip)
   for _, nodeId in pairs(tire.treadNodes) do
     local node = v.data.nodes[nodeId]
-    local friction = tonumber(node.frictionCoef) or 1
-    local sliding = tonumber(node.slidingFrictionCoef) or friction
-    obj:setNodeFrictionSlidingCoefs(nodeId, friction * grip, sliding * grip)
+    local stock = node.simpleTuneStock
+    node.frictionCoef, node.slidingFrictionCoef = stock.friction * grip, stock.sliding * grip
+    obj:setNodeFrictionSlidingCoefs(nodeId, node.frictionCoef, node.slidingFrictionCoef)
   end
+end
+
+-- Snow Anywhere reads the friction once and keeps it until the car is reset, so it is told
+-- to read it again. It then puts its own snow factor on top of our grip.
+local function refreshSnowMod()
+  local snowGrip = rawget(_G, "snowWeatherGrip")
+  if type(snowGrip) ~= "table" or type(snowGrip.onReset) ~= "function" then return end
+  local ok, err = pcall(snowGrip.onReset)
+  if not ok then log("W", logTag, "Could not pass the grip on to Snow Anywhere: " .. tostring(err)) end
 end
 
 -- The game's tires also get stiffer sidewalls with more pressure, so do the same.
@@ -112,6 +132,7 @@ function M.update(dt)
   local ok, err = pcall(function()
     applyAxle(axles.front, settings.gripFront, settings.pressureFront)
     applyAxle(axles.rear, settings.gripRear, settings.pressureRear)
+    refreshSnowMod()
   end)
   if not ok then log("E", logTag, "Could not change the tires: " .. tostring(err)) end
 end

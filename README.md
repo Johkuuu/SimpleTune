@@ -63,7 +63,8 @@ the spot, which also repairs it.
    `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current`.
 3. Start the game, load a map, press **F4**.
 
-The key can be changed in the game's controls (search for "SimpleTune").
+**F4**, **Esc** or the X in the corner closes the window. Both keys can be changed in the
+game's controls (search for "SimpleTune").
 
 To remove it, delete the folder. The mod writes three files of its own outside it:
 `settings/simpleTune/setups.json` (your saved builds),
@@ -141,7 +142,7 @@ About 10,500 lines of Lua in small files, one job each.
   `ui/` becomes a tab automatically.
 - `lua/vehicle/`: the code that runs inside each vehicle and changes the engine,
   drivetrain, suspension, tires, weight, aero and exhaust while driving.
-- `lua/ge/extensions/core/input/actions/` and `settings/inputmaps/`: the F4 hotkey.
+- `lua/ge/extensions/core/input/actions/` and `settings/inputmaps/`: the F4 and Esc keys.
 - `scripts/simple_tune/modScript.lua`: loads the mod when the game starts.
 - `tools/pack.ps1`: builds `simple_tune.zip` for the BeamNG mod repository from the
   last commit. Only `lua/`, `scripts/` and `settings/` go into the zip.

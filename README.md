@@ -116,9 +116,9 @@ AI model chose, and they are stated here so nobody mistakes them for data.
 - Mods are made in many ways, so support for them is not a promise for every mod. It was
   tested with five popular vehicle mods from the BeamNG repository (Gavril Vertex NA2,
   2020 Hirochi CCF, 1994 ETK K-Series, 1980's Ibishu 300BX, Hirochi Prasu) and the
-  Beam-Monsters Chassis Pack: every engine in them was fitted to an ETK 800 and idled
-  there, and one of the game's engines was fitted to each of the cars. Nobody drove all of
-  these combinations. An engine that does not use the game's combustion engine, or that a
+  Beam-Monsters Chassis Pack: every engine in them was fitted to an ETK 800, and one of
+  the game's engines was fitted to each of the cars. Only a few of these combinations were
+  driven, briefly and in a straight line. An engine that does not use the game's combustion engine, or that a
   mod names differently than the game does, is not found.
 - A car with an engine or a kit from a mod needs that mod to stay active. Without it the
   car gets its own engine back, and a saved build says which mod is missing.

@@ -8,9 +8,11 @@ local slotTree = require("simpleTune/parts/slotTree")
 
 -- The slots of a newly fitted part are not in the tree before the game rebuilds the
 -- vehicle, so they are added here. The game ignores slots that turn out not to exist.
+-- The slots around it may be missing too: they are added without a part, which gives them
+-- their default one.
 local function addSlot(tree, path)
   local parentPath, name = path:match("^(.*/)([^/]+)/$")
-  local parent = parentPath and slotTree.find(tree, parentPath)
+  local parent = parentPath and (slotTree.find(tree, parentPath) or addSlot(tree, parentPath))
   if not parent then return nil end
   local slot = {path = path, children = {}}
   parent.children = parent.children or {}

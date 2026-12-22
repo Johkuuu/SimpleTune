@@ -50,8 +50,11 @@ local function isElectricCar()
 end
 
 -- Electric and combustion cars can't use each other's builds: some models come as
--- both, and the parts of one would break the other.
+-- both, and the parts of one would break the other. A car left without any engine or
+-- motor can be put right with any build of its own model.
 local function fitsCurrentDrive(build)
+  local info = simpleTune_bridge.getState().info
+  if info and not info.hasEngine then return isForCurrentModel(build) end
   return (build.isElectric == true) == isElectricCar()
 end
 

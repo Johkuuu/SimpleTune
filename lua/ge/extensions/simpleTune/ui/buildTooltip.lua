@@ -68,6 +68,7 @@ local function makeTooltip(setup)
   if alignment and not tableIsEmpty(alignment) then table.insert(lines, "Wheel alignment: changed") end
   local body = setup.build and setup.build.body
   if body and not tableIsEmpty(body) then table.insert(lines, "Weight and aero: " .. describeBody(body)) end
+  table.insert(lines, 1, setup.name) -- a long one is cut off in the list
   return table.concat(lines, "\n")
 end
 

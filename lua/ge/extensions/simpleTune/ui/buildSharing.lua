@@ -60,9 +60,9 @@ function M.paste()
     return setMessage("The build could not be saved. See the console for details.", "error")
   end
   log("I", logTag, "Added a build from a code, made with " .. build.model)
-  local added = string.format("Added \"%s\", made with %s. Press Load to fit it.", name, build.vehicleName)
+  local added = string.format("Added \"%s\", made with %s. ", name, build.vehicleName)
   local missing = missingParts.findEngine(build) or missingParts.findKit(build)
-  setMessage(missing and added .. " " .. missing or added, missing and "warning")
+  setMessage(added .. (missing or "Press Load to fit it."), missing and "warning")
 end
 
 -- Setups from before version 0.8.0 have no build to share.

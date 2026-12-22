@@ -191,7 +191,7 @@ end
 
 -- Sent by the game's minimap while it draws itself, before or after our window.
 local function onDrawOnMinimap()
-  if windowOrder.minimapDrawn() and isOnShow() then windowOrder.raise(windowName) end
+  if windowOrder.hasMinimapComeToFront() and isOnShow() then windowOrder.raise(windowName) end
 end
 
 -- The car has changed or was rebuilt, so a tab that failed gets another try.

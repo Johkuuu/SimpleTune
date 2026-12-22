@@ -84,10 +84,20 @@ AI model chose, and they are stated here so nobody mistakes them for data.
   one. The split and the limits are the model's choice, based on general knowledge,
   not on sources that were looked up.
 - **Straight Pipe sound.** The pipe ends are opened and the game's exhaust equalizer
-  is changed. It plays up to 4.5 dB louder than the engine's own recording, which is
-  above the limit the game sets itself. Loudness, rasp and firing pulses follow load
-  and revs, and the drone's tone follows the heat of the exhaust. The amounts are
-  chosen, not measured.
+  is changed. No recording is replaced. How loudness and rasp follow the revs comes
+  from published measurements of a 1.5 l four cylinder with an open pipe and with its
+  silencers ([Moustafa 1989](https://journals.ekb.eg/article_25871_00df6c1bb8333f1ae745727c083791c3.pdf)):
+  silencers take away more the higher the revs, more from the high tones than from the
+  low ones, and above 60 % load the loudness hardly changes. Where the pipe booms comes
+  from the quarter waves that fit in a pipe closed at the valves, with measured gas
+  temperatures ([van der Walt 2002](https://eprints.soton.ac.uk/465030/1/905545.pdf)).
+  Those are measurements of single engines, read from scanned papers and used for every
+  engine with the revs scaled to its rev limit. The game's own silencers are about
+  half as strong as the measured ones, so every amount is taken at 0.45: up to 6.4 dB
+  louder than the engine's own recording, which is above the limit the game sets
+  itself, and up to 6.9 dB more rasp. The rasp that is left without load, the drop
+  when coasting, the firing pulses, the size of the boom and what a turbine takes away
+  are chosen, not measured.
 - **Straight Pipe and turbo.** 12 % more turbine drive, which is an estimate. The
   whistle is up to three times as loud, most under load, and comes in earlier, so that
   it is heard over the exhaust. That is a choice, not physics.

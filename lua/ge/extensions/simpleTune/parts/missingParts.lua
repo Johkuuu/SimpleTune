@@ -35,7 +35,7 @@ function M.findExtras(build, skippedParts, unplacedParts)
       .. "They may come from a mod that is not active.", skippedParts)
   end
   if unplacedParts > 0 then
-    return string.format("The build was loaded, but %d of its parts have no place in this version of the car and were left out.",
+    return string.format("The build was loaded. Parts left out, as this version of the car has no place for them: %d.",
       unplacedParts)
   end
   return nil

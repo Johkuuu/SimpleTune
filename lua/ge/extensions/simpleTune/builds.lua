@@ -31,7 +31,8 @@ local vehicleConfig = require("simpleTune/vehicleConfig")
 
 local logTag = "simpleTune"
 
-local pendingTune -- {vehicleId, settings, tires, chassis, body, isSameModel, isReady, time}, waits until the vehicle is rebuilt
+-- {vehicleId, model, enginePart, settings, tires, chassis, body, isSameModel, isReady, time}, waits until the vehicle is rebuilt
+local pendingTune
 local pendingSeconds = 30 -- a rebuild that takes longer has failed
 
 local function getModel(vehicleId)
@@ -119,9 +120,14 @@ local function getCurrent()
   log("E", logTag, "Could not read the build: " .. tostring(build))
 end
 
--- Returns the number of car parts that don't exist any more.
+-- The engine to swap in, nil if the car's own one is the right one.
+local function getEngineToFit(build)
+  return build.engine or not isForCurrentModel(build) and build.ownEngine or nil
+end
+
+-- Returns the number of car parts that don't exist any more, and of those without a slot.
 local function fitBuild(vehicleId, build)
-  local entry, tree, vars, skipped = vehicleConfig.getEntry(vehicleId), nil, nil, 0
+  local entry, tree, vars, skipped, unplaced = vehicleConfig.getEntry(vehicleId), nil, nil, 0, 0
   if isForCurrentModel(build) then
     tree = vehicleConfig.getPartsTree(vehicleId)
     if build.alignment then -- builds from before 0.18.0 have none and leave the alignment alone
@@ -130,14 +136,12 @@ local function fitBuild(vehicleId, build)
     end
     local ioCtx = carParts.getIoCtx(vehicleId)
     local parts = tableMerge(shallowcopy(build.otherParts or {}), build.carParts or {})
-    entry.originalParts, skipped = partsList.fit(ioCtx, tree, entry.originalParts, parts)
-    entry.engine = deepcopy(build.engine)
-  else
-    entry.engine = deepcopy(build.engine or build.ownEngine)
+    entry.originalParts, skipped, unplaced = partsList.fit(ioCtx, tree, entry.originalParts, parts)
   end
+  entry.engine = deepcopy(getEngineToFit(build))
   entry.kits = deepcopy(build.kits) -- builds from before 0.20.0 have none
   vehicleConfig.save(vehicleId, entry, tree, vars)
-  return skipped
+  return skipped, unplaced
 end
 
 -- Rebuilds the vehicle in place, then applies the tuning settings.
@@ -149,26 +153,34 @@ local function load(build, settings)
   local missing = missingParts.findEngine(build)
   if missing then return missing end
 
-  local engine = build.engine or build.ownEngine
+  local engine = getEngineToFit(build)
   local vehicleId = simpleTune_bridge.getState().vehicleId
   pendingTune = {
-    vehicleId = vehicleId, settings = settings, tires = build.tires, chassis = build.chassis, body = build.body,
-    isSameModel = isForCurrentModel(build), time = os.time()
+    vehicleId = vehicleId, model = getModel(vehicleId), enginePart = engine and engine.part,
+    settings = settings, tires = build.tires, chassis = build.chassis, body = build.body, isSameModel = isForCurrentModel(build), time = os.time()
   }
   log("I", logTag, string.format("Loading a build from %s with engine %s", tostring(build.model), engine and tostring(engine.id) or "the car's own"))
   if build.isElectric and not pendingTune.isSameModel then
     pendingTune.isReady = true -- another electric car keeps its own motors, so only the tune is used
     return nil
   end
-  local ok, result = pcall(fitBuild, vehicleId, build)
-  if ok then return missingParts.findExtras(build, result) end
+  local ok, result, unplaced = pcall(fitBuild, vehicleId, build)
+  if ok then return missingParts.findExtras(build, result, unplaced) end
   pendingTune = nil
   log("E", logTag, "Could not load the build: " .. tostring(result))
   return "The build could not be loaded. See the console for details."
 end
 
+-- The player may have picked another car right after loading a build. It gets the same ID,
+-- so the car is recognized by its model and the engine the build put into it.
 local function onSimpleTuneEngineReady(vehicleId)
-  if pendingTune and pendingTune.vehicleId == vehicleId then pendingTune.isReady = true end
+  if not pendingTune or pendingTune.vehicleId ~= vehicleId then return end
+  local engine = vehicleConfig.getEntry(vehicleId).engine
+  if pendingTune.model == getModel(vehicleId) and pendingTune.enginePart == (engine and engine.part) then
+    pendingTune.isReady = true
+  else
+    pendingTune = nil
+  end
 end
 
 -- One frame later, so that the tuner knows the new engine for sure.

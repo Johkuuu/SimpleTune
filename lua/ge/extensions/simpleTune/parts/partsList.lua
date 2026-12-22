@@ -29,9 +29,11 @@ end
 
 -- parts: slot path -> part name ("" is empty). Changes the tree.
 -- A part that doesn't exist, for example because its mod was removed, leaves its slot as
--- it is. Returns the updated originals, see originals.lua, and the number of those parts.
+-- it is. Returns the updated originals, see originals.lua, the number of those parts, and
+-- the number of parts for slots that this version of the car doesn't have.
 function M.fit(ioCtx, tree, remembered, parts)
-  local paths, known, skipped = tableKeys(parts), jbeamIO.getAvailableParts(ioCtx) or {}, 0
+  local paths, known = tableKeys(parts), jbeamIO.getAvailableParts(ioCtx) or {}
+  local skipped, unplaced = 0, 0
   table.sort(paths, function(a, b) -- a part comes before its own sub-parts
     if #a ~= #b then return #a < #b end
     return a < b
@@ -46,9 +48,11 @@ function M.fit(ioCtx, tree, remembered, parts)
     elseif not slot and isRemembered(remembered, path) then
       slot = addSlot(tree, path)
       if slot then slot.chosenPartName = parts[path] end
+    elseif not slot and parts[path] ~= "" then
+      unplaced = unplaced + 1
     end
   end
-  return remembered, skipped
+  return remembered, skipped, unplaced
 end
 
 return M

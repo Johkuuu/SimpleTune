@@ -26,12 +26,17 @@ function M.findKit(build)
 end
 
 -- A build is loaded without a kit or car part that is gone. Returns a text about it, or nil.
-function M.findExtras(build, skippedParts)
+-- skippedParts, unplacedParts: see partsList.lua.
+function M.findExtras(build, skippedParts, unplacedParts)
   local missingKit = M.findKit(build)
   if missingKit then return "The build was loaded without its kit. " .. missingKit end
   if skippedParts > 0 then
     return string.format("The build was loaded, but %d of its parts were not found and were left as they are. "
       .. "They may come from a mod that is not active.", skippedParts)
+  end
+  if unplacedParts > 0 then
+    return string.format("The build was loaded, but %d of its parts have no place in this version of the car and were left out.",
+      unplacedParts)
   end
   return nil
 end

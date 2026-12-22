@@ -9,11 +9,12 @@ local upvalues = require("simpleTune/upvalues")
 local rpmToAV = math.pi / 30
 local pascalPerPSI = 6894.757
 local powerPerPSI = 0.0000087 * pascalPerPSI -- the game's rule: 1 PSI is about 6% more torque
+local logTag = "simpleTune"
 local superchargerRange = 0.5 -- adjustable from 50% to 150% of the stock pressure
 
 local engine
 local turbo        -- {stock, min, max, value, halfRange, isOffset, curves, data, engineRPM, maxTurboRPM, getTorqueCoefs}, nil if not fitted
-local supercharger -- {stock, min, max, factor, lossPerRPM, getTorqueCoefs}, nil if not fitted
+local supercharger -- {stock, min, max, factor, lossPerRPM, clutch, getTorqueCoefs}, nil if not fitted
 
 local function getData(kind)
   local name = (v.data[engine.name] or {})[kind]
@@ -46,14 +47,36 @@ local function getTurboCoefs()
   return coefs
 end
 
+-- How much of the engine's speed the blower's clutch passes on, 0 to 1. The game's own rule.
+local function getClutchShare(rpm)
+  local clutch = supercharger.clutch
+  local engaged = min(max((rpm - clutch.engageRPM) / clutch.engageRange, 0), 1)
+  local released = min(max((rpm - clutch.releaseRPM) / clutch.releaseRange, 0), 1)
+  return min(engaged, 1 - released)
+end
+
 -- Same for the supercharger: only the pressure part changes, not what it costs to drive it.
 local function getSuperchargerCoefs()
   local coefs = supercharger.getTorqueCoefs()
   for key, coef in pairs(coefs) do
-    local gain = coef - 1 + supercharger.lossPerRPM * (key - 1)
+    local gain = coef - 1 + supercharger.lossPerRPM * (key - 1) * getClutchShare(key - 1)
     if coef ~= 1 then coefs[key] = coef + gain * (supercharger.factor - 1) end
   end
   return coefs
+end
+
+local curveNames = {"turboExhaustCurve", "turboEfficiencyCurve"}
+
+-- The game's own curves of the turbo, nil if one of them is not there (any more).
+local function findCurves(device)
+  local curves = upvalues.find(device.turbocharger.updateFixedStep, "turbo")
+  if type(curves) ~= "table" then return nil end
+  local pressureType = type(curves.turboPressureCurve) -- the game can keep this one in a C array
+  local isWhole = pressureType == "table" or pressureType == "cdata"
+  for _, name in ipairs(curveNames) do isWhole = isWhole and type(curves[name]) == "table" end
+  if isWhole then return curves end
+  log("W", logTag, "The turbo's curves were not found, so its boost can end at the stock rev limit")
+  return nil
 end
 
 local function initTurbo(device)
@@ -66,8 +89,19 @@ local function initTurbo(device)
     stock = target, min = 0, max = max(peak, target), value = target,
     halfRange = type(wastegateRange) == "number" and wastegateRange * 0.5 / pascalPerPSI or 0,
     data = data, engineRPM = device.maxRPM, maxTurboRPM = findPeak(data.pressurePSI, 1),
-    curves = upvalues.find(device.turbocharger.updateFixedStep, "turbo"),
+    curves = findCurves(device),
     getTorqueCoefs = device.turbocharger.getTorqueCoefs
+  }
+end
+
+local smallestRange = 0.001 -- RPM, so that a clutch without a range doesn't divide by zero
+
+local function readClutch(data, maxRPM)
+  local engageRPM = data.clutchEngageRPM or 1000
+  local releaseRPM = data.clutchDisengageRPM or maxRPM * 2
+  return {
+    engageRPM = engageRPM, engageRange = max(data.clutchEngageRange or engageRPM * 0.2, smallestRange),
+    releaseRPM = releaseRPM, releaseRange = max(data.clutchDisengageRange or releaseRPM * 0.05, smallestRange)
   }
 end
 
@@ -78,8 +112,16 @@ local function initSupercharger(device)
   return {
     stock = target, min = target * (1 - superchargerRange), max = target * (1 + superchargerRange), factor = 1,
     lossPerRPM = (data.crankLossPer1kRPM or 5) * 0.001 * (data.gearRatio or 1),
+    clutch = readClutch(data, device.maxRPM),
     getTorqueCoefs = device.supercharger.getTorqueCoefs
   }
+end
+
+-- The damage factor without the tuned boost: 1 for a healthy unit.
+local function getHealth()
+  local _, condition = engine.supercharger.getPartCondition()
+  local coef = condition and condition.damagePressureCoef
+  return coef and coef / supercharger.factor or 1
 end
 
 local gameApplyDamage -- the game's own damage handler of the supercharger
@@ -90,11 +132,10 @@ local gameApplyDamage -- the game's own damage handler of the supercharger
 local function applySuperchargerDamage(amount)
   if not supercharger then return gameApplyDamage(amount) end
   local unit = engine.supercharger
-  local _, condition = unit.getPartCondition()
-  local health = (condition and condition.damagePressureCoef or 1) / supercharger.factor
+  local health = getHealth()
   unit.setPartCondition(0, {damagePressureCoef = health})
   gameApplyDamage(amount)
-  _, condition = unit.getPartCondition()
+  local _, condition = unit.getPartCondition()
   health = condition and condition.damagePressureCoef or health
   unit.setPartCondition(0, {damagePressureCoef = health * supercharger.factor})
 end
@@ -109,8 +150,6 @@ function M.init(device)
     device.supercharger.applyDeformGroupDamage = applySuperchargerDamage
   end
 end
-
-local curveNames = {"turboExhaustCurve", "turboEfficiencyCurve"}
 
 -- The turbo's engine curves end a bit above the stock redline. Without this the
 -- boost would vanish as soon as a raised rev limit goes past that.
@@ -148,8 +187,7 @@ end
 -- supercharger's wear (its call is commented out in combustionEngine.lua), so it is
 -- always new.
 local function applySupercharger(pressure)
-  local _, condition = engine.supercharger.getPartCondition()
-  local health = (condition and condition.damagePressureCoef or 1) / supercharger.factor
+  local health = getHealth()
   local value = pressure and min(max(pressure, supercharger.min), supercharger.max) or supercharger.stock
   supercharger.factor = value / supercharger.stock
   engine.supercharger.setPartCondition(0, {damagePressureCoef = health * supercharger.factor})

@@ -22,11 +22,13 @@ local flags = bit.bor(im.WindowFlags_NoTitleBar, im.WindowFlags_NoCollapse, im.W
   im.WindowFlags_NoScrollWithMouse, im.WindowFlags_NoSavedSettings, im.WindowFlags_NoFocusOnAppearing)
 local background = im.ImVec4(18 / 255, 19 / 255, 22 / 255, 0.7)
 
-local pins -- gauge key -> {x, y, width, height, windowId, needsPlacing}
+local pins -- gauge key -> {x, y, width, height, windowId, closeId, needsPlacing, grabbed}
 local isLive = false
 local open = im.BoolPtr(true) -- the windows have no close button, so this stays true
 local position, windowSize, sizeMin, sizeMax = im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(0, 0)
 local buttonSize = im.ImVec2(0, 0)
+local closeWidth, closeHeight = 0, nil -- the size of the "x", measured again when the text size changes
+local hasMenuError = false
 
 local function newPin(key, x, y, width, height)
   return {x = x, y = y, width = width, height = height, needsPlacing = true,
@@ -97,15 +99,23 @@ local function drawUnpin(pin, corner, width, scale)
   buttonSize.x, buttonSize.y = side, side
   local clicked = im.InvisibleButton(pin.closeId, buttonSize)
   local color = im.IsItemHovered() and "text" or "muted"
-  shapes.text(im.GetWindowDrawList(), position.x + (side - im.CalcTextSize("x").x) / 2, position.y + (side - im.GetTextLineHeight()) / 2, color, "x")
+  local height = im.GetTextLineHeight()
+  if height ~= closeHeight then closeWidth, closeHeight = im.CalcTextSize("x").x, height end
+  shapes.text(im.GetWindowDrawList(), position.x + (side - closeWidth) / 2, position.y + (side - height) / 2, color, "x")
   return clicked
 end
 
--- Remembers where the player left the window, once the mouse is let go.
+-- Remembers where the player left the window, once the mouse is let go. A window that only
+-- was pulled back onto a smaller screen keeps its saved place.
 local function remember(key, pin, corner, size)
-  if im.IsMouseDown(0) then return end
   local x, y, width, height = math.floor(corner.x), math.floor(corner.y), math.floor(size.x), math.floor(size.y)
-  if x == pin.x and y == pin.y and width == pin.width and height == pin.height then return end
+  if im.IsMouseClicked(0) then
+    pin.grabbed = im.IsWindowHovered(im.HoveredFlags_AllowWhenBlockedByActiveItem) and {x, y, width, height} or nil
+  end
+  local grabbed = pin.grabbed
+  if im.IsMouseDown(0) or not grabbed then return end
+  pin.grabbed = nil
+  if x == grabbed[1] and y == grabbed[2] and width == grabbed[3] and height == grabbed[4] then return end
   pin.x, pin.y, pin.width, pin.height = x, y, width, height
   save(key, pin)
 end
@@ -148,9 +158,23 @@ local function setLive(wanted)
   simpleTune_bridge.setLive(wanted, liveUser)
 end
 
+local function readMenuState()
+  return core_input_bindings.getMenuActionMapEnabled() == true
+end
+
+local function isGameMenuOpen()
+  local ok, isOpen = pcall(readMenuState)
+  if ok then return isOpen end
+  if not hasMenuError then
+    hasMenuError = true
+    log("W", "simpleTune", "Pinned gauges can't tell if the game's menu is open: " .. tostring(isOpen))
+  end
+  return false
+end
+
 local function onUpdate()
   if not pins then load() end
-  local isMenuOpen = core_input_bindings.getMenuActionMapEnabled() == true
+  local isMenuOpen = isGameMenuOpen()
   setLive(next(pins) ~= nil and not isMenuOpen) -- the car only sends live data while someone is looking
   if isMenuOpen or not next(pins) then return end
 

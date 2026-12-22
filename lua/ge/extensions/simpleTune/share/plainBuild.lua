@@ -10,7 +10,10 @@ local setupCheck = require("simpleTune/setupCheck")
 local longestText = 1000 -- slot paths can be long
 local longestName = 47 -- in bytes, what the name field on the Presets page holds
 local biggestNumber = 1e6
+local logTag = "simpleTune"
 local valueSections = {"tires", "chassis", "alignment", "body"}
+
+local leftOut = 0 -- values of the current build that did not pass
 
 local function plainText(value)
   if type(value) ~= "string" or #value > longestText then return nil end
@@ -23,6 +26,7 @@ local function plainMap(map, getPlain)
   local plain = {}
   for key, value in pairs(map) do
     if type(key) == "string" and plainText(key) == key then plain[key] = getPlain(value) end
+    if plain[key] == nil then leftOut = leftOut + 1 end
   end
   return plain
 end
@@ -57,6 +61,7 @@ end
 -- only the known fields. The list of part names is left out, as it would double the code.
 function M.reduce(setup)
   local build = setup.build
+  leftOut = 0
   local plain = {
     model = plainText(build.model), vehicleName = plainText(build.vehicleName),
     engine = plainPart(build.engine), ownEngine = plainPart(build.ownEngine),
@@ -65,7 +70,11 @@ function M.reduce(setup)
     isElectric = build.isElectric == true or nil
   }
   for _, name in ipairs(valueSections) do plain[name] = plainMap(build[name], plainNumber) end
-  return {name = plainText(setup.name), engine = plainText(setup.engine), settings = plainMap(setup.settings, tuneValue), build = plain}
+  local settings = plainMap(setup.settings, tuneValue)
+  if leftOut > 0 then
+    log("W", logTag, string.format("Left %d values out of a build code: too long, too big or not known", leftOut))
+  end
+  return {name = plainText(setup.name), engine = plainText(setup.engine), settings = settings, build = plain}
 end
 
 -- data: what was read from a code. Returns a setup that is safe to save, or nil.

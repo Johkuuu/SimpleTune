@@ -63,10 +63,13 @@ end
 local function prepareTurbo(turbo, engine)
   if type(turbo.engineDef) ~= "table" or type(turbo.pressurePSI) ~= "table" then error("it is not a whole turbocharger") end
   if type(turbo.inertia) ~= "number" then turbo.inertia = fallbackInertia end
+  local limit = turbo.wastegateLimit
+  if not isBoostSetting(limit) then limit, turbo.wastegateLimit = nil, nil end
   if not isBoostSetting(turbo.wastegateStart) then
-    turbo.wastegateStart = math.floor((highest(turbo.pressurePSI, 2) or 0) * fallbackBoostShare + 0.5)
+    local start = math.floor((highest(turbo.pressurePSI, 2) or 0) * fallbackBoostShare + 0.5)
+    for _, pressure in pairs(type(limit) == "table" and limit or {limit}) do start = math.min(start, pressure) end
+    turbo.wastegateStart = start
   end
-  if not isBoostSetting(turbo.wastegateLimit) then turbo.wastegateLimit = nil end
   stretchToEngine(turbo, engine)
 end
 

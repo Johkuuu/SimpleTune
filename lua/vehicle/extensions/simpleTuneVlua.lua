@@ -158,6 +158,7 @@ local function updateGFX(dt)
   elseif liveError ~= tostring(data) then
     liveError = tostring(data)
     log("W", logTag, "Could not read the live data: " .. liveError)
+    sendToGE("onSimpleTuneLive", {}) -- so that no old values stay on show
   end
 end
 

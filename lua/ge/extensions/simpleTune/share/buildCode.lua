@@ -21,7 +21,7 @@ local logTag = "simpleTune"
 local codeVersion = 1
 local headerLength = 6 -- bytes, exactly 8 letters
 local maxBytes = 2 ^ 16 - 1
-local maxText = 32 * 1024 -- a big build is about 10 KB
+local maxText = 32 * 1024 -- a big build is about 10 KB. All tries together may read this much, as it takes time.
 local maxTries = 5 -- how many times "ST1-" is looked for in one text
 
 local noCode = "There is no build code on the clipboard. Copy the whole code first. It starts with ST1-."
@@ -63,8 +63,9 @@ local function toBinary(letters)
   return mime.unb64(letters .. ("="):rep(-#letters % 4)) or ""
 end
 
--- text: starts right behind the "ST1-". Returns the setup, nil if there is no whole code.
-local function decode(text)
+-- text: starts right behind the "ST1-". budget: {left}, how many letters may still be
+-- unpacked. Returns the setup, nil if there is no whole code.
+local function decode(text, budget)
   -- A code can stand in the middle of a message: its own length says where it ends.
   local longest = math.ceil((headerLength + maxBytes) * 4 / 3)
   local letters = text:sub(1, longest * 2):gsub("[^%w+/]", "")
@@ -73,7 +74,8 @@ local function decode(text)
   local length = headerLength + toNumber(header:sub(1, 2))
   local bytes = toBinary(letters:sub(1, math.ceil(length * 4 / 3)))
   if #bytes < length then return nil end
-  local content = textCodec.unpack(bytes:sub(headerLength + 1, length), maxText)
+  local content, read = textCodec.unpack(bytes:sub(headerLength + 1, length), budget.left)
+  budget.left = budget.left - (content and #content or read)
   if not content or getChecksum(content) ~= toNumber(header:sub(3, 6)) then return nil end
   return plainBuild.restore(jsonDecode(content))
 end
@@ -82,14 +84,16 @@ end
 -- tried. Returns the setup, or nil and a message for the player.
 local function find(text)
   local problem, position = noCode, 1
+  local budget = {left = maxText}
   for _ = 1, maxTries do
     local _, last, version = text:find("ST(%d+)%-", position)
     if not last then break end
     if tonumber(version) == codeVersion then
-      local ok, setup = pcall(decode, text:sub(last + 1))
+      local ok, setup = pcall(decode, text:sub(last + 1), budget)
       if ok and setup then return setup end
       if not ok then log("W", logTag, "Could not read a build code: " .. tostring(setup)) end
       problem = damaged
+      if budget.left <= 0 then break end
     elseif problem == noCode then
       problem = otherVersion
     end

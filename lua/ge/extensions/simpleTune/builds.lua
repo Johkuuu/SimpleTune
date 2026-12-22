@@ -79,6 +79,7 @@ local function describe(state, slots, otherSlots)
       table.insert(build.details, slot.label .. ": " .. slot.chosenName)
     end
   end
+  local tree = vehicleConfig.getPartsTree(vehicleId)
   build.tires = deepcopy(simpleTune_tireTuner.getSettings())
   build.chassis = deepcopy(simpleTune_chassisTuner.getSettings())
   build.body = deepcopy(simpleTune_bodyTuner.getSettings())
@@ -92,10 +93,11 @@ local function describe(state, slots, otherSlots)
   elseif info.swap and info.swap.applied then
     build.engine = vehicleConfig.getEntry(vehicleId).engine
   else
-    local engineSlot = slotTree.findPart(vehicleConfig.getPartsTree(vehicleId), info.partName)
+    local engineSlot = slotTree.findPart(tree, info.partName)
     if engineSlot then build.carParts[engineSlot.path] = info.partName end
     build.ownEngine = describeOwnEngine(build.model, info, engineSlot and engineSlot.path, slots)
   end
+  partsList.addSlotsBetween(tree, build.carParts)
   return build
 end
 

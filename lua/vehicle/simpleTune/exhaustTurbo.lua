@@ -9,6 +9,7 @@
 -- so the turbo comes in earlier and peak boost stays.
 -- The turbine's whistle leaves through the pipe, and no muffler takes it away any more.
 -- It is made much louder than that alone, so that it is heard over the open exhaust.
+-- It is loudest under load. Without throttle little gas drives the turbine, and it fades.
 -- A small turbine sits tight in the gas stream and smooths the pulses more than a big one.
 
 local M = {}
@@ -18,9 +19,11 @@ local upvalues = require("simpleTune/upvalues")
 local spoolGain = 0.12 -- more drive for the turbine when all back pressure is gone
 local whineGain = 2 -- louder turbine whistle: 1 + this times the game's volume
 local lowSpeedShare = 0.5 -- 0 = volume grows evenly with the turbo's speed like in the game, 1 = with its square root
+local coastingWhine = 0.4 -- share of the whistle's volume without load
 local rpmToAV = math.pi / 30
 local smallInertia, bigInertia = 0.08, 0.8 -- the game's "inertia" of small and big turbos
 
+local engine
 local turbo      -- the game's turbo module, nil if none is fitted
 local driveCurve -- engine RPM -> how hard the exhaust drives the turbine; the game's own table
 local stockDrive -- the same values as the car came with
@@ -58,7 +61,7 @@ end
 function M.init(device)
   turbo = nil
   if not device.turbocharger or device.turbocharger.isExisting ~= true then return end
-  turbo = device.turbocharger
+  engine, turbo = device, device.turbocharger
   size = readSize(device)
   -- The game keeps these to itself. If an update renames them, that effect is left out.
   local data = upvalues.find(turbo.updateFixedStep, "turbo")
@@ -96,7 +99,9 @@ end
 local function updateSounds(...)
   stockUpdateSounds(...)
   local speed = turbo.turboAV or 0
-  obj:setVolumePitch(whine.source, getLoudSpeed(speed) * whine.volumePerAV * (1 + whineGain), speed * whine.pitchPerAV)
+  local load = engine.soundLoadSmoother and math.min(math.max(engine.soundLoadSmoother:value(), 0), 1) or 1
+  local gain = (1 + whineGain) * (coastingWhine + (1 - coastingWhine) * load)
+  obj:setVolumePitch(whine.source, getLoudSpeed(speed) * whine.volumePerAV * gain, speed * whine.pitchPerAV)
 end
 
 local function setWhine(isLouder)

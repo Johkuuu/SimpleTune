@@ -1,6 +1,7 @@
 -- SimpleTune (vehicle side): straight pipe exhaust sound.
 -- Responsibility: make the engine sound as if its exhaust were one open pipe, without
--- changing a part or the car's looks. What it does to the torque is up to exhaustFlow.lua.
+-- changing a part or the car's looks. How the tone follows load and revs is up to
+-- exhaustTone.lua, what the pipe does to the torque up to exhaustFlow.lua.
 --
 -- How the game makes exhaust sound: every engine has a recording of its bare, open
 -- exhaust. The pipe's nodes then say how much each muffler, catalyst and resonator
@@ -10,22 +11,19 @@
 --   * the turbo stays, and its turbine still breaks up the pulses, so a turbo engine
 --     ends up quieter and duller than one without, most with a small turbo
 --   * nothing soaks up the high tones any more: more rasp, least with a diesel
---   * the single firing pulses come through, most clearly with few cylinders
---   * the pipe booms at its own tone, which depends on its length (the drone)
+--   * the single firing pulses come through, and the pipe booms at its own tone
 --   * no catalyst burns the leftover fuel, so it pops in the pipe when you lift
---     off, a little even with an engine that never does so with its own exhaust
+--     off, a little even with an engine that never does so with its own exhaust.
+--     No two pops are equally loud
 
 local M = {}
 
+local exhaustTone = require("simpleTune/exhaustTone")
 local exhaustTurbo = require("simpleTune/exhaustTurbo")
 
-local soundSpeed = 480 -- m/s in hot exhaust gas
-local pipeDetour = 1.2 -- a pipe is longer than the straight line from engine to tip
-local shortestPipe, longestPipe = 1, 6 -- meters
-local droneGain, droneWidth = 3, 0.3 -- dB
-local highestGain = 12 -- dB, no tone control ends up higher than this
 local openGain = 4.5 -- dB, how much louder than its recording an engine without a turbo gets
 local loudestGain = 10 -- dB, the most the game's sound engine takes
+local smallestStep = {freq = 2, gain = 0.2, reso = 0.01} -- smaller changes are not sent to the game
 
 -- What the turbine still takes away, for a small and a big turbo.
 local turboRange = {
@@ -33,23 +31,20 @@ local turboRange = {
   backfire = {0.6, 0.8}, backfireTone = {0.7, 0.9}, rasp = {0.65, 0.85}
 }
 
--- Tone, in dB on top of the engine's own. Popping is a factor on the engine's own, and
--- leastPopping is for engines that have little or none: with 0.8 a lift-off is just loud enough
--- for the game to play it from about 5700 RPM on, with 0.3 it never is.
-local tones = {
-  gasoline = {bass = 2, rasp = 5.5, popping = 1.5, leastPopping = 0.8},
-  diesel = {bass = 3, rasp = 1, popping = 1, leastPopping = 0}
-}
+-- A factor on the engine's own popping, and the least for engines that have little or none: with
+-- 0.8 a lift-off is just loud enough for the game to play it from about 5700 RPM on, with 0.3 it never is.
+local popping = {gasoline = {factor = 1.5, least = 0.8}, diesel = {factor = 1, least = 0}}
 local turboPoppingShare = 0.85
 local mostPopping = 2
+local quietestPop, loudestPop = 0.55, 1.2 -- each pop is somewhere between these, times the volume of the pipe
 
 local engine         -- nil if this engine's exhaust sound can't be changed
 local turbo          -- {openness, gain, backfire, backfireTone, rasp}, nil without a turbo
-local stockTone      -- the sound settings the engine came with
 local stockPopping   -- {instant, sustained}
 local stockNodes = setmetatable({}, {__mode = "k"}) -- pipe end -> the values it came with
 local stockSendSound, stockSetValves -- the engine's own functions, see setHooks
 local valves -- {muffling, gain}: how the car's drive mode wants its exhaust valves
+local fittedGain = 0 -- dB, the loudness with the fitted exhaust
 local isStraight = false
 local knownEnds, knownCount -- the pipe ends that were last changed
 local noEnds = {}
@@ -64,10 +59,6 @@ function M.init(device)
   local config = device.soundConfiguration and device.soundConfiguration.exhaust
   local params = config and config.params
   if not params or not params.eq_a_gain or not params.base_gain then return end
-  stockTone = {
-    eq_a_gain = params.eq_a_gain, eq_b_gain = params.eq_b_gain, eq_e_gain = params.eq_e_gain,
-    eq_c_freq = params.eq_c_freq, eq_c_gain = params.eq_c_gain, eq_c_reso = params.eq_c_reso
-  }
   stockPopping = {instant = device.instantAfterFireCoef or 0, sustained = device.sustainedAfterFireCoef or 0}
   stockSendSound, stockSetValves = device.setEngineSoundParameterList, device.setExhaustGainMufflingOffset
   turbo = nil
@@ -75,18 +66,23 @@ function M.init(device)
     turbo = {}
     for name, range in pairs(turboRange) do turbo[name] = range[1] + (range[2] - range[1]) * exhaustTurbo.getSize() end
   end
+  exhaustTone.init(device, params, turbo and turbo.rasp or 1)
   engine = device
 end
 
 function M.isSupported() return engine ~= nil end
 
+-- Never quieter than the fitted exhaust.
+local function getLoudness(params)
+  local gain = params.base_gain + exhaustTone.getLoudness() + params.gainOffset + params.gainOffsetRevLimiter
+  return math.min(math.max(gain, fittedGain), loudestGain)
+end
+
 -- The game plays no exhaust above 0 dB, and nearly every engine is already there with an open
 -- pipe. Its sound engine takes more, so the real loudness is sent right after the game's own.
 local function sendLouder(device, soundID, params, reference)
   stockSendSound(device, soundID, params, reference)
-  if reference ~= "exhaust" then return end
-  local gain = params.base_gain + params.gainOffset + params.gainOffsetRevLimiter
-  if gain > 0 then device:setEngineSoundParameter(soundID, "main_gain", math.min(gain, loudestGain), "exhaust") end
+  if reference == "exhaust" then device:setEngineSoundParameter(soundID, "main_gain", getLoudness(params), "exhaust") end
 end
 
 -- A straight pipe has no valves for the car's drive modes to close. What they ask for is
@@ -102,33 +98,6 @@ local function setHooks()
   end
   engine.setEngineSoundParameterList = isStraight and sendLouder or stockSendSound
   engine.setExhaustGainMufflingOffset = isStraight and keepValves or stockSetValves
-end
-
-local function getCylinderCount()
-  local coef = getParams().fundamentalFrequencyRPMCoef
-  return coef and coef * 120 or 6
-end
-
--- The pulses of few cylinders are far apart and stand out more.
-local function getPulseGain()
-  local cylinders = getCylinderCount()
-  return cylinders <= 4 and 3 or cylinders <= 6 and 2 or 1
-end
-
--- An open pipe booms at the tone whose half wave fits in it. Returns Hz, nil without a pipe.
-local function getDroneFrequency(pipeEnds)
-  local nodes, start = v.data.nodes, v.data.nodes[engine.engineNodeID]
-  local length = 0
-  for _, pipeEnd in ipairs(pipeEnds) do
-    local tip = nodes[pipeEnd.finish]
-    if start and tip then length = math.max(length, (tip.pos - start.pos):length() * pipeDetour) end
-  end
-  if length <= 0 then return nil end
-  return soundSpeed / (2 * math.min(math.max(length, shortestPipe), longestPipe))
-end
-
-local function raise(stock, gain)
-  return math.max(stock, math.min(stock + gain, highestGain))
 end
 
 -- Never more closed, quieter or duller than the exhaust that is fitted.
@@ -148,44 +117,33 @@ local function openEnd(pipeEnd)
   pipeEnd.afterFireMufflingCoef = isStraight and math.max(stock.backfireTone, turbo and turbo.backfireTone or 1) or stock.backfireTone
 end
 
-local function getTone(pipeEnds)
-  if not isStraight then return stockTone end
-  local fuel = tones[engine.requiredEnergyType] or tones.gasoline
-  local tone = {
-    eq_a_gain = raise(stockTone.eq_a_gain, fuel.bass),
-    eq_b_gain = raise(stockTone.eq_b_gain, fuel.rasp * (turbo and turbo.rasp or 1)),
-    eq_e_gain = raise(stockTone.eq_e_gain, getPulseGain()),
-    eq_c_freq = stockTone.eq_c_freq, eq_c_gain = stockTone.eq_c_gain, eq_c_reso = stockTone.eq_c_reso
-  }
-  -- This tone control is free on many engines. Where the engine's own sound needs it, it stays.
-  local drone = getDroneFrequency(pipeEnds)
-  if drone and stockTone.eq_c_gain == 0 then
-    tone.eq_c_freq, tone.eq_c_gain, tone.eq_c_reso = sounds.hzToFMODHz(drone), droneGain, droneWidth
-  end
-  return tone
-end
-
 -- revLimiter.lua puts both values back to stock every time the settings are applied. This runs after it.
 local function setPopping()
   if not isStraight then
     engine.instantAfterFireCoef, engine.sustainedAfterFireCoef = stockPopping.instant, stockPopping.sustained
     return
   end
-  local fuel = tones[engine.requiredEnergyType] or tones.gasoline
+  local fuel = popping[engine.requiredEnergyType] or popping.gasoline
   local share = turbo and turboPoppingShare or 1
-  local factor = math.max(fuel.popping * share, 1)
-  local instant = math.max(stockPopping.instant * factor, fuel.leastPopping * share)
+  local factor = math.max(fuel.factor * share, 1)
+  local instant = math.max(stockPopping.instant * factor, fuel.least * share)
   engine.instantAfterFireCoef = math.max(stockPopping.instant, math.min(instant, mostPopping))
   engine.sustainedAfterFireCoef = math.max(stockPopping.sustained, math.min(stockPopping.sustained * factor, mostPopping))
 end
 
 local function refresh()
   local pipeEnds = engine.thermals.exhaustEndNodes or noEnds
-  for _, pipeEnd in ipairs(pipeEnds) do openEnd(pipeEnd) end
+  local loudestEnd
+  for _, pipeEnd in ipairs(pipeEnds) do
+    openEnd(pipeEnd)
+    loudestEnd = math.max(loudestEnd or stockNodes[pipeEnd].gain, stockNodes[pipeEnd].gain)
+  end
+  fittedGain = math.min((engine.exhaustMainGain or 0) + (loudestEnd or 0), 0)
+  exhaustTone.setPipe(pipeEnds)
   engine:exhaustEndNodesChanged(pipeEnds) -- the game works out loudness and openness from the pipe ends
 
   local current = getParams()
-  local params = shallowcopy(getTone(pipeEnds))
+  local params = shallowcopy(isStraight and exhaustTone.getTone() or exhaustTone.getStock())
   params.base_gain, params.base_muffled = current.base_gain, current.base_muffled
   if isStraight and #pipeEnds == 0 then -- an engine without a modelled pipe counts as fully closed
     params.base_gain = (engine.exhaustMainGain or 0) + (turbo and turbo.gain or openGain)
@@ -210,12 +168,29 @@ function M.apply(mode)
   refresh()
 end
 
+-- Sends one value if it differs enough from the last one the game got.
+local function follow(params, name, value)
+  if math.abs(value - (params[name] or 0)) < (smallestStep[name:match("%a+$")] or 0) then return end
+  engine:setEngineSoundParameter(engine.engineSoundIDExhaust, name, value, "exhaust")
+end
+
+local function varyPops(pipeEnds)
+  for _, pipeEnd in ipairs(pipeEnds) do
+    local stock = stockNodes[pipeEnd]
+    if stock then pipeEnd.afterFireVolumeCoef = math.max(stock.backfireVolume, 1) * (quietestPop + (loudestPop - quietestPop) * math.random()) end
+  end
+end
+
 -- Call every frame.
 function M.update()
   if not isStraight then return end
   -- A reset or a pipe that broke off gives the car new pipe ends.
   local pipeEnds = engine.thermals.exhaustEndNodes or noEnds
   if pipeEnds ~= knownEnds or #pipeEnds ~= knownCount then refresh() end
+  local params = getParams()
+  for name, value in pairs(exhaustTone.getTone()) do follow(params, name, value) end
+  follow(params, "main_gain", getLoudness(params))
+  varyPops(pipeEnds)
 end
 
 return M

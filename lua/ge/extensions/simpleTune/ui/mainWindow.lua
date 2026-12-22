@@ -121,13 +121,8 @@ local function findPage(group)
   return group.pages[1]
 end
 
-local function drawContent(state)
-  local activeTab = findTabs(state)
-  local groups = drawPart("menu", tabGroups.build, shownTabs) or {}
-  local group = drawPart("menu", tabGroups.find, groups, activeTab)
-  local clickedGroup = drawPart("menu", sidebar.draw, groups, group and group.id)
-  im.SameLine()
-  im.BeginGroup()
+-- The part right of the menu, between BeginGroup and EndGroup. May raise an error, see drawContent.
+local function drawRightSide(state, activeTab, groups, group, clickedGroup)
   drawPart("header", header.draw, state)
   local clickedPage = group and drawPart("page choice", drawPages, group, activeTab)
   if group and activeTab then lastPages[group.id] = activeTab.id end
@@ -141,12 +136,27 @@ local function drawContent(state)
     activeTabId = activeTab and activeTab.id
   end
   pageNeedsLive = activeTab ~= nil and activeTab.needsLive == true
+  -- Nothing between BeginChild and EndChild can raise an error: each part has its own guard.
   if im.BeginChild1("simpleTuneTab", fillSize, true) and activeTab then
-    drawTab(activeTab, state)
+    drawPart("page", drawTab, activeTab, state)
     drawPart("scroll position", scrollKeeper.afterPage, activeTab.id)
   end
   im.EndChild()
+end
+
+-- ImGui needs every Begin to get its End in the same frame, also when something in between
+-- fails. So what is drawn inside the group runs guarded, the group is closed, and only then
+-- is an error passed on to the caller's guard.
+local function drawContent(state)
+  local activeTab = findTabs(state)
+  local groups = drawPart("menu", tabGroups.build, shownTabs) or {}
+  local group = drawPart("menu", tabGroups.find, groups, activeTab)
+  local clickedGroup = drawPart("menu", sidebar.draw, groups, group and group.id)
+  im.SameLine()
+  im.BeginGroup()
+  local ok, err = pcall(drawRightSide, state, activeTab, groups, group, clickedGroup)
   im.EndGroup()
+  if not ok then error(err, 0) end
   drawPart("info card", infoCard.draw) -- last, so that it knows which icon the mouse is on
 end
 
@@ -171,11 +181,12 @@ local function onUpdate()
   im.SetNextWindowSize(initialSize, im.Cond_FirstUseEver)
   windowBounds.beforeBegin(minSize, maxSize)
   if windowOrder.hasNewOverlay() then windowOrder.raise(windowName) end
+  local state = simpleTune_bridge.getState() -- before Begin: from there to End nothing may fail unguarded
   theme.push()
   if im.Begin(windowName, windowOpen, im.WindowFlags_NoCollapse) then
-    drawPart("layout", drawContent, simpleTune_bridge.getState())
+    drawPart("layout", drawContent, state)
   end
-  windowBounds.remember()
+  drawPart("window bounds", windowBounds.remember)
   im.End()
   theme.pop()
 

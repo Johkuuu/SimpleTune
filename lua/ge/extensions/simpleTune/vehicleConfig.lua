@@ -10,6 +10,8 @@ local M = {}
 
 M.key = "simpleTune"
 
+local ownRebuilds = {} -- vehicleId -> how many times this mod has rebuilt the vehicle
+
 local function getConfig(vehicleId)
   local data = vehicleId and core_vehicle_manager.getVehicleData(vehicleId)
   return data and data.config or {}
@@ -71,22 +73,46 @@ function M.getPartsTree(vehicleId)
   return deepcopy(getConfig(vehicleId).partsTree)
 end
 
+local function configFileOrNil(value)
+  return type(value) == "string" and value:match("%.pc$") and value or nil
+end
+
 -- The configuration file a vehicle was spawned from, for example from the vehicle
 -- selector. Nil once its parts have been changed, by SimpleTune or in the game's menu.
 function M.getConfigFile(vehicleId)
   local vehicle = vehicleId and getObjectByID(vehicleId)
-  local config = vehicle and vehicle.partConfig
-  return type(config) == "string" and config:match("%.pc$") and config or nil
+  return configFileOrNil(vehicle and vehicle.partConfig)
+end
+
+-- The configuration file a vehicle once came from. The game keeps it in the config through
+-- every rebuild, so it is still known after the parts have changed. Nil if the car was
+-- made without a file, for example by a mission or another mod.
+local function getOriginFile(vehicleId)
+  return configFileOrNil(getConfig(vehicleId).partConfigFilename)
 end
 
 -- A tune belongs to one car. Picking another model, or another configuration of the
 -- same model, gives a fresh car, while a rebuild with other parts is still the same
--- one. tune: {model, configFile}, nil if there is none yet.
+-- one. tune: {model, configFile, originFile, rebuild} as remember() left it, nil if there
+-- is none yet.
+--
+-- Another car can get the same ID, and a car without any configuration file can't be told
+-- from another one of its model. Such a car only counts as the same right after a rebuild
+-- this mod asked for itself. In every other case the answer is false, and the caller starts
+-- from what the car itself reports as applied.
 function M.isSameCar(tune, vehicleId)
   local vehicle = getObjectByID(vehicleId)
   if not tune or not vehicle or tune.model ~= vehicle.JBeam then return false end
   local file = M.getConfigFile(vehicleId)
-  return file == nil or file == tune.configFile
+  if file then return file == tune.configFile end
+  local origin = getOriginFile(vehicleId)
+  if origin or tune.originFile then return origin == tune.originFile end
+  return ownRebuilds[vehicleId] ~= nil and ownRebuilds[vehicleId] ~= tune.rebuild
+end
+
+-- Notes in the tune which car it belongs to now, for the next isSameCar.
+function M.remember(tune, vehicleId)
+  tune.configFile, tune.originFile, tune.rebuild = M.getConfigFile(vehicleId), getOriginFile(vehicleId), ownRebuilds[vehicleId]
 end
 
 -- The game's own tuning values (name -> number), for example the wheel alignment. A copy.
@@ -97,6 +123,7 @@ end
 -- Rebuilds the vehicle in place. Without partsTree or vars, those stay as they are.
 function M.save(vehicleId, entry, partsTree, vars)
   core_vehicle_partmgmt.setConfig({[M.key] = entry, partsTree = partsTree, vars = vars}, true, vehicleId)
+  ownRebuilds[vehicleId] = (ownRebuilds[vehicleId] or 0) + 1 -- see isSameCar
 end
 
 return M

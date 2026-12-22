@@ -25,7 +25,7 @@ local maxRevDrop = 1500
 
 local drivetrainSettings = {"gearing", "rearPower"}
 
-local tunes = {} -- vehicleId -> {model, engineKey, info, settings}
+local tunes = {} -- vehicleId -> {model, engineKey, info, settings}, plus what vehicleConfig.remember notes
 local hasChanges = false
 local sendTimer = 0
 
@@ -146,9 +146,12 @@ local function onSimpleTuneEngineReady(vehicleId, info)
     tune.settings.revLimit, tune.settings.revDrop = nil, nil
     tune.settings.turboPSI, tune.settings.superchargerPSI = nil, nil
   end
-  tune.info, tune.engineKey, tune.configFile = info, engineKey, vehicleConfig.getConfigFile(vehicleId)
+  tune.info, tune.engineKey = info, engineKey
+  vehicleConfig.remember(tune, vehicleId)
   -- After a GE Lua reload the car still runs its tune: keep it instead of sending stock.
-  -- A new or rebuilt car has a new vehicle Lua, which has nothing applied yet.
+  -- The same goes for a car that can't be told from the one before: what it runs itself is
+  -- taken over, not the other car's tune. A new or rebuilt car has a new vehicle Lua, which
+  -- has nothing applied yet.
   local applied = type(info.applied) == "table" and info.applied.tune
   if isNew and type(applied) == "table" then tune.settings = sanitize(applied, tune) end
   hasChanges = true

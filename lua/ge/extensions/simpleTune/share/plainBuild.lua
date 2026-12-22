@@ -1,7 +1,9 @@
 -- SimpleTune: the part of a saved build that goes into a build code, and back.
 -- A code comes from a stranger, so only what a build is known to hold is taken over from
 -- it, with the right type and a sensible size. Whether a part exists or a value is within
--- its range is checked where they are used, like for any saved build.
+-- its range is checked where they are used, like for any saved build: an alignment value
+-- only reaches the car through a setting of a fitted part, limited to that setting's range
+-- (steering.lua, getVarsWith and finishAlignment).
 
 local M = {}
 

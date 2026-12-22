@@ -1,5 +1,6 @@
 {
   "bindings":[
-    {"control":"f4", "action":"simpleTuneToggle"}
+    {"control":"f4", "action":"simpleTuneToggle"},
+    {"control":"escape", "action":"simpleTuneClose"}
   ]
 }

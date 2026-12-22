@@ -9,6 +9,7 @@ M.dependencies = {"ui_imgui", "simpleTune_bridge", "simpleTune_catalog", "simple
   "simpleTune_tuner", "simpleTune_tireTuner", "simpleTune_chassisTuner", "simpleTune_bodyTuner", "simpleTune_setups", "simpleTune_builds", "simpleTune_boostKits", "simpleTune_units", "simpleTune_ui_pinnedGauges"}
 
 local im = ui_imgui
+local closeKey = require("simpleTune/ui/closeKey")
 local header = require("simpleTune/ui/header")
 local infoCard = require("simpleTune/ui/infoCard")
 local scrollKeeper = require("simpleTune/ui/scrollKeeper")
@@ -19,8 +20,10 @@ local tabRegistry = require("simpleTune/ui/tabRegistry")
 local theme = require("simpleTune/ui/theme")
 local widgets = require("simpleTune/ui/widgets")
 local windowBounds = require("simpleTune/ui/windowBounds")
+local windowOrder = require("simpleTune/ui/windowOrder")
 
 local logTag = "simpleTune"
+local windowName = "SimpleTune###simpleTuneWindow"
 -- At the game's normal UI scale. The sliders need the smallest width; the screen sets the largest.
 local initialWidth, initialHeight, minWidth, minHeight = 900, 600, 800, 380
 local initialSize, minSize, maxSize = im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(4000, 4000) -- reused every frame
@@ -36,9 +39,13 @@ local lastPages = {} -- category id -> id of the page last looked at
 local isHidden = false -- open, but out of the way of a game menu
 local pageNeedsLive = false -- the page on show uses the car's live values (tab.needsLive)
 
+local function isOnShow()
+  return windowOpen[0] and not isHidden
+end
+
 -- The car only sends live data while a page that shows it is looked at.
 local function updateLive()
-  simpleTune_bridge.setLive(windowOpen[0] and not isHidden and pageNeedsLive)
+  simpleTune_bridge.setLive(isOnShow() and pageNeedsLive)
 end
 
 local function setOpen(open)
@@ -56,6 +63,10 @@ end
 local function toggle()
   if isGameMenuOpen() then return end
   setOpen(not windowOpen[0])
+end
+
+local function close()
+  if isOnShow() then setOpen(false) end
 end
 
 local function drawTab(tab, state)
@@ -145,12 +156,16 @@ local function drawContent(state)
 end
 
 local function onUpdate()
-  if not windowOpen[0] then return end
+  if not windowOpen[0] then
+    closeKey.setListening(false)
+    return
+  end
   local hidden = isGameMenuOpen()
   if hidden ~= isHidden then
     isHidden = hidden
     updateLive() -- nobody is looking while a menu is open
   end
+  closeKey.setListening(not hidden) -- in a menu, Esc belongs to the menu
   if hidden then return end
 
   local scale = theme.scale()
@@ -158,8 +173,9 @@ local function onUpdate()
   minSize.x, minSize.y = minWidth * scale, minHeight * scale
   im.SetNextWindowSize(initialSize, im.Cond_FirstUseEver)
   windowBounds.beforeBegin(minSize, maxSize)
+  if windowOrder.hasNewOverlay() then windowOrder.raise(windowName) end
   theme.push()
-  if im.Begin("SimpleTune###simpleTuneWindow", windowOpen, im.WindowFlags_NoCollapse) then
+  if im.Begin(windowName, windowOpen, im.WindowFlags_NoCollapse) then
     drawPart("layout", drawContent, simpleTune_bridge.getState())
   end
   windowBounds.remember()
@@ -171,6 +187,11 @@ local function onUpdate()
   else
     updateLive()
   end
+end
+
+-- Sent by the game's minimap while it draws itself, before or after our window.
+local function onDrawOnMinimap()
+  if windowOrder.minimapDrawn() and isOnShow() then windowOrder.raise(windowName) end
 end
 
 -- The car has changed or was rebuilt, so a tab that failed gets another try.
@@ -188,11 +209,20 @@ local function onDeserialized(data)
   if data.open then setOpen(true) end
 end
 
+local function onExtensionUnloaded()
+  closeKey.setListening(false) -- otherwise Esc would stay taken from the game
+end
+
 M.onUpdate = onUpdate
+M.onExtensionUnloaded = onExtensionUnloaded
 M.onSerialize = onSerialize
 M.onDeserialized = onDeserialized
 M.onSimpleTuneEngineReady = onSimpleTuneEngineReady
 
-M.onSimpleTuneToggle = toggle -- sent by the hotkey, see core/input/actions/simple_tune.json
+M.onDrawOnMinimap = onDrawOnMinimap
+
+-- Sent by the hotkeys, see core/input/actions/simple_tune.json.
+M.onSimpleTuneToggle = toggle
+M.onSimpleTuneClose = close
 
 return M

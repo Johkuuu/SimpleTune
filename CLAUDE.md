@@ -37,7 +37,8 @@ Two Lua worlds that share nothing but messages:
   - `simpleTune/*.lua`: one module per effect (torque curve, rev limiter, boost,
     exhaust, tires, chassis, body...).
 - `lua/ge/extensions/core/input/actions/simple_tune.json` and
-  `settings/inputmaps/keyboard_simple_tune.json`: the F4 action and its default key.
+  `settings/inputmaps/keyboard_simple_tune.json`: the F4 and Esc actions and their default
+  keys. Esc has its own action map, active only while the window is on show (`ui/closeKey.lua`).
 - `scripts/simple_tune/modScript.lua`: loads the `simpleTune` extension when the
   mod is activated; the rest follow through `M.dependencies`.
 - `tools/pack.ps1`: builds `simple_tune.zip` (the BeamNG repository upload) from HEAD

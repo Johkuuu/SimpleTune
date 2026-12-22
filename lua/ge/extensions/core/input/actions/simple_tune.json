@@ -1,3 +1,4 @@
 {
-"simpleTuneToggle" :{"cat":"gameplay", "order": 900, "ctx": "tlua", "onDown"  :"extensions.hook('onSimpleTuneToggle')", "title": "SimpleTune: Open/close window", "desc": "Shows or hides the SimpleTune window"}
+"simpleTuneToggle" :{"cat":"gameplay", "order": 900, "ctx": "tlua", "onDown"  :"extensions.hook('onSimpleTuneToggle')", "title": "SimpleTune: Open/close window", "desc": "Shows or hides the SimpleTune window"},
+"simpleTuneClose"  :{"cat":"gameplay", "order": 901, "ctx": "tlua", "onDown"  :"extensions.hook('onSimpleTuneClose')", "actionMap": "SimpleTune", "title": "SimpleTune: Close window", "desc": "Closes the SimpleTune window. Only used while the window is open"}
 }

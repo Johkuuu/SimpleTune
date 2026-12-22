@@ -1,8 +1,15 @@
--- SimpleTune: walks the game's vehicle files and builds the parts index.
--- Only official content is read, so other mods never end up in the index.
+-- SimpleTune: walks all vehicle files, the game's and those of other mods, and builds
+-- the parts index. Only files that are new or changed since the last scan are read.
+--
+-- Index: files:    filename -> {stamp, mod, engines, parts}. engines and parts are left
+--                  out if the file has none, mod if the file is the game's own.
+--        vehicles: folder -> {brand, name}
+--        modsKey:  the mods it was made with, see modFiles.lua
 
 local M = {}
 
+local modFiles = require("simpleTune/index/modFiles")
+local partNames = require("simpleTune/partNames")
 local partReader = require("simpleTune/index/partReader")
 
 local logTag = "simpleTune"
@@ -19,7 +26,6 @@ local function mentionsEngine(text)
 end
 
 local function readParts(filename)
-  if not isOfficialContentVPath(filename) then return nil end -- checked first, so mod files are never even read
   local text = readFile(filename)
   if not text or not mentionsEngine(text) then return nil end
   local ok, parts = pcall(jsonDecode, text, filename)
@@ -34,28 +40,47 @@ local function readVehicleInfo(folder)
   return {brand = info.Brand, name = info.Name}
 end
 
-local function addParts(index, parts, folder, filename)
-  for partName, part in pairs(parts) do
-    local ok, kind, entry = pcall(partReader.read, partName, part, folder, filename)
-    if not ok then
-      log("W", logTag, "Skipping part " .. partName .. " in " .. filename .. ": " .. tostring(kind))
-    elseif kind then
-      table.insert(kind == "engine" and index.engines or index.parts, entry)
-      -- False marks a folder without readable info, so that it is only tried once.
-      if index.vehicles[folder] == nil then index.vehicles[folder] = readVehicleInfo(folder) or false end
-    end
+local function addPart(entry, partName, part, folder, filename)
+  if not partNames.isPart(partName) then return end
+  local ok, kind, details = pcall(partReader.read, partName, part, folder, filename)
+  if not ok then
+    log("W", logTag, "Skipping part " .. partName .. " in " .. filename .. ": " .. tostring(kind))
+  elseif kind then
+    local key = kind == "engine" and "engines" or "parts"
+    details.mod = entry.mod
+    entry[key] = entry[key] or {}
+    table.insert(entry[key], details)
+  end
+end
+
+local function readFileEntry(filename, folder, stamp, mod)
+  local entry = {stamp = stamp, mod = mod}
+  for partName, part in pairs(readParts(filename) or {}) do addPart(entry, partName, part, folder, filename) end
+  return entry
+end
+
+-- One broken file of some mod must not end the scan.
+local function scanFile(index, filename, known, lookup)
+  local folder = filename:match("^/?vehicles/([^/]+)/")
+  if not partNames.isFolder(folder) then return end
+  local stamp, mod = lookup(filename)
+  local entry = known[filename]
+  if type(entry) ~= "table" or entry.stamp ~= stamp then entry = readFileEntry(filename, folder, stamp, mod) end
+  index.files[filename] = entry
+  if (entry.engines or entry.parts) and index.vehicles[folder] == nil then
+    index.vehicles[folder] = readVehicleInfo(folder) or false -- false: only tried once
   end
 end
 
 -- Must run inside a core_jobsystem job, so the game keeps running meanwhile.
--- onProgress receives a number from 0 to 1.
-function M.scan(job, onProgress)
-  local index = {engines = {}, parts = {}, vehicles = {}}
+-- onProgress receives a number from 0 to 1. known: the files of an older index, or nil.
+function M.scan(job, onProgress, known)
+  local index = {files = {}, vehicles = {}, modsKey = modFiles.getKey()}
+  local lookup = modFiles.newLookup()
   local files = FS:findFiles(vehiclesFolder, "*.jbeam", -1, false, false)
   for i, filename in ipairs(files) do
-    local parts = readParts(filename)
-    local folder = filename:match("^/?vehicles/([^/]+)/")
-    if parts and folder then addParts(index, parts, folder, filename) end
+    local ok, err = pcall(scanFile, index, filename, known or {}, lookup)
+    if not ok then log("W", logTag, "Skipping file " .. filename .. ": " .. tostring(err)) end
     onProgress(i / #files)
     job.yield()
   end

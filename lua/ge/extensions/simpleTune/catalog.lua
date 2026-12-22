@@ -1,5 +1,7 @@
 -- SimpleTune: the list of engines and performance parts the rest of the mod uses.
 -- Responsibility: load the index from cache or start a scan, and report status.
+-- When the player's mods change, the index is brought up to date the next time a page
+-- needs it. Raises the hook onSimpleTuneCatalogChanged when its content is new.
 
 local M = {}
 
@@ -7,20 +9,25 @@ M.dependencies = {"core_jobsystem"}
 
 local boostGain = require("simpleTune/index/boostGain")
 local cache = require("simpleTune/index/cache")
+local modFiles = require("simpleTune/index/modFiles")
 local names = require("simpleTune/names")
 local scanner = require("simpleTune/index/scanner")
+local userSettings = require("simpleTune/userSettings")
 
 local logTag = "simpleTune"
 local scanTimePerFrame = 0.008 -- seconds
 local sharedFolder = "common"
-local trafficFolder = "simple_traffic"
+local trafficFolder = "simple_traffic" -- mods also start their part names with it
+local modsSetting = "modContent" -- "off" hides what other mods bring
 
 local status = "idle" -- idle, scanning, ready or failed
 local progress = 0
 local failedAt -- os.time() of a failed scan
 local retrySeconds = 30
-local index
-local partCategories = {} -- "folder/part" -> category
+local index -- see scanner.lua
+local engines, parts = {}, {} -- everything in the index, sorted by vehicle
+local engineIds, partIds = {}, {} -- "folder/part" -> entry
+local hasModContent = false
 
 local function getVehicleName(folder)
   if folder == sharedFolder then return "Shared" end
@@ -36,7 +43,8 @@ local function addDisplayNames(entries)
   for _, entry in ipairs(entries) do
     entry.displayName = names.translate(entry.name) or entry.part
     entry.vehicleName = getVehicleName(entry.folder)
-    entry.isTraffic = entry.folder == trafficFolder
+    entry.from = entry.mod and entry.vehicleName .. " (mod)" or entry.vehicleName
+    entry.isTraffic = entry.folder == trafficFolder or entry.part:find("^" .. trafficFolder) ~= nil
   end
   table.sort(entries, function(a, b)
     if a.vehicleName ~= b.vehicleName then return a.vehicleName < b.vehicleName end
@@ -47,33 +55,68 @@ end
 
 -- Some vehicles hold the same engine twice, for different chassis versions.
 -- The first copy in the list is kept, so the list's order decides which one.
-local function markDuplicates(engines)
+local function markDuplicates()
   local seen = {}
   for _, engine in ipairs(engines) do
-    local key = string.format("%s|%s|%d", engine.vehicleName, engine.displayName, engine.powerKW or 0)
+    local key = string.format("%s|%s|%d", engine.from, engine.displayName, engine.powerKW or 0)
     engine.isDuplicate = seen[key] == true
     seen[key] = true
   end
 end
 
+-- A mod can bring a part under a name that is already taken in the same folder. The game
+-- can only use one of them, so it is listed once.
+local function collect(key, filenames)
+  local list, ids = {}, {}
+  for _, filename in ipairs(filenames) do
+    for _, entry in ipairs(index.files[filename][key] or {}) do
+      if not ids[entry.id] then
+        ids[entry.id] = entry
+        table.insert(list, entry)
+        if entry.mod then hasModContent = true end
+      end
+    end
+  end
+  return list, ids
+end
+
 local function useIndex(newIndex, source)
-  index = newIndex
-  addDisplayNames(index.engines)
-  addDisplayNames(index.parts)
-  markDuplicates(index.engines)
-  for _, part in ipairs(index.parts) do partCategories[part.id] = part.category end
+  index, hasModContent = newIndex, false
+  local filenames = tableKeys(index.files)
+  table.sort(filenames)
+  engines, engineIds = collect("engines", filenames)
+  parts, partIds = collect("parts", filenames)
+  addDisplayNames(engines)
+  addDisplayNames(parts)
+  markDuplicates()
   status = "ready"
-  log("I", logTag, string.format("Parts index ready (%s): %d engines, %d performance parts",
-    source, #index.engines, #index.parts))
+  log("I", logTag, string.format("Parts index ready (%s): %d engines, %d performance parts", source, #engines, #parts))
+  extensions.hook("onSimpleTuneCatalogChanged")
+end
+
+local function getAllParts(newIndex)
+  local list = {}
+  for _, file in pairs(newIndex.files) do
+    for _, part in ipairs(file.parts or {}) do table.insert(list, part) end
+  end
+  return list
+end
+
+-- Called by the game when a mod was added, removed, switched on or off.
+local function onModManagerStateChanged()
+  if status ~= "ready" then return end -- a running scan checks again when it is done
+  local ok, key = pcall(modFiles.getKey)
+  if ok and key ~= index.modsKey then status = "idle" end
 end
 
 local function scanJob(job)
   local timer = hptimer()
   local ok, err = pcall(function()
-    local newIndex = scanner.scan(job, function(value) progress = value end)
-    boostGain.addTo(newIndex.parts, job) -- kept in the cache with the rest
+    local newIndex = scanner.scan(job, function(value) progress = value end, index and index.files)
+    boostGain.addTo(getAllParts(newIndex), job) -- kept in the cache with the rest
     cache.save(newIndex)
     useIndex(newIndex, string.format("scanned in %.1f s", timer:stop() / 1000))
+    onModManagerStateChanged() -- the mods may have changed during the scan
   end)
   if not ok then
     status, failedAt = "failed", os.time()
@@ -87,8 +130,14 @@ local function ensureLoaded()
   if status == "failed" and os.time() - (failedAt or 0) >= retrySeconds then status = "idle" end
   if status ~= "idle" then return end
   local ok, err = pcall(function()
+    if index then return end -- only the mods have changed
     local cachedIndex = cache.load()
-    if cachedIndex then useIndex(cachedIndex, "from cache") end
+    if not cachedIndex then return end
+    if cachedIndex.modsKey == modFiles.getKey() then
+      useIndex(cachedIndex, "from cache")
+    else
+      index = cachedIndex -- the scan then only reads what has changed
+    end
   end)
   if not ok then log("W", logTag, "Could not use the parts cache: " .. tostring(err)) end
   if status == "ready" then return end
@@ -100,11 +149,14 @@ end
 -- model: the car's own folder. Its engine can also come from the shared folder.
 local function findEngine(model, partName)
   if type(model) ~= "string" or type(partName) ~= "string" then return nil end
-  for _, id in ipairs({model .. "/" .. partName, sharedFolder .. "/" .. partName}) do
-    for _, engine in ipairs(index and index.engines or {}) do
-      if engine.id == id then return engine end
-    end
-  end
+  return engineIds[model .. "/" .. partName] or engineIds[sharedFolder .. "/" .. partName]
+end
+
+local function isShowingMods() return userSettings.get(modsSetting) ~= "off" end
+
+local function setShowingMods(isShown)
+  userSettings.set(modsSetting, not isShown and "off" or nil)
+  extensions.hook("onSimpleTuneCatalogChanged")
 end
 
 local function getStatus()
@@ -113,16 +165,27 @@ end
 
 M.ensureLoaded = ensureLoaded
 M.getStatus = getStatus
-M.getEngines = function() return index and index.engines or {} end
+M.getEngines = function() return engines end
 M.findEngine = findEngine
--- kind: "turbocharger" or "supercharger". Every whole one in the game, sorted by vehicle.
+M.hasEngine = function(id) return engineIds[id] ~= nil end
+M.hasModContent = function() return hasModContent end
+M.isShowingMods = isShowingMods
+M.setShowingMods = setShowingMods
+-- kind: "turbocharger" or "supercharger". Every whole one, sorted by vehicle.
 M.getBoostUnits = function(kind)
   local units = {}
-  for _, part in ipairs(index and index.parts or {}) do
-    if part.category == kind and part.isWholeUnit then table.insert(units, part) end
+  local showsMods = isShowingMods()
+  for _, part in ipairs(parts) do
+    if part.category == kind and part.isWholeUnit and (showsMods or not part.mod) then table.insert(units, part) end
   end
   return units
 end
-M.getPartCategory = function(folder, partName) return partCategories[folder .. "/" .. partName] end
+M.hasPart = function(folder, partName) return partIds[folder .. "/" .. partName] ~= nil end
+M.getPartCategory = function(folder, partName)
+  local part = partIds[folder .. "/" .. partName]
+  return part and part.category
+end
+
+M.onModManagerStateChanged = onModManagerStateChanged
 
 return M

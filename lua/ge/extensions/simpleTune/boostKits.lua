@@ -1,6 +1,6 @@
 -- SimpleTune: the turbo and supercharger kits, two choices in the engine part list
 -- that are no parts of the game.
--- Responsibility: offer every whole turbo and supercharger of the game for the current
+-- Responsibility: offer every whole turbo and supercharger, the game's and those of other mods, for the current
 -- engine, and store the chosen ones in the car's config. They are fitted while the car
 -- is rebuilt, see swap/boostKit.lua.
 --
@@ -30,7 +30,7 @@ local plainWords = {turbo = true, turbocharger = true, turbos = true, supercharg
   sc = true, sc2 = true}
 local unitWords = {supercharger = "Supercharger"} -- left out of the names, which are all "Stage 2 Supercharger"
 
-local rows       -- one per kit, made once
+local rows       -- one per kit, made once per parts index
 local source     -- the list of slots the shown list was made from
 local shown      -- that list with the kit rows added
 local fitted     -- {vehicleId, kits}: what the car's config asks for, nil if it has to be read again
@@ -55,7 +55,7 @@ local function newOption(unit, kind)
   if unitWords[kind] then title = title:gsub("%s*" .. unitWords[kind] .. "s?", "") end
   if title == "" then title = unit.displayName end
   local detail = describePart(unit, title)
-  local name = unit.vehicleName .. " - " .. title .. (detail ~= "" and " (" .. detail .. ")" or "")
+  local name = unit.from .. " - " .. title .. (detail ~= "" and " (" .. detail .. ")" or "")
   return {part = unit.id, name = name, unit = unit}
 end
 
@@ -137,7 +137,7 @@ function M.pick(row, option)
     local entry = vehicleConfig.getEntry(vehicleId)
     local chosen = type(entry.kits) == "table" and entry.kits or {}
     local unit = option.unit
-    chosen[row.kind] = unit and {id = unit.id, folder = unit.folder, part = unit.part, name = option.name} or nil
+    chosen[row.kind] = unit and {id = unit.id, folder = unit.folder, part = unit.part, name = option.name, mod = unit.mod} or nil
     entry.kits = next(chosen) ~= nil and chosen or nil
     simpleTune_parts.noteChange(row.label .. " - " .. option.name)
     vehicleConfig.save(vehicleId, entry)
@@ -154,6 +154,10 @@ end
 
 function M.onSimpleTuneEngineReady()
   fitted = nil
+end
+
+function M.onSimpleTuneCatalogChanged()
+  rows, source = nil, nil
 end
 
 return M

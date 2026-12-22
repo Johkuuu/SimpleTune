@@ -24,6 +24,7 @@ local lowestList = 260 -- the least height the list needs to scroll by itself, a
 
 local searchText = im.ArrayChar(64)
 local showTraffic = false
+local showMods = true -- kept in the settings, see catalog.lua
 local powerNote = "Power is the bare engine's, without turbo, supercharger or upgrades. Fitted with its "
   .. "intake and exhaust it makes a little less. Swapping rebuilds the car on the spot."
 local selected -- the chosen catalog entry
@@ -42,16 +43,18 @@ local rowTextsRevision -- the units the row texts were made with
 local function isVisible(engine, search)
   if engine.isDuplicate then return false end
   if engine.isTraffic and not showTraffic then return false end
+  if engine.mod and not showMods then return false end
   if search == "" then return true end
-  return (engine.vehicleName .. " " .. engine.displayName):lower():find(search, 1, true) ~= nil
+  return (engine.from .. " " .. engine.displayName .. " " .. (engine.mod or "")):lower():find(search, 1, true) ~= nil
 end
 
 local function findMatches(engines)
   local search = ffi.string(searchText):lower()
   local isSame = matchedFor.engines == engines and matchedFor.count == #engines
-    and matchedFor.search == search and matchedFor.showTraffic == showTraffic
+    and matchedFor.search == search and matchedFor.showTraffic == showTraffic and matchedFor.showMods == showMods
   if isSame then return matches end
   matchedFor.engines, matchedFor.count, matchedFor.search, matchedFor.showTraffic = engines, #engines, search, showTraffic
+  matchedFor.showMods = showMods
   matches = {}
   for _, engine in ipairs(engines) do
     if isVisible(engine, search) then table.insert(matches, engine) end
@@ -72,6 +75,7 @@ local function getRowTexts(engine)
       power = engine.powerKW and units.text("power", engine.powerKW * kwToHp) or "-",
       torque = engine.torque and units.text("torque", engine.torque) or "-",
       tooltip = string.format("%s\n%s\nRedline: %d RPM", engine.displayName, engine.vehicleName, engine.maxRPM or 0)
+        .. (engine.mod and "\nFrom the mod: " .. engine.mod or "")
     }
     rowTexts[engine] = row
   end
@@ -83,13 +87,13 @@ local function drawRow(engine)
   im.TableNextColumn()
   if im.Selectable1(row.label, selected == engine, im.SelectableFlags_SpanAllColumns) then
     selected, selectedVehicleId, selectedVehicleName = engine, shownVehicleId, shownVehicleName
-    selectedText = engine.displayName .. " (" .. engine.vehicleName .. ")"
+    selectedText = engine.displayName .. " (" .. engine.from .. ")"
   end
   if im.IsItemHovered() then
     widgets.showTooltip(row.tooltip)
   end
   im.TableNextColumn()
-  im.TextUnformatted(engine.vehicleName)
+  im.TextUnformatted(engine.from)
   im.TableNextColumn()
   im.TextUnformatted(row.power)
   im.TableNextColumn()
@@ -116,6 +120,20 @@ local function drawTable(engines)
   im.EndTable()
 end
 
+local failedSwap, failedText -- the text is made once per failed swap
+
+local function getSwapError(swap)
+  if failedSwap == swap then return failedText end
+  local reason = "See the console for details."
+  if swap.mod and simpleTune_catalog.hasEngine(swap.id) then
+    reason = "The game could not read this engine from the mod \"" .. swap.mod .. "\". See the console for details."
+  elseif swap.mod then
+    reason = "The engine comes from the mod \"" .. swap.mod .. "\", which is not installed or not active."
+  end
+  failedSwap, failedText = swap, "The swap didn't work, so the original engine is fitted. " .. reason
+  return failedText
+end
+
 local function drawActions(state)
   local info = state.info
   local swap = info and info.swap
@@ -134,7 +152,7 @@ local function drawActions(state)
   end
   widgets.info(texts.swap)
   if swap and not swap.applied then
-    widgets.errorText("The swap didn't work, so the original engine is fitted. See the console for details.")
+    widgets.errorText(getSwapError(swap))
   end
 end
 
@@ -145,13 +163,23 @@ function M.draw(state)
     selected, selectedText = nil, "none"
   end
   if not readiness.drawCatalogStatus() then return end
+  if selected then -- the list is new after the mods have changed
+    selected = simpleTune_catalog.findEngine(selected.folder, selected.part)
+    if not selected then selectedText = "none" end
+  end
 
-  im.SetNextItemWidth(200 * theme.scale())
+  im.SetNextItemWidth(170 * theme.scale())
   im.InputText("Search", searchText, 64)
   widgets.info(texts.search)
   im.SameLine()
-  local traffic = widgets.checkbox("Traffic versions", showTraffic, texts.traffic)
+  local traffic = widgets.checkbox("Traffic", showTraffic, texts.traffic)
   if traffic ~= nil then showTraffic = traffic end
+  showMods = simpleTune_catalog.isShowingMods()
+  if simpleTune_catalog.hasModContent() then
+    im.SameLine()
+    local mods = widgets.checkbox("Mods", showMods, texts.mods)
+    if mods ~= nil then simpleTune_catalog.setShowingMods(mods) end
+  end
   widgets.mutedText(powerNote)
   widgets.labelValue("Selected:", selectedText)
   drawActions(state)

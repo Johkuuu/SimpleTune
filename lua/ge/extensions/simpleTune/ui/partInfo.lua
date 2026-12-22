@@ -34,9 +34,9 @@ M.engine = {
   oilpan = part("Keeps the engine oiled in hard corners and on steep slopes.", "Adds no power."),
   nitrous = part("A short power boost from a bottle, used with the game's nitrous key.", "Fit the system first, then a bottle."),
   turboKit = {
-    text = "A custom exhaust manifold that takes any turbo in the game, on any engine.", tag = "rebuild",
+    text = "A custom exhaust manifold that takes any turbo of the game or of your other mods, on any engine.", tag = "rebuild",
     points = {
-      {"Choice", "Every whole turbo of every official car, from the smallest power gain at the top to the biggest at the bottom."},
+      {"Choice", "Every whole turbo of every car, from the smallest power gain at the top to the biggest at the bottom."},
       {"Fit", "The turbo keeps its own size, boost and sound. Its map is stretched to this engine's rev range, so a truck turbo "
         .. "on a small engine comes in late."},
       {"Compound", "Works together with the Belt Supercharger Kit, or with a supercharger the engine has itself."},
@@ -47,9 +47,9 @@ M.engine = {
       .. "It takes the place of a turbo the engine has itself. A turbo whose boost is set by its own car's computer gets a middling boost."
   },
   superchargerKit = {
-    text = "A custom bracket and belt drive that takes any supercharger in the game, on any engine.", tag = "rebuild",
+    text = "A custom bracket and belt drive that takes any supercharger of the game or of your other mods, on any engine.", tag = "rebuild",
     points = {
-      {"Choice", "Every supercharger of every official car, from the smallest power gain at the top to the biggest at the bottom."},
+      {"Choice", "Every supercharger of every car, from the smallest power gain at the top to the biggest at the bottom."},
       {"Fit", "The supercharger keeps its own pulley ratio, so an engine that revs higher than the one it was made for gets more boost."},
       {"Compound", "Works together with the Custom Turbo Manifold, or with a turbo the engine has itself."},
       {"Strength", "An engine built without boost can break from the extra torque. Fit stronger internals or turn on "
@@ -118,13 +118,16 @@ M.partsTab = {
 
 M.engineTab = {
   search = {title = "Engine list",
-    text = "Every engine the game has, from all vehicles. Type a part of an engine's or vehicle's name to narrow the list, and click a row to select it.",
+    text = "Every engine of the game and of your other mods, from all vehicles. Type a part of an engine's or vehicle's name to narrow the list, and click a row to select it.",
     points = {
       {"Power:", "Without turbo, supercharger or upgrades. Those are added on Parts & Boost."},
       {"From:", "The vehicle the engine comes from."}},
     note = "Rest the mouse on a row to see its redline. Drag a column's edge to resize it."},
-  traffic = {title = "Traffic versions",
+  traffic = {title = "Traffic",
     text = "Also lists the simplified engines that traffic cars use. They drive the same but have few or no parts to choose from."},
+  mods = {title = "Mods",
+    text = "Also lists the engines of your other active mods, marked with \"(mod)\". The same switch shows or hides their turbos and superchargers in the two kits on Parts & Boost.",
+    note = "Mods are made in many ways, so not every engine from one works in every car. A car with an engine from a mod needs that mod to stay active."},
   swap = {title = "Swap engine", tag = "rebuild",
     text = "Fits the selected engine to the car you are in and connects it to the car's own drivetrain.",
     points = {

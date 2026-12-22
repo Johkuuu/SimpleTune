@@ -42,7 +42,10 @@ local function drawSave(state, settings)
   if errorMessage then widgets.errorText(errorMessage) end
 end
 
-local function getLoadHint(build)
+local function getLoadHint(build, hasEngine)
+  if not hasEngine and not simpleTune_builds.isForCurrentModel(build) then
+    return "This car has no engine to change. Only a build saved with the same model can bring it back."
+  end
   if not simpleTune_builds.fitsCurrentDrive(build) then
     return build.isElectric and "Saved with an electric car, so it only fits electric cars." or "Saved with a combustion engine, so it doesn't fit an electric car."
   end
@@ -53,15 +56,16 @@ local function getLoadHint(build)
   return "Saved with another car: swaps in the engine with its parts and tune.\nDrivetrain, tires, suspension, steering, weight, aero, radiator and nitrous stay as they are. Rebuilds the car on the spot."
 end
 
-local function drawLoadButtons(setup, canLoad)
+-- hasEngine: false for a car without any engine or motor, for example because a build left it out
+local function drawLoadButtons(setup, hasEngine)
   if setup.build then
-    if widgets.button("Load", canLoad and simpleTune_builds.fitsCurrentDrive(setup.build)) then
+    if widgets.button("Load", simpleTune_bridge.getState().info ~= nil and simpleTune_builds.fitsCurrentDrive(setup.build)) then
       errorMessage = simpleTune_builds.load(setup.build, setup.settings)
     end
-    if im.IsItemHovered() then widgets.showTooltip(getLoadHint(setup.build)) end
+    if im.IsItemHovered() then widgets.showTooltip(getLoadHint(setup.build, hasEngine)) end
     im.SameLine()
   end
-  if widgets.button("Tune only", canLoad) then simpleTune_tuner.setEngine(setup.settings) end
+  if widgets.button("Tune only", hasEngine) then simpleTune_tuner.setEngine(setup.settings) end
 end
 
 local function drawDeleteButton(setup)
@@ -74,7 +78,7 @@ end
 -- Returns the name to delete once the player has confirmed it.
 -- row: the position in the list. It tells the buttons of the rows apart, whatever
 -- characters the names have.
-local function drawRow(setup, canLoad, row)
+local function drawRow(setup, hasEngine, row)
   im.PushID4(row)
   im.TableNextColumn()
   im.AlignTextToFramePadding()
@@ -85,7 +89,7 @@ local function drawRow(setup, canLoad, row)
   -- The text is only made when it is shown. The plain tooltip misreads "%".
   if isHovered or im.IsItemHovered() then widgets.showTooltip(buildTooltip.get(setup)) end
   im.TableNextColumn()
-  drawLoadButtons(setup, canLoad)
+  drawLoadButtons(setup, hasEngine)
   im.SameLine()
   buildSharing.drawCopyButton(setup)
   im.SameLine()

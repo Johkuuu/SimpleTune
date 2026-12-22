@@ -21,13 +21,13 @@ local M = {}
 local exhaustTone = require("simpleTune/exhaustTone")
 local exhaustTurbo = require("simpleTune/exhaustTurbo")
 
-local openGain = 4.5 -- dB, how much louder than its recording an engine without a turbo gets
 local loudestGain = 10 -- dB, the most the game's sound engine takes
 local smallestStep = {freq = 2, gain = 0.2, reso = 0.01} -- smaller changes are not sent to the game
 
--- What the turbine still takes away, for a small and a big turbo.
+-- What the turbine still takes away, for a small and a big turbo. Measurements only say that a
+-- turbine quiets the more the narrower it is, so the amounts are estimates.
 local turboRange = {
-  openness = {0.88, 0.96}, gain = {1.5, 3}, -- dB
+  openness = {0.88, 0.96}, loss = {3, 1.5}, -- dB
   backfire = {0.6, 0.8}, backfireTone = {0.7, 0.9}, rasp = {0.65, 0.85}
 }
 
@@ -39,7 +39,8 @@ local mostPopping = 2
 local quietestPop, loudestPop = 0.55, 1.2 -- each pop is somewhere between these, times the volume of the pipe
 
 local engine         -- nil if this engine's exhaust sound can't be changed
-local turbo          -- {openness, gain, backfire, backfireTone, rasp}, nil without a turbo
+local turbo          -- {openness, loss, backfire, backfireTone, rasp}, nil without a turbo
+local openGain = 0   -- dB, how much louder than its recording the pipe gets at full load at the rev limit
 local stockPopping   -- {instant, sustained}
 local stockNodes = setmetatable({}, {__mode = "k"}) -- pipe end -> the values it came with
 local stockSendSound, stockSetValves -- the engine's own functions, see setHooks
@@ -67,6 +68,7 @@ function M.init(device)
     for name, range in pairs(turboRange) do turbo[name] = range[1] + (range[2] - range[1]) * exhaustTurbo.getSize() end
   end
   exhaustTone.init(device, params, turbo and turbo.rasp or 1)
+  openGain = exhaustTone.getTopGain() - (turbo and turbo.loss or 0)
   engine = device
 end
 
@@ -111,7 +113,7 @@ local function openEnd(pipeEnd)
     stockNodes[pipeEnd] = stock
   end
   pipeEnd.exhaustAudioOpennessCoef = isStraight and math.max(stock.openness, turbo and turbo.openness or 1) or stock.openness
-  pipeEnd.exhaustAudioGainChange = isStraight and math.max(stock.gain, turbo and turbo.gain or openGain) or stock.gain
+  pipeEnd.exhaustAudioGainChange = isStraight and math.max(stock.gain, openGain) or stock.gain
   pipeEnd.afterFireAudioCoef = isStraight and math.max(stock.backfire, turbo and turbo.backfire or 1) or stock.backfire
   pipeEnd.afterFireVolumeCoef = isStraight and math.max(stock.backfireVolume, 1) or stock.backfireVolume
   pipeEnd.afterFireMufflingCoef = isStraight and math.max(stock.backfireTone, turbo and turbo.backfireTone or 1) or stock.backfireTone
@@ -146,7 +148,7 @@ local function refresh()
   local params = shallowcopy(isStraight and exhaustTone.getTone() or exhaustTone.getStock())
   params.base_gain, params.base_muffled = current.base_gain, current.base_muffled
   if isStraight and #pipeEnds == 0 then -- an engine without a modelled pipe counts as fully closed
-    params.base_gain = (engine.exhaustMainGain or 0) + (turbo and turbo.gain or openGain)
+    params.base_gain = (engine.exhaustMainGain or 0) + openGain
     params.base_muffled = (engine.exhaustAudioMufflingMinCoef or 0) + (engine.exhaustAudioMufflingCoefRange or 1) * (1 - (turbo and turbo.openness or 1))
   end
   params.gainOffset, params.mufflingOffset = isStraight and 0 or valves.gain, isStraight and 0 or valves.muffling

@@ -138,7 +138,10 @@ AI model chose, and they are stated here so nobody mistakes them for data.
   tune to another model.
 - A build code holds the names of the parts and the slider values, not the parts
   themselves, so a build made with another mod needs that mod. It leaves out what
-  SimpleTune doesn't change: paint, body panels and the like.
+  SimpleTune doesn't change: paint, body panels, the frame, the dashboard and values set
+  in the game's own tuning menu, except the wheel alignment. Parts for a slot that the
+  other version of the car doesn't have are left out too, for example a wagon's roof load
+  on a sedan.
 - The game logs a warning that the mod's vehicle code is slow to load (about 0.2 s
   per vehicle spawn), and the same warning for several of its game-side modules after
   a Lua reload (0.05 to 0.3 s each).

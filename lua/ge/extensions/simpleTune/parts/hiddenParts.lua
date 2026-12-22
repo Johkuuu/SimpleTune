@@ -6,7 +6,6 @@ local M = {}
 local carParts = require("simpleTune/parts/carParts")
 local engineSlots = require("simpleTune/parts/engineSlots")
 local slotReader = require("simpleTune/parts/slotReader")
-local slotTree = require("simpleTune/parts/slotTree")
 
 -- The car's own engine and its parts stay in the car under a swapped engine: the gearbox
 -- slots belong to it, and an engine without an exhaust breathes through the car's.
@@ -21,39 +20,31 @@ local function addOwnEngine(result, vehicleId, model, tree)
   for _, slot in ipairs(slotReader.read(ioCtx, tree, classify)) do result[slot.path] = slot.chosen end
 end
 
--- The words the game's own cars, and most mods, use for the slots that carry the wheels.
-local carrierNames = {"hub", "subframe", "suspension", "axle"}
+-- The words the game's own cars, and most mods, use for the slots that carry the wheels and
+-- for the driving aids ("DSE", which brings the ABS).
+local carrierNames = {"hub", "subframe", "suspension", "axle", "_dse"}
 
 local function isCarrier(slot)
-  local name = slot.path:match("([^/]+)/$") or ""
+  local name = (slot.path:match("([^/]+)/$") or ""):lower()
   for _, word in ipairs(carrierNames) do
-    if name:lower():find(word, 1, true) then return true end
+    if name:find(word, 1, true) then return true end
   end
   return false
 end
 
-local function findNext(slot, path)
-  for _, child in pairs(slot.children or {}) do
-    if child.path and slotTree.isInside(path, child.path) then return child end
-  end
-end
-
 -- Some slots decide which slots come after them: a wheel hub with five bolts brings other
--- wheels than one with four. They matter if they sit between two of the build's slots, or
--- carry the wheels. Others above the build's parts stay as they are: a body or a frame would
--- turn the car into another one.
-local function addBetween(result, tree, parts)
-  for path in pairs(parts) do
-    local slot, isBelowPart = tree, false
-    while slot and slot.path ~= path do
-      if parts[slot.path] then
-        isBelowPart = true
-      elseif (isBelowPart or isCarrier(slot)) and #(slot.suitablePartNames or {}) > 1 then
-        result[slot.path] = slot.chosenPartName or ""
-      end
-      slot = findNext(slot, path)
-    end
+-- wheels than one with four. So the carriers are added, and what sits between two parts of
+-- the build. Other slots, like the body or the frame, stay as they are: they would turn the
+-- car into another one.
+-- Returns true if the slot or one inside it belongs to the build.
+local function addCarriers(result, slot, parts, isBelowPart)
+  local isPart, holdsPart = parts[slot.path] ~= nil, false
+  for _, child in pairs(slot.children or {}) do
+    if child.path and addCarriers(result, child, parts, isBelowPart or isPart) then holdsPart = true end
   end
+  if isPart then return true end
+  if isCarrier(slot) or isBelowPart and holdsPart then result[slot.path] = slot.chosenPartName or "" end
+  return holdsPart
 end
 
 -- parts: slot path -> part name, what the build has already. Returns the others in the
@@ -61,7 +52,7 @@ end
 function M.find(vehicleId, model, tree, parts, isSwapped)
   local result = {}
   if isSwapped then addOwnEngine(result, vehicleId, model, tree) end
-  addBetween(result, tree, tableMerge(shallowcopy(result), parts))
+  addCarriers(result, tree, tableMerge(shallowcopy(result), parts), false)
   for path in pairs(parts) do result[path] = nil end
   return next(result) and result or nil
 end

@@ -170,6 +170,17 @@ function M.apply(mode)
   refresh()
 end
 
+-- Back to the fitted exhaust after an error (see tuning.lua). The engine's own functions and
+-- values are put back first, as sending the sound to the game may be what fails.
+function M.cleanup()
+  if not engine or not isStraight then return end
+  isStraight = false
+  setHooks()
+  setPopping()
+  for pipeEnd in pairs(stockNodes) do openEnd(pipeEnd) end
+  refresh()
+end
+
 -- Sends one value if it differs enough from the last one the game got.
 local function follow(params, name, value)
   if math.abs(value - (params[name] or 0)) < (smallestStep[name:match("%a+$")] or 0) then return end

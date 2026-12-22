@@ -5,20 +5,28 @@ local M = {}
 
 local enginePower = require("simpleTune/index/enginePower")
 
-local torquePerPSI = 0.06 -- extra torque per PSI of boost, from the game's turbocharger.lua
+local torquePerPSI = 0.06 -- extra torque per PSI of boost, from the game's turbocharger.lua and supercharger.lua
 
-local function getMaxBoost(vehicle, engine)
+local function getTurboBoost(vehicle, engine)
   local turbo = engine.turbocharger and vehicle[engine.turbocharger]
   local boost = 0
   for _, row in ipairs(type(turbo) == "table" and turbo.pressurePSI or {}) do
     boost = math.max(boost, tonumber(row[2]) or 0)
   end
-  local supercharger = engine.supercharger and vehicle[engine.supercharger]
-  if type(supercharger) == "table" then
-    local blowerRPM = (tonumber(engine.maxRPM) or 0) * (tonumber(supercharger.gearRatio) or 1)
-    boost = boost + (tonumber(supercharger.pressurePSIPer1kRPM) or 0) * blowerRPM / 1000
-  end
   return boost
+end
+
+local function getSuperchargerBoost(vehicle, engine)
+  local supercharger = engine.supercharger and vehicle[engine.supercharger]
+  if type(supercharger) ~= "table" then return 0 end
+  local blowerRPM = (tonumber(engine.maxRPM) or 0) * (tonumber(supercharger.gearRatio) or 1)
+  return (tonumber(supercharger.pressurePSIPer1kRPM) or 0) * blowerRPM / 1000
+end
+
+-- With both fitted the game lets each one multiply the torque the other has already raised,
+-- so their factors are multiplied and their pressures are not added up.
+local function getBoostFactor(vehicle, engine)
+  return (1 + torquePerPSI * getTurboBoost(vehicle, engine)) * (1 + torquePerPSI * getSuperchargerBoost(vehicle, engine))
 end
 
 -- The rev limiter, not maxRPM, decides the usable range (see combustionEngine.lua).
@@ -33,7 +41,7 @@ function M.measure(vehicle)
   local stats = {redline = getRedline(engine)}
   local peaks = enginePower.getPeaks(engine)
   if peaks then
-    local boostFactor = 1 + torquePerPSI * getMaxBoost(vehicle, engine)
+    local boostFactor = getBoostFactor(vehicle, engine)
     stats.torque = peaks.torque * boostFactor
     stats.powerKW = peaks.powerKW * boostFactor
   end

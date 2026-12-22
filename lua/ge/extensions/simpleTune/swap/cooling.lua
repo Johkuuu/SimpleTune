@@ -1,5 +1,6 @@
 -- SimpleTune: gives a swapped engine a radiator that can keep it cool.
 -- The car keeps its own radiator data, upgraded if the new engine needs more.
+-- Water and oil cooling are chosen separately, each from the engine that has more of it.
 
 local M = {}
 
@@ -12,8 +13,9 @@ local minFanAirSpeed = 4 -- for a strong engine at low speed
 local radiatorKeys = {
   "radiatorArea", "radiatorEffectiveness", "coolantVolume", "thermostatTemperature",
   "radiatorFanType", "radiatorFanTemperature", "radiatorFanMaxAirSpeed", "radiatorFanLoopEvent",
-  "radiatorFanVolume", "oilRadiatorArea", "oilRadiatorEffectiveness", "oilThermostatTemperature"
+  "radiatorFanVolume"
 }
+local oilCoolerKeys = {"oilRadiatorArea", "oilRadiatorEffectiveness", "oilThermostatTemperature"}
 
 -- For a water-cooled engine in a car that never had a radiator
 local defaultRadiator = {
@@ -25,9 +27,19 @@ local function getCoolingPower(engine)
   return (tonumber(engine.radiatorArea) or 0) * (tonumber(engine.radiatorEffectiveness) or 0)
 end
 
+local function getOilCoolingPower(engine)
+  return (tonumber(engine.oilRadiatorArea) or 0) * (tonumber(engine.oilRadiatorEffectiveness) or 0)
+end
+
 local function chooseRadiator(engine, hostEngine)
   if getCoolingPower(engine) > getCoolingPower(hostEngine) then return engine end
   return getCoolingPower(hostEngine) > 0 and hostEngine or defaultRadiator
+end
+
+local function copyKeys(engine, source, keys)
+  for _, key in ipairs(keys) do
+    engine[key] = source[key]
+  end
 end
 
 -- vehicle already has the new engine, hostEngine is the one it replaced.
@@ -35,10 +47,10 @@ function M.apply(vehicle, hostEngine)
   local engine = vehicle.mainEngine
   if engine.isAirCooledOnly then return end
 
-  local radiator = chooseRadiator(engine, hostEngine)
-  for _, key in ipairs(radiatorKeys) do
-    engine[key] = radiator[key]
-  end
+  copyKeys(engine, chooseRadiator(engine, hostEngine), radiatorKeys)
+  -- The better radiator can belong to an engine without an oil cooler, so the car's own oil
+  -- cooler stays unless the new engine brings a bigger one.
+  if getOilCoolingPower(hostEngine) > getOilCoolingPower(engine) then copyKeys(engine, hostEngine, oilCoolerKeys) end
   engine.radiator = engine.radiator or {} -- the game requires it as soon as there is a radiator
 
   local needed = (engineStats.measure(vehicle).powerKW or 0) * coolingPerKW

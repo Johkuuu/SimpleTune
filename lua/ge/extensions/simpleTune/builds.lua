@@ -178,8 +178,17 @@ local function load(build, settings)
   return "The build could not be loaded. See the console for details."
 end
 
--- The player may have picked another car right after loading a build. It gets the same ID,
--- so the car is recognized by its model and the engine the build put into it.
+-- The tune waits for one spawned car only. A car the player picks in its place gets the same ID
+-- and can be the same model with the same engine, so the tune is given up as soon as the game
+-- replaces or removes the car. A rebuild, which the tune waits for, raises neither of the two.
+local function onVehicleGone(vehicleId)
+  if not pendingTune or pendingTune.vehicleId ~= vehicleId then return end
+  pendingTune = nil
+  log("I", logTag, "The car was replaced before the build was fitted, so its tune is not applied")
+end
+
+-- Checked as well, in case the car was changed in a way the game doesn't tell about: the car
+-- must still be the model the build was loaded into, with the engine the build put into it.
 local function onSimpleTuneEngineReady(vehicleId)
   if not pendingTune or pendingTune.vehicleId ~= vehicleId then return end
   local engine = vehicleConfig.getEntry(vehicleId).engine
@@ -229,6 +238,8 @@ local function onUpdate()
 end
 
 M.onSimpleTuneEngineReady = onSimpleTuneEngineReady
+M.onVehicleReplaced = onVehicleGone
+M.onVehicleDestroyed = onVehicleGone
 M.onUpdate = onUpdate
 
 M.getCurrent = getCurrent

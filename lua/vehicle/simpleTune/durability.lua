@@ -4,6 +4,8 @@
 
 local M = {}
 
+local upvalues = require("simpleTune/upvalues")
+
 local min = math.min
 
 -- Every kind of engine damage ends up in one of these functions.
@@ -15,9 +17,13 @@ local heatDamageFields = {"engineBlockOverheatDamage", "oilOverheatDamage", "cyl
 -- Just below the point where the game starts adding damage (degrees C).
 local maxTemperatures = {engineBlockTemperature = 130, cylinderWallTemperature = 150, oilTemperature = 145, coolantTemperature = 115}
 
+-- The turbo turns its mileage into friction between these two (metres, from the game's turbocharger.lua).
+local turboWearStart, turboWearEnd = 30000000, 1000000000
+
 local engine
 local stock
 local isActive = false
+local turboBaseline -- the turbo's damage values when the protection was switched on, nil if they can't be read
 
 -- target is nil if the engine has no such part.
 local function saveMethods(target, names)
@@ -58,16 +64,60 @@ function M.getLimits()
   return stock.maxPhysicalAV * 30 / math.pi, stock.maxTorqueRating
 end
 
-function M.apply(enabled)
-  if enabled == isActive then return end
-  isActive = enabled
+-- Returns the turbo's damage values {damageFrictionCoef, damageExhaustPowerCoef} and the turbo,
+-- nil if there is none or a game update has changed what it reports.
+local function getTurboDamage()
+  local turbo = engine.turbocharger
+  if not turbo or not turbo.isExisting or not turbo.getPartCondition or not turbo.setPartCondition then return nil end
+  local _, damage = turbo.getPartCondition()
+  if type(damage) ~= "table" or type(damage.damageFrictionCoef) ~= "number" or type(damage.damageExhaustPowerCoef) ~= "number" then return nil end
+  return damage, turbo
+end
+
+local function setProtection(enabled)
   setMethods(engine, stock.engine, enabled)
   setMethods(engine.thermals, stock.cooling, enabled)
   setMethods(engine.turbocharger, stock.turbo, enabled)
   setMethods(engine.supercharger, stock.supercharger, enabled)
   engine.maxPhysicalAV = enabled and math.huge or stock.maxPhysicalAV -- no over-rev damage
   engine.maxTorqueRating = enabled and -1 or stock.maxTorqueRating    -- the game reads -1 as "no limit"
+  turboBaseline = enabled and getTurboDamage() or nil
   if enabled then damageTracker.setDamage("engine", "overTorqueDanger", false) end
+end
+
+function M.apply(enabled)
+  if enabled == isActive then return end
+  isActive = enabled
+  setProtection(enabled)
+end
+
+-- Gives the engine its own methods and limits back in whatever state this module is.
+-- For tuning.lua, which switches a module off after an error; apply(true) starts it again.
+function M.cleanup()
+  isActive = false
+  if engine and stock then setProtection(false) end
+end
+
+-- Setting the turbo's damage also sets its wear from mileage, so the mileage it has is passed on.
+local function getTurboMileage(turbo)
+  local wear = upvalues.find(turbo.setPartCondition, "wearFrictionCoef")
+  if type(wear) ~= "number" or wear ~= wear then return 0 end
+  return turboWearStart + (min(math.max(wear, 1), 2) - 1) * (turboWearEnd - turboWearStart)
+end
+
+-- The turbo never gets worse than it was when the protection was switched on, and is never
+-- made better either. If something else repairs it (a vehicle reset), that is the new state to keep.
+local function keepTurbo()
+  local damage, turbo = getTurboDamage()
+  if not damage then return end
+  if not turboBaseline then
+    turboBaseline = damage
+    return
+  end
+  local isWorse = false
+  if damage.damageFrictionCoef > turboBaseline.damageFrictionCoef then isWorse = true else turboBaseline.damageFrictionCoef = damage.damageFrictionCoef end
+  if damage.damageExhaustPowerCoef < turboBaseline.damageExhaustPowerCoef then isWorse = true else turboBaseline.damageExhaustPowerCoef = damage.damageExhaustPowerCoef end
+  if isWorse then turbo.setPartCondition(getTurboMileage(turbo), turboBaseline) end
 end
 
 local turboCheckFrames, turboTimer = 60, 0
@@ -87,10 +137,7 @@ function M.update()
   turboTimer = turboTimer + 1
   if turboTimer < turboCheckFrames then return end
   turboTimer = 0
-  local turbo = engine.turbocharger
-  if turbo and turbo.isExisting and turbo.getPartCondition and turbo.getPartCondition() < 1 then
-    turbo.setPartCondition(0, 1)
-  end
+  keepTurbo()
 end
 
 return M

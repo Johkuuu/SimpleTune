@@ -9,11 +9,8 @@ local setupCheck = require("simpleTune/setupCheck")
 
 local longestText = 1000 -- slot paths can be long
 local longestName = 47 -- in bytes, what the name field on the Presets page holds
+local biggestNumber = 1e6
 local valueSections = {"tires", "chassis", "alignment", "body"}
-
-local function isFinite(value)
-  return type(value) == "number" and value == value and math.abs(value) ~= math.huge
-end
 
 local function plainText(value)
   if type(value) ~= "string" or #value > longestText then return nil end
@@ -30,13 +27,14 @@ local function plainMap(map, getPlain)
   return plain
 end
 
-local function finiteNumber(value)
-  return isFinite(value) and value or nil
+-- Leaves out what no slider can be set to, also infinity and "not a number".
+local function plainNumber(value)
+  return type(value) == "number" and math.abs(value) <= biggestNumber and value or nil
 end
 
 local function tuneValue(value)
   if type(value) == "boolean" then return value end
-  return finiteNumber(value) or plainText(value)
+  return plainNumber(value) or plainText(value)
 end
 
 -- An engine or a kit, see builds.lua. Its ID is made again from the folder and the part.
@@ -65,7 +63,7 @@ function M.reduce(setup)
     kits = plainMap(build.kits, plainPart), carParts = plainMap(build.carParts, plainText),
     isElectric = build.isElectric == true or nil
   }
-  for _, name in ipairs(valueSections) do plain[name] = plainMap(build[name], finiteNumber) end
+  for _, name in ipairs(valueSections) do plain[name] = plainMap(build[name], plainNumber) end
   return {name = plainText(setup.name), engine = plainText(setup.engine), settings = plainMap(setup.settings, tuneValue), build = plain}
 end
 

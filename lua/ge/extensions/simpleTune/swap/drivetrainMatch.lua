@@ -1,6 +1,7 @@
 -- SimpleTune: adjusts the parts around a swapped engine so that it can be driven.
 -- Covers fuel type, shift points, rev limiter overshoot, and the torque that clutches,
--- torque converters and lock-up clutches can hold.
+-- torque converters and lock-up clutches can hold. The torque is matched on its own, once
+-- everything that adds torque is fitted: a turbo or supercharger kit counts as well.
 
 local M = {}
 
@@ -90,12 +91,12 @@ end
 
 -- before holds the engineStats of the car's old engine. The steps don't depend on
 -- each other, so one that fails is logged and the others still run.
+-- The clutch strength is not part of this, see applyTorque.
 function M.apply(vehicle, before)
   local after = engineStats.measure(vehicle)
   local engine = vehicle.mainEngine
   local steps = {
     {"shift points", function() matchRevs(vehicle, engine, before, after) end},
-    {"clutch strength", function() matchTorque(vehicle, before, after) end},
     {"rev limiter", function() if after.redline then limitOvershoot(engine, after.redline) end end},
     {"fuel type", function() convertTanks(vehicle) end}
   }
@@ -103,6 +104,14 @@ function M.apply(vehicle, before)
     local ok, err = pcall(step[2])
     if not ok then log("W", logTag, string.format("Could not match the %s to the engine: %s", step[1], tostring(err))) end
   end
+end
+
+-- Lets the clutch, the torque converter and its lock-up clutch hold what the car makes now.
+-- before holds the engineStats of the car as it came, with its own engine and without kits.
+-- Call it once, after the engine swap and the kits: called twice it would count the same
+-- gain twice. Nothing else is touched, so it also fits a car that only got a kit.
+function M.applyTorque(vehicle, before)
+  matchTorque(vehicle, before, engineStats.measure(vehicle))
 end
 
 return M

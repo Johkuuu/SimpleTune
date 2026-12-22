@@ -1,10 +1,14 @@
 -- SimpleTune: tells the game's own files from the files of other mods.
--- Responsibility: which mod a file comes from, and a key that changes whenever the
--- installed mods do, so that the parts index knows what to read again.
+-- Responsibility: which mod a file comes from, and two keys that tell the parts index what
+-- to read again: one changes whenever the installed mods do, the other whenever a loose
+-- vehicle file does.
 
 local M = {}
 
+local logTag = "simpleTune"
+local vehiclesFolder = "/vehicles/"
 local looseName = "User folder" -- files in the user folder that belong to no mod
+local unknownLooseKey = "?" -- the loose files could not be listed, so they are not watched
 
 local function getMods()
   local ok, mods = pcall(function() return core_modmanager.getMods() end)
@@ -44,6 +48,60 @@ function M.getKey()
   end
   table.sort(list)
   return table.concat(list, "|")
+end
+
+local function isSamePath(a, b)
+  return a:gsub("\\", "/"):lower() == b:gsub("\\", "/"):lower()
+end
+
+-- Does the user folder itself hold this folder? Most vehicle folders only exist in the
+-- game's files or in a mod.
+local function isInUserFolder(folder, userPath)
+  for _, root in ipairs(FS:findOverrides(folder .. "/") or {}) do
+    if type(root) == "string" and isSamePath(root, userPath) then return true end
+  end
+  return false
+end
+
+-- The file's path inside the user folder, nil if it comes from the game, from a mod's
+-- archive or from an unpacked mod (those are covered by getKey).
+local function getLoosePath(filename, userPath)
+  local realPath = FS:getFileRealPath(filename):gsub("\\", "/")
+  if not isSamePath(realPath:sub(1, #userPath), userPath) then return nil end
+  local path = "/" .. realPath:sub(#userPath + 1):gsub("^/+", "")
+  local lowerPath = path:lower()
+  if lowerPath:find(".zip/", 1, true) or lowerPath:find("^/mods/") then return nil end
+  return path
+end
+
+local function listLooseFiles(job)
+  local userPath = FS:getUserPath():gsub("\\", "/")
+  local list = {}
+  for _, folder in ipairs(FS:directoryList(vehiclesFolder, false, true)) do
+    if isInUserFolder(folder, userPath) then
+      for _, filename in ipairs(FS:findFiles(folder .. "/", "*.jbeam", -1, false, false)) do
+        local path = getLoosePath(filename, userPath)
+        if path then table.insert(list, path .. "@" .. describeStat(FS:stat(filename))) end
+        job.yield()
+      end
+    end
+    job.yield()
+  end
+  table.sort(list)
+  return table.concat(list, "|")
+end
+
+-- A text that names every loose vehicle file: a jbeam file the player has put straight into
+-- the user folder's /vehicles/, outside any mod. It holds each file's path in the user
+-- folder, its date and its size, so it changes when one is added, edited or deleted.
+-- No file is opened. Asking the game where a file comes from still takes about half a
+-- millisecond, so this must run inside a core_jobsystem job, and only the vehicle folders
+-- that exist in the user folder are looked into.
+function M.getLooseKey(job)
+  local ok, key = pcall(listLooseFiles, job)
+  if ok then return key end
+  log("W", logTag, "Could not list the loose vehicle files: " .. tostring(key))
+  return unknownLooseKey
 end
 
 -- Returns a function: filename -> stamp, mod title. The stamp changes when the file does.

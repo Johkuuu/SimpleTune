@@ -5,9 +5,11 @@
 --                  out if the file has none, mod if the file is the game's own.
 --        vehicles: folder -> {brand, name}
 --        modsKey:  the mods it was made with, see modFiles.lua
+--        looseKey: the loose files of the user folder it was made with, see modFiles.lua
 
 local M = {}
 
+local indexCheck = require("simpleTune/index/indexCheck")
 local modFiles = require("simpleTune/index/modFiles")
 local partNames = require("simpleTune/partNames")
 local partReader = require("simpleTune/index/partReader")
@@ -34,10 +36,15 @@ local function readParts(filename)
   return nil
 end
 
+-- A name that can't be shown is left out, and the part or vehicle goes by its file name.
+local function nameOrNil(value)
+  return indexCheck.isName(value) and value or nil
+end
+
 local function readVehicleInfo(folder)
   local ok, info = pcall(jsonReadFile, vehiclesFolder .. folder .. "/info.json")
   if not ok or type(info) ~= "table" then return nil end
-  return {brand = info.Brand, name = info.Name}
+  return {brand = nameOrNil(info.Brand), name = nameOrNil(info.Name)}
 end
 
 local function addPart(entry, partName, part, folder, filename)
@@ -48,6 +55,13 @@ local function addPart(entry, partName, part, folder, filename)
   elseif kind then
     local key = kind == "engine" and "engines" or "parts"
     details.mod = entry.mod
+    details.name = nameOrNil(details.name)
+    -- The same check as for the cache: what is not listed here would spoil the saved index.
+    local isValid, reason = indexCheck.checkEntry(details, kind)
+    if not isValid then
+      log("W", logTag, "Skipping part " .. partName .. " in " .. filename .. ": " .. tostring(reason))
+      return
+    end
     entry[key] = entry[key] or {}
     table.insert(entry[key], details)
   end
@@ -75,7 +89,7 @@ end
 -- Must run inside a core_jobsystem job, so the game keeps running meanwhile.
 -- onProgress receives a number from 0 to 1. known: the files of an older index, or nil.
 function M.scan(job, onProgress, known)
-  local index = {files = {}, vehicles = {}, modsKey = modFiles.getKey()}
+  local index = {files = {}, vehicles = {}, modsKey = modFiles.getKey(), looseKey = modFiles.getLooseKey(job)}
   local lookup = modFiles.newLookup()
   local files = FS:findFiles(vehiclesFolder, "*.jbeam", -1, false, false)
   for i, filename in ipairs(files) do

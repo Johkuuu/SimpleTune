@@ -31,7 +31,8 @@ local vehicleConfig = require("simpleTune/vehicleConfig")
 
 local logTag = "simpleTune"
 
--- {vehicleId, model, enginePart, settings, tires, chassis, body, isSameModel, isReady, time}, waits until the vehicle is rebuilt
+-- {vehicleId, model, enginePart, settings, tires, chassis, body, alignment, isSameModel, isReady, time}, waits until the
+-- vehicle is rebuilt. alignment: the build's values, until they are checked against the fitted parts.
 local pendingTune
 local pendingSeconds = 30 -- a rebuild that takes longer has failed
 
@@ -168,7 +169,10 @@ local function load(build, settings)
     return nil
   end
   local ok, result, unplaced = pcall(fitBuild, vehicleId, build)
-  if ok then return missingParts.findExtras(build, result, unplaced) end
+  if ok then
+    if pendingTune.isSameModel then pendingTune.alignment = build.alignment end
+    return missingParts.findExtras(build, result, unplaced)
+  end
   pendingTune = nil
   log("E", logTag, "Could not load the build: " .. tostring(result))
   return "The build could not be loaded. See the console for details."
@@ -186,6 +190,22 @@ local function onSimpleTuneEngineReady(vehicleId)
   end
 end
 
+-- The build's parts are in the car now, so its alignment values can be limited to the ranges
+-- those parts really have (see steering.lua). Returns true if the car is rebuilt for it:
+-- the tune then waits for that rebuild, so that it is applied to the final car.
+local function finishAlignment()
+  local values = pendingTune.alignment
+  pendingTune.alignment = nil -- only once, also if it fails
+  if type(values) ~= "table" then return false end
+  local ok, isRebuilding = pcall(simpleTune_steering.finishAlignment, pendingTune.vehicleId, values)
+  if not ok then
+    log("E", logTag, "Could not check the build's wheel alignment: " .. tostring(isRebuilding))
+    return false
+  end
+  if isRebuilding then pendingTune.isReady, pendingTune.time = false, os.time() end
+  return isRebuilding == true
+end
+
 -- One frame later, so that the tuner knows the new engine for sure.
 local function onUpdate()
   if not pendingTune then return end
@@ -195,6 +215,7 @@ local function onUpdate()
     return
   end
   if simpleTune_bridge.getState().vehicleId == pendingTune.vehicleId then
+    if finishAlignment() then return end -- the car is rebuilt once more first
     -- Another car keeps its own gearbox, so gearing made for this one wouldn't fit.
     local apply = pendingTune.isSameModel and simpleTune_tuner.setAll or simpleTune_tuner.setEngine
     apply(pendingTune.settings)

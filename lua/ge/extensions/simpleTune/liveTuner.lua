@@ -15,7 +15,7 @@ local sendInterval = 0.1 -- seconds; dragging a slider changes the value every f
 --   onNewInfo(tune, info) optional; called when a known vehicle was rebuilt
 function M.new(options)
   local tuner = {}
-  local tunes = {} -- vehicleId -> {model, info, settings}
+  local tunes = {} -- vehicleId -> {model, info, settings}, plus what vehicleConfig.remember notes
   local hasChanges = false
   local sendTimer = 0
 
@@ -81,8 +81,10 @@ function M.new(options)
     elseif options.onNewInfo then
       options.onNewInfo(tune, info)
     end
-    tune.info, tune.configFile = info, vehicleConfig.getConfigFile(vehicleId)
+    tune.info = info
+    vehicleConfig.remember(tune, vehicleId)
     -- After a GE Lua reload the car still runs its settings: keep them instead of sending stock.
+    -- The same goes for a car that can't be told from the one before (see vehicleConfig.isSameCar).
     local applied = type(vehicleInfo.applied) == "table" and vehicleInfo.applied[options.infoKey]
     if isNew and type(applied) == "table" then tune.settings = sanitize(applied, tune) end
     hasChanges = true

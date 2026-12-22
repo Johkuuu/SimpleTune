@@ -31,6 +31,7 @@ local selected -- the chosen catalog entry
 local selectedVehicleId, selectedVehicleName -- the car it was chosen on
 local selectedText = "none" -- made when the choice changes, not every frame
 local clipper = im.ImGuiListClipper() -- reused every frame
+local isClipping = false -- between the clipper's Begin and its last Step
 local shownVehicleId, shownVehicleName -- the car the page is drawn for now
 
 -- The list has hundreds of engines, so the work is done once and not every frame:
@@ -62,6 +63,12 @@ local function findMatches(engines)
   return matches
 end
 
+-- The catalog comes from the files of other mods and from a cache on disk, so a figure can
+-- be missing or be something no text can be made of. Returns nil for those.
+local function finite(value)
+  return type(value) == "number" and value == value and math.abs(value) ~= math.huge and value or nil
+end
+
 local function getRowTexts(engine)
   local units = simpleTune_units
   if units.revision() ~= rowTextsRevision then
@@ -70,12 +77,14 @@ local function getRowTexts(engine)
   end
   local row = rowTexts[engine]
   if not row then
+    local powerKW, torque, maxRPM = finite(engine.powerKW), finite(engine.torque), finite(engine.maxRPM)
     row = {
-      label = engine.displayName .. "##" .. engine.id,
-      power = engine.powerKW and units.text("power", engine.powerKW * kwToHp) or "-",
-      torque = engine.torque and units.text("torque", engine.torque) or "-",
-      tooltip = string.format("%s\n%s\nRedline: %d RPM", engine.displayName, engine.vehicleName, engine.maxRPM or 0)
-        .. (engine.mod and "\nFrom the mod: " .. engine.mod or "")
+      label = tostring(engine.displayName) .. "##" .. tostring(engine.id),
+      power = powerKW and units.text("power", powerKW * kwToHp) or "-",
+      torque = torque and units.text("torque", torque) or "-",
+      tooltip = string.format("%s\n%s\nRedline: %s", tostring(engine.displayName), tostring(engine.vehicleName),
+        maxRPM and string.format("%d RPM", math.floor(maxRPM + 0.5)) or "not known")
+        .. (engine.mod and "\nFrom the mod: " .. tostring(engine.mod) or "")
     }
     rowTexts[engine] = row
   end
@@ -102,9 +111,8 @@ local function drawRow(engine)
   im.TextUnformatted(engine.fuel or "-")
 end
 
-local function drawTable(engines)
-  local scrollsItself = im.GetContentRegionAvail().y >= lowestList * theme.scale()
-  if not im.BeginTable(scrollsItself and "simpleTuneEngines" or "simpleTuneEnginesPage", 5, scrollsItself and listFlags or pageFlags) then return end
+-- Everything between BeginTable and EndTable. May raise an error, see drawTable.
+local function drawTableContent(engines, scrollsItself)
   if scrollsItself then im.TableSetupScrollFreeze(0, 1) end
   im.TableSetupColumn("Engine", im.TableColumnFlags_WidthStretch, 3)
   im.TableSetupColumn("From", im.TableColumnFlags_WidthStretch, 3)
@@ -114,10 +122,27 @@ local function drawTable(engines)
   im.TableHeadersRow()
   local shown = findMatches(engines)
   im.ImGuiListClipper_Begin(clipper, #shown)
+  isClipping = true
   while im.ImGuiListClipper_Step(clipper) do
     for i = clipper.DisplayStart + 1, clipper.DisplayEnd do drawRow(shown[i]) end
   end
+  isClipping = false -- the last Step has closed the clipper
+end
+
+-- A table that is begun has to be ended in the same frame, whatever happens in between:
+-- ImGui counts on it, and a table left open breaks the rest of the window. So an error
+-- while drawing is caught, the table and the clipper are closed, and only then is the error
+-- passed on to the window, which shows its message instead of this page.
+local function drawTable(engines)
+  local scrollsItself = im.GetContentRegionAvail().y >= lowestList * theme.scale()
+  if not im.BeginTable(scrollsItself and "simpleTuneEngines" or "simpleTuneEnginesPage", 5, scrollsItself and listFlags or pageFlags) then return end
+  local ok, err = pcall(drawTableContent, engines, scrollsItself)
+  if isClipping then
+    isClipping = false
+    pcall(im.ImGuiListClipper_End, clipper)
+  end
   im.EndTable()
+  if not ok then error(err, 0) end
 end
 
 local failedSwap, failedText -- the text is made once per failed swap

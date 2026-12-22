@@ -1,7 +1,7 @@
 -- SimpleTune: the list of engines and performance parts the rest of the mod uses.
 -- Responsibility: load the index from cache or start a scan, and report status.
--- When the player's mods change, the index is brought up to date the next time a page
--- needs it. Raises the hook onSimpleTuneCatalogChanged when its content is new.
+-- When the player's mods or loose vehicle files change, the index is brought up to date the
+-- next time a page needs it. Raises the hook onSimpleTuneCatalogChanged when its content is new.
 
 local M = {}
 
@@ -16,6 +16,7 @@ local userSettings = require("simpleTune/userSettings")
 
 local logTag = "simpleTune"
 local scanTimePerFrame = 0.008 -- seconds
+local checkTimePerFrame = 0.004 -- for the check of the loose files, which nobody waits for
 local sharedFolder = "common"
 local trafficFolder = "simple_traffic" -- mods also start their part names with it
 local modsSetting = "modContent" -- "off" hides what other mods bring
@@ -109,6 +110,17 @@ local function onModManagerStateChanged()
   if ok and key ~= index.modsKey then status = "idle" end
 end
 
+-- The mod manager says nothing about the loose vehicle files in the user folder, and
+-- listing them takes too long to wait for (see modFiles.lua). So the cache is put to use
+-- first, and this job then finds out in the background whether it is still right.
+local function looseCheckJob(job)
+  local checkedIndex = index
+  local key = modFiles.getLooseKey(job)
+  if index ~= checkedIndex or status ~= "ready" or key == index.looseKey then return end
+  log("I", logTag, "Loose vehicle files have changed since the parts cache was made")
+  status = "idle"
+end
+
 local function scanJob(job)
   local timer = hptimer()
   local ok, err = pcall(function()
@@ -135,11 +147,18 @@ local function ensureLoaded()
     if not cachedIndex then return end
     if cachedIndex.modsKey == modFiles.getKey() then
       useIndex(cachedIndex, "from cache")
+      core_jobsystem.create(looseCheckJob, checkTimePerFrame)
     else
       index = cachedIndex -- the scan then only reads what has changed
     end
   end)
-  if not ok then log("W", logTag, "Could not use the parts cache: " .. tostring(err)) end
+  if not ok then
+    -- Nothing of a cache that could not be used is kept, so the scan reads every file again.
+    log("W", logTag, "Could not use the parts cache: " .. tostring(err))
+    index, hasModContent = nil, false
+    engines, parts, engineIds, partIds = {}, {}, {}, {}
+    status = "idle"
+  end
   if status == "ready" then return end
 
   status, progress = "scanning", 0

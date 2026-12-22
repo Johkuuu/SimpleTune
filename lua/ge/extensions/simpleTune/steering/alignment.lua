@@ -23,6 +23,7 @@ local kinds = {
 local otherKind = {id = "other"}
 local axleNames = {front = "Front ", rear = "Rear "}
 local axleOrder = {front = 1, rear = 2}
+local storedPrecision = 1e-8 -- relative; the game's serialize() writes numbers with "%.10g"
 
 local function findKind(variable)
   local text = (tostring(variable.title) .. " " .. variable.name):lower()
@@ -96,6 +97,23 @@ end
 function M.fromShown(setting, shown)
   local value = setting.min + (shown - setting.minShown) / (setting.maxShown - setting.minShown) * (setting.max - setting.min)
   return math.min(math.max(value, math.min(setting.min, setting.max)), math.max(setting.min, setting.max))
+end
+
+-- Are two sets of config variables the same for the car? The game stores a number with
+-- ten digits when it rebuilds a car, so a value that went through a rebuild can differ a
+-- little from the one that was asked for.
+function M.isSameVars(a, b)
+  local function isSame(x, y)
+    if type(x) ~= "number" or type(y) ~= "number" then return x == y end
+    return math.abs(x - y) <= storedPrecision * math.max(1, math.abs(x), math.abs(y))
+  end
+  for name, value in pairs(a) do
+    if not isSame(value, b[name]) then return false end
+  end
+  for name in pairs(b) do
+    if a[name] == nil then return false end
+  end
+  return true
 end
 
 -- values: setting name -> value; settings: the list from read(). A stock value is taken

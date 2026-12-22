@@ -28,16 +28,18 @@ local function hasCombustionEngine(vehicle)
   return false
 end
 
-local function swapEngine(vehicle, request)
+-- before: the engineStats of the car's own engine.
+local function swapEngine(vehicle, request, before)
   if not hasCombustionEngine(vehicle) then error("this vehicle has no combustion engine to replace") end
+  if not before then error("the car's own engine could not be measured") end
   -- The donor is complete before the vehicle is touched, so a bad donor leaves it stock.
   local donor = donorResolver.resolve(request.folder, request.part, request.parts)
-  local before = engineStats.measure(vehicle)
   local oldEngine = vehicle.mainEngine
   engineGraft.apply(vehicle, donor)
 
   -- The new engine is in from here on, so a problem below is only worth a warning.
   -- Each step has its own guard, so one that fails doesn't keep the other from running.
+  -- What the clutch can hold is matched later, when the kits are fitted too.
   local ok, err = pcall(cooling.apply, vehicle, oldEngine)
   if not ok then log("W", logTag, "Could not match the cooling to the engine: " .. tostring(err)) end
   ok, err = pcall(drivetrainMatch.apply, vehicle, before)
@@ -49,7 +51,7 @@ local function isPart(request)
   return type(request) == "table" and partNames.isFolder(request.folder) and partNames.isPart(request.part)
 end
 
-local function swapFromConfig(vehicleId, vehicle, entry)
+local function swapFromConfig(vehicleId, vehicle, entry, before)
   local request = entry.engine
   if not request then return end
   if not isPart(request) then
@@ -58,7 +60,7 @@ local function swapFromConfig(vehicleId, vehicle, entry)
     return
   end
 
-  local ok, err = pcall(swapEngine, vehicle, request)
+  local ok, err = pcall(swapEngine, vehicle, request, before)
   vehicle[resultKey] = {applied = ok, id = request.id, name = request.name, mod = request.mod}
   if ok then
     log("I", logTag, string.format("Vehicle %s now has engine %s", tostring(vehicleId), tostring(request.id)))
@@ -86,12 +88,25 @@ local function fitKits(vehicle, entry)
   vehicle[kitsKey] = boostKit.apply(vehicle, kits)
 end
 
+-- The clutch and the torque converter are matched once, to all that was fitted together:
+-- the engine and both kits. Matching after each step would count a gain more than once.
+local function matchTorque(vehicle, before)
+  if not before or not hasCombustionEngine(vehicle) then return end
+  local ok, err = pcall(drivetrainMatch.applyTorque, vehicle, before)
+  if not ok then log("W", logTag, "Could not match the clutch strength to the engine: " .. tostring(err)) end
+end
+
 local function onJbeamLoadingPhase1(_, vehicleId, vehicle, _, config)
   if type(config) ~= "table" or type(config[vehicleConfig.key]) ~= "table" then return end
   local entry = vehicleConfig.clean(config[vehicleConfig.key])
-  swapFromConfig(vehicleId, vehicle, entry)
+  if not entry.engine and not entry.kits then return end
+  -- The car as it came, measured before anything is fitted. Nil if that fails.
+  local isMeasured, before = pcall(function() return hasCombustionEngine(vehicle) and engineStats.measure(vehicle) or nil end)
+  if not isMeasured then log("W", logTag, "Could not measure the car's own engine: " .. tostring(before)) end
+  swapFromConfig(vehicleId, vehicle, entry, isMeasured and before or nil)
   local ok, err = pcall(fitKits, vehicle, entry)
   if not ok then log("E", logTag, "Could not fit the turbo and supercharger kits: " .. tostring(err)) end
+  matchTorque(vehicle, isMeasured and before or nil)
 end
 
 -- Called from the window's draw code, so a problem is logged instead of raised.

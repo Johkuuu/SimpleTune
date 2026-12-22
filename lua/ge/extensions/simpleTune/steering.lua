@@ -39,6 +39,7 @@ local function getCurrentValues()
 end
 
 -- originals: what to remember in the car's config, nil to forget it.
+-- Returns whether the rebuild was started.
 local function rebuild(vehicleId, vars, originals)
   view, pending = nil, {}
   local ok, err = pcall(function()
@@ -47,6 +48,7 @@ local function rebuild(vehicleId, vars, originals)
     vehicleConfig.save(vehicleId, entry, nil, vars)
   end)
   if not ok then log("E", logTag, "Could not change the wheel alignment: " .. tostring(err)) end
+  return ok
 end
 
 -- See steering/alignment.lua. Treat the result as read-only.
@@ -104,29 +106,37 @@ function M.getAlignmentValues()
   return values
 end
 
--- The config variables for a build that is about to be fitted. Settings the car has
--- now are limited to their range. The build's parts can bring settings this car
--- doesn't have yet: those are passed on if they look like a tuning variable and hold a
--- finite number, and the game skips the ones its new parts don't have. Their range is not
--- known before the rebuild, so a hand-edited value outside it is limited only to finite.
+-- The config variables for a build that is about to be fitted. A value only gets into
+-- the car through a setting the car has right now, limited to that setting's range. The
+-- build's parts can bring settings this car doesn't have yet, or other ranges for the ones
+-- it has. Nothing is known about those before the rebuild, so a value without a setting is
+-- left out here, however sensible it looks: see finishAlignment.
 function M.getVarsWith(vehicleId, values)
   local settings = getView().settings
-  local known, own, others = {}, {}, {}
+  local known, own = {}, {}
   for _, setting in ipairs(settings) do known[setting.name] = true end
   for name, value in pairs(type(values) == "table" and values or {}) do
     value = tonumber(value)
-    if type(name) == "string" and value and value == value and math.abs(value) ~= math.huge then
-      if known[name] then own[name] = value
-      elseif name:match("^%$[%w_]+$") then others[name] = value end
-    end
+    if known[name] and value and value == value and math.abs(value) ~= math.huge then own[name] = value end
   end
   local vars = alignment.merge(vehicleId, settings, own, true)
-  -- Left over from a suspension that is not fitted now. The build may bring it back.
+  -- Left over from a suspension that is not fitted now.
   for _, name in ipairs(tableKeys(vars)) do
     if not known[name] and alignment.isAlignmentName(name) then vars[name] = nil end
   end
-  for name, value in pairs(others) do vars[name] = value end
   return vars
+end
+
+-- The second half of getVarsWith, for when the build's parts are in the car: every setting
+-- they brought is listed now, each with its real range. The build's values are limited
+-- again, this time for the parts that are really fitted, and a value no fitted part has a
+-- setting for is dropped. Rebuilds the car once more if that changes anything.
+-- Returns whether it does.
+function M.finishAlignment(vehicleId, values)
+  local vars = M.getVarsWith(vehicleId, values)
+  if alignment.isSameVars(vars, vehicleConfig.getVars(vehicleId)) then return false end
+  log("I", logTag, "Setting the wheel alignment for the parts that are fitted now")
+  return rebuild(vehicleId, vars, getView().originals)
 end
 
 function M.onSimpleTuneEngineReady()

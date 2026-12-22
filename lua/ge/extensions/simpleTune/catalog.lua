@@ -17,7 +17,7 @@ local userSettings = require("simpleTune/userSettings")
 local logTag = "simpleTune"
 local scanTimePerFrame = 0.008 -- seconds
 local sharedFolder = "common"
-local trafficFolder = "simple_traffic"
+local trafficFolder = "simple_traffic" -- mods also start their part names with it
 local modsSetting = "modContent" -- "off" hides what other mods bring
 
 local status = "idle" -- idle, scanning, ready or failed
@@ -44,7 +44,7 @@ local function addDisplayNames(entries)
     entry.displayName = names.translate(entry.name) or entry.part
     entry.vehicleName = getVehicleName(entry.folder)
     entry.from = entry.mod and entry.vehicleName .. " (mod)" or entry.vehicleName
-    entry.isTraffic = entry.folder == trafficFolder
+    entry.isTraffic = entry.folder == trafficFolder or entry.part:find("^" .. trafficFolder) ~= nil
   end
   table.sort(entries, function(a, b)
     if a.vehicleName ~= b.vehicleName then return a.vehicleName < b.vehicleName end

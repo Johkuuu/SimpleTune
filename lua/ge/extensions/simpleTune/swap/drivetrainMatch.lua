@@ -37,13 +37,29 @@ local function strengthen(section, key, factor)
   if type(section) == "table" and tonumber(section[key]) then section[key] = section[key] * factor end
 end
 
+-- The game knows how much energy is in these. For any other fuel, which only mods use, the
+-- tank has to say it itself, or it counts as empty.
+local gameFuels = {gasoline = true, diesel = true, kerosene = true}
+local otherFuels = { -- energyDensity in J/kg, liquidDensity in kg/L
+  methanol = {energyDensity = 19900000, liquidDensity = 0.79},
+  ethanol = {energyDensity = 26800000, liquidDensity = 0.79}
+}
+local unknownFuel = {energyDensity = 41500000, liquidDensity = 0.75} -- treated like gasoline
+
+local function fillTank(tank, fuel)
+  if tank.energyType == fuel then return end
+  local values = not gameFuels[fuel] and (otherFuels[fuel] or unknownFuel) or {}
+  tank.energyType = fuel
+  tank.energyDensity, tank.fuelLiquidDensity = values.energyDensity, values.liquidDensity
+end
+
 local function convertTanks(vehicle)
   local engine = vehicle.mainEngine
   local names = type(engine.energyStorage) == "table" and engine.energyStorage or {engine.energyStorage}
   for _, tank in pairs(vehicle.energyStorage or {}) do
     if type(tank) == "table" and tank.type == "fuelTank" and tableContains(names, tank.name) then
       vehicle[tank.name] = vehicle[tank.name] or {}
-      vehicle[tank.name].energyType = engine.requiredEnergyType or "gasoline"
+      fillTank(vehicle[tank.name], engine.requiredEnergyType or "gasoline")
     end
   end
 end

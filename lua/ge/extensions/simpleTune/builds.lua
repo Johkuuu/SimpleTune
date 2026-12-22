@@ -22,6 +22,7 @@ M.dependencies = {"simpleTune_bridge", "simpleTune_catalog", "simpleTune_parts",
   "simpleTune_bodyTuner", "simpleTune_boostKits"}
 
 local carParts = require("simpleTune/parts/carParts")
+local missingParts = require("simpleTune/parts/missingParts")
 local partsList = require("simpleTune/parts/partsList")
 local slotTree = require("simpleTune/parts/slotTree")
 local vehicleConfig = require("simpleTune/vehicleConfig")
@@ -134,25 +135,6 @@ local function fitBuild(vehicleId, build)
   return skipped
 end
 
-local function describeMissing(what, part)
-  if part.mod then return what .. " comes from the mod \"" .. part.mod .. "\", which is not installed or not active." end
-  return what .. " was not found. It may come from another game version or from a mod that is not active."
-end
-
--- A build is loaded without a kit or car part that is gone. Returns a text about it, or nil.
-local function findMissingExtras(build, skippedParts)
-  for kind, kit in pairs(build.kits or {}) do
-    if not simpleTune_catalog.hasPart(kit.folder, kit.part) then
-      return "The build was loaded without its kit. " .. describeMissing("The " .. kind, kit)
-    end
-  end
-  if skippedParts > 0 then
-    return string.format("The build was loaded, but %d of its parts were not found and were left as they are. "
-      .. "They may come from a mod that is not active.", skippedParts)
-  end
-  return nil
-end
-
 -- Rebuilds the vehicle in place, then applies the tuning settings.
 -- Returns nil if everything was fitted, otherwise a message for the player.
 local function load(build, settings)
@@ -162,7 +144,7 @@ local function load(build, settings)
   local engine = build.engine or build.ownEngine
   local isValid = not engine or (type(engine.folder) == "string" and type(engine.part) == "string")
   local isKnown = isValid and (not engine or simpleTune_catalog.findEngine(engine.folder, engine.part))
-  if not isKnown then return describeMissing("This build's engine", isValid and engine or {}) end
+  if not isKnown then return missingParts.describe("This build's engine", isValid and engine or {}) end
 
   local vehicleId = simpleTune_bridge.getState().vehicleId
   pendingTune = {
@@ -175,7 +157,7 @@ local function load(build, settings)
     return nil
   end
   local ok, result = pcall(fitBuild, vehicleId, build)
-  if ok then return findMissingExtras(build, result) end
+  if ok then return missingParts.findExtras(build, result) end
   pendingTune = nil
   log("E", logTag, "Could not load the build: " .. tostring(result))
   return "The build could not be loaded. See the console for details."

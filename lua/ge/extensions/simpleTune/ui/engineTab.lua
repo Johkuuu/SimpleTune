@@ -168,16 +168,16 @@ function M.draw(state)
     if not selected then selectedText = "none" end
   end
 
-  im.SetNextItemWidth(200 * theme.scale())
+  im.SetNextItemWidth(170 * theme.scale())
   im.InputText("Search", searchText, 64)
   widgets.info(texts.search)
   im.SameLine()
-  local traffic = widgets.checkbox("Traffic versions", showTraffic, texts.traffic)
+  local traffic = widgets.checkbox("Traffic", showTraffic, texts.traffic)
   if traffic ~= nil then showTraffic = traffic end
   showMods = simpleTune_catalog.isShowingMods()
   if simpleTune_catalog.hasModContent() then
     im.SameLine()
-    local mods = widgets.checkbox("From mods", showMods, texts.mods)
+    local mods = widgets.checkbox("Mods", showMods, texts.mods)
     if mods ~= nil then simpleTune_catalog.setShowingMods(mods) end
   end
   widgets.mutedText(powerNote)

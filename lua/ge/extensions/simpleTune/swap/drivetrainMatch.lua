@@ -47,7 +47,7 @@ local otherFuels = { -- energyDensity in J/kg, liquidDensity in kg/L
 local unknownFuel = {energyDensity = 41500000, liquidDensity = 0.75} -- treated like gasoline
 
 local function fillTank(tank, fuel)
-  if tank.energyType == fuel then return end
+  if (tank.energyType or "gasoline") == fuel then return end
   local values = not gameFuels[fuel] and (otherFuels[fuel] or unknownFuel) or {}
   tank.energyType = fuel
   tank.energyDensity, tank.fuelLiquidDensity = values.energyDensity, values.liquidDensity

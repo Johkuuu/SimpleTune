@@ -121,6 +121,10 @@ function M.getVarsWith(vehicleId, values)
     end
   end
   local vars = alignment.merge(vehicleId, settings, own, true)
+  -- Left over from a suspension that is not fitted now. The build may bring it back.
+  for _, name in ipairs(tableKeys(vars)) do
+    if not known[name] and alignment.isAlignmentName(name) then vars[name] = nil end
+  end
   for name, value in pairs(others) do vars[name] = value end
   return vars
 end

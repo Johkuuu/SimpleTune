@@ -48,7 +48,7 @@ Aero. Drivetrain, Live Data, Presets and Settings are one page each.
 | Weight & Aero | Body weight, weight balance, downforce, air resistance, and the car's own body parts that matter for them. |
 | Quick Tune | Power, rev limit, limiter drop, boost and an Indestructible engine option. Electric cars get their own set (power, motor braking). |
 | Live Data | Round gauges with what the engine does right now: revs, power, torque, boost, throttle, engine load, coolant, oil and exhaust temperature, and fuel. Electric cars show revs, power, torque, throttle and battery. The values are the game's own simulation; power is torque times revs at the engine, not at the wheels. The game does not simulate the air-fuel ratio, so there is no gauge for it. Click a gauge to pin it to the screen: it stays while driving, also with the window closed, and can be moved and resized. |
-| Presets | Save and load complete builds: engine, parts and all settings. |
+| Presets | Save and load complete builds: engine, parts and all settings. "Share" turns a saved build into a short text code (about 500 to 1000 characters) to share in a chat or on a forum, and "Paste build code" adds a build somebody else has shared. |
 | Settings | Units for pressure (psi, bar, kPa, inHg), power (hp, bhp, kW), torque (Nm, lb-ft), weight (kg, lb), temperature (°C, °F, K) and length and speed (metric, imperial). Each one follows the game's own unit options, marked "Game" under the unit, unless you pick another. Saved in `settings/simpleTune/settings.json`. |
 
 Every setting has a small info icon that explains it. The window has a flat, dark grey look with one orange accent color.
@@ -136,6 +136,12 @@ AI model chose, and they are stated here so nobody mistakes them for data.
 - Combustion engines cannot be swapped into electric cars or the other way round.
 - A build saved on one car model only carries the engine, its parts and the engine
   tune to another model.
+- A build code holds the names of the parts and the slider values, not the parts
+  themselves, so a build made with another mod needs that mod. It leaves out what
+  SimpleTune doesn't change: paint, body panels, the frame, the dashboard and values set
+  in the game's own tuning menu, except the wheel alignment. Parts for a slot that the
+  other version of the car doesn't have are left out too, for example a wagon's roof load
+  on a sedan.
 - The game logs a warning that the mod's vehicle code is slow to load (about 0.2 s
   per vehicle spawn), and the same warning for several of its game-side modules after
   a Lua reload (0.05 to 0.3 s each).

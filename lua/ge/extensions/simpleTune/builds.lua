@@ -7,6 +7,7 @@
 --        ownEngine: the car's own engine in the same format, for use in other cars
 --        kits:      turbo and supercharger kits (see boostKits.lua), nil if there are none
 --        carParts:  slot path -> part name, only fits the same model
+--        otherParts: same for parts the player doesn't see on any tab (see hiddenParts.lua)
 --        tires:     grip and pressure settings (see tireTuner.lua), only for the same model
 --        chassis:   suspension and brake settings (see chassisTuner.lua), same here
 --        alignment: wheel alignment values (see steering.lua), same here
@@ -22,6 +23,7 @@ M.dependencies = {"simpleTune_bridge", "simpleTune_catalog", "simpleTune_parts",
   "simpleTune_bodyTuner", "simpleTune_boostKits"}
 
 local carParts = require("simpleTune/parts/carParts")
+local hiddenParts = require("simpleTune/parts/hiddenParts")
 local missingParts = require("simpleTune/parts/missingParts")
 local partsList = require("simpleTune/parts/partsList")
 local slotTree = require("simpleTune/parts/slotTree")
@@ -29,7 +31,8 @@ local vehicleConfig = require("simpleTune/vehicleConfig")
 
 local logTag = "simpleTune"
 
-local pendingTune -- {vehicleId, settings, tires, chassis, body, isSameModel, isReady, time}, waits until the vehicle is rebuilt
+-- {vehicleId, model, enginePart, settings, tires, chassis, body, isSameModel, isReady, time}, waits until the vehicle is rebuilt
+local pendingTune
 local pendingSeconds = 30 -- a rebuild that takes longer has failed
 
 local function getModel(vehicleId)
@@ -47,8 +50,11 @@ local function isElectricCar()
 end
 
 -- Electric and combustion cars can't use each other's builds: some models come as
--- both, and the parts of one would break the other.
+-- both, and the parts of one would break the other. A car left without any engine or
+-- motor can be put right with any build of its own model.
 local function fitsCurrentDrive(build)
+  local info = simpleTune_bridge.getState().info
+  if info and not info.hasEngine then return isForCurrentModel(build) end
   return (build.isElectric == true) == isElectricCar()
 end
 
@@ -68,6 +74,7 @@ end
 -- otherSlots: lists of slots that always belong to the car
 local function describe(state, slots, otherSlots)
   local vehicleId, info = state.vehicleId, state.info
+  local tree = vehicleConfig.getPartsTree(vehicleId)
   local build = {model = getModel(vehicleId), vehicleName = info.vehicleName, carParts = {}, details = {}}
   for _, slot in ipairs(slots) do
     if slot.source == "car" then build.carParts[slot.path] = slot.chosen end
@@ -92,10 +99,11 @@ local function describe(state, slots, otherSlots)
   elseif info.swap and info.swap.applied then
     build.engine = vehicleConfig.getEntry(vehicleId).engine
   else
-    local engineSlot = slotTree.findPart(vehicleConfig.getPartsTree(vehicleId), info.partName)
+    local engineSlot = slotTree.findPart(tree, info.partName)
     if engineSlot then build.carParts[engineSlot.path] = info.partName end
     build.ownEngine = describeOwnEngine(build.model, info, engineSlot and engineSlot.path, slots)
   end
+  build.otherParts = hiddenParts.find(build.model, tree, build.carParts)
   return build
 end
 
@@ -115,9 +123,14 @@ local function getCurrent()
   log("E", logTag, "Could not read the build: " .. tostring(build))
 end
 
--- Returns the number of car parts that don't exist any more.
+-- The engine to swap in, nil if the car's own one is the right one.
+local function getEngineToFit(build)
+  return build.engine or not isForCurrentModel(build) and build.ownEngine or nil
+end
+
+-- Returns the number of car parts that don't exist any more, and of those without a slot.
 local function fitBuild(vehicleId, build)
-  local entry, tree, vars, skipped = vehicleConfig.getEntry(vehicleId), nil, nil, 0
+  local entry, tree, vars, skipped, unplaced = vehicleConfig.getEntry(vehicleId), nil, nil, 0, 0
   if isForCurrentModel(build) then
     tree = vehicleConfig.getPartsTree(vehicleId)
     if build.alignment then -- builds from before 0.18.0 have none and leave the alignment alone
@@ -125,14 +138,13 @@ local function fitBuild(vehicleId, build)
       entry.originalAlignment = simpleTune_steering.getOriginals()
     end
     local ioCtx = carParts.getIoCtx(vehicleId)
-    entry.originalParts, skipped = partsList.fit(ioCtx, tree, entry.originalParts, build.carParts or {})
-    entry.engine = deepcopy(build.engine)
-  else
-    entry.engine = deepcopy(build.engine or build.ownEngine)
+    local parts = tableMerge(shallowcopy(build.otherParts or {}), build.carParts or {})
+    entry.originalParts, skipped, unplaced = partsList.fit(ioCtx, tree, entry.originalParts, parts)
   end
+  entry.engine = deepcopy(getEngineToFit(build))
   entry.kits = deepcopy(build.kits) -- builds from before 0.20.0 have none
   vehicleConfig.save(vehicleId, entry, tree, vars)
-  return skipped
+  return skipped, unplaced
 end
 
 -- Rebuilds the vehicle in place, then applies the tuning settings.
@@ -141,30 +153,37 @@ local function load(build, settings)
   if not fitsCurrentDrive(build) then
     return build.isElectric and "This build is for an electric car." or "This build is for a car with a combustion engine."
   end
-  local engine = build.engine or build.ownEngine
-  local isValid = not engine or (type(engine.folder) == "string" and type(engine.part) == "string")
-  local isKnown = isValid and (not engine or simpleTune_catalog.findEngine(engine.folder, engine.part))
-  if not isKnown then return missingParts.describe("This build's engine", isValid and engine or {}) end
+  local missing = missingParts.findEngine(build)
+  if missing then return missing end
 
+  local engine = getEngineToFit(build)
   local vehicleId = simpleTune_bridge.getState().vehicleId
   pendingTune = {
-    vehicleId = vehicleId, settings = settings, tires = build.tires, chassis = build.chassis, body = build.body,
-    isSameModel = isForCurrentModel(build), time = os.time()
+    vehicleId = vehicleId, model = getModel(vehicleId), enginePart = engine and engine.part,
+    settings = settings, tires = build.tires, chassis = build.chassis, body = build.body, isSameModel = isForCurrentModel(build), time = os.time()
   }
   log("I", logTag, string.format("Loading a build from %s with engine %s", tostring(build.model), engine and tostring(engine.id) or "the car's own"))
   if build.isElectric and not pendingTune.isSameModel then
     pendingTune.isReady = true -- another electric car keeps its own motors, so only the tune is used
     return nil
   end
-  local ok, result = pcall(fitBuild, vehicleId, build)
-  if ok then return missingParts.findExtras(build, result) end
+  local ok, result, unplaced = pcall(fitBuild, vehicleId, build)
+  if ok then return missingParts.findExtras(build, result, unplaced) end
   pendingTune = nil
   log("E", logTag, "Could not load the build: " .. tostring(result))
   return "The build could not be loaded. See the console for details."
 end
 
+-- The player may have picked another car right after loading a build. It gets the same ID,
+-- so the car is recognized by its model and the engine the build put into it.
 local function onSimpleTuneEngineReady(vehicleId)
-  if pendingTune and pendingTune.vehicleId == vehicleId then pendingTune.isReady = true end
+  if not pendingTune or pendingTune.vehicleId ~= vehicleId then return end
+  local engine = vehicleConfig.getEntry(vehicleId).engine
+  if pendingTune.model == getModel(vehicleId) and pendingTune.enginePart == (engine and engine.part) then
+    pendingTune.isReady = true
+  else
+    pendingTune = nil
+  end
 end
 
 -- One frame later, so that the tuner knows the new engine for sure.

@@ -50,6 +50,7 @@ local function cleanBuild(build)
   if not cleanEngine(build, "engine") or not cleanEngine(build, "ownEngine") then return nil end
   build.vehicleName = isText(build.vehicleName) and build.vehicleName or build.model
   build.carParts = textMap(build.carParts) or {}
+  build.otherParts = textMap(build.otherParts)
   build.isElectric = build.isElectric == true or nil
   build.kits = cleanKits(build.kits)
   for _, name in ipairs(sections) do

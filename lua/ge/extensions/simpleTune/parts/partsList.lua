@@ -8,9 +8,11 @@ local slotTree = require("simpleTune/parts/slotTree")
 
 -- The slots of a newly fitted part are not in the tree before the game rebuilds the
 -- vehicle, so they are added here. The game ignores slots that turn out not to exist.
+-- The slots around it may be missing too: they are added without a part, which gives them
+-- their default one.
 local function addSlot(tree, path)
   local parentPath, name = path:match("^(.*/)([^/]+)/$")
-  local parent = parentPath and slotTree.find(tree, parentPath)
+  local parent = parentPath and (slotTree.find(tree, parentPath) or addSlot(tree, parentPath))
   if not parent then return nil end
   local slot = {path = path, children = {}}
   parent.children = parent.children or {}
@@ -27,9 +29,11 @@ end
 
 -- parts: slot path -> part name ("" is empty). Changes the tree.
 -- A part that doesn't exist, for example because its mod was removed, leaves its slot as
--- it is. Returns the updated originals, see originals.lua, and the number of those parts.
+-- it is. Returns the updated originals, see originals.lua, the number of those parts, and
+-- the number of parts for slots that this version of the car doesn't have.
 function M.fit(ioCtx, tree, remembered, parts)
-  local paths, known, skipped = tableKeys(parts), jbeamIO.getAvailableParts(ioCtx) or {}, 0
+  local paths, known = tableKeys(parts), jbeamIO.getAvailableParts(ioCtx) or {}
+  local skipped, unplaced = 0, 0
   table.sort(paths, function(a, b) -- a part comes before its own sub-parts
     if #a ~= #b then return #a < #b end
     return a < b
@@ -44,9 +48,11 @@ function M.fit(ioCtx, tree, remembered, parts)
     elseif not slot and isRemembered(remembered, path) then
       slot = addSlot(tree, path)
       if slot then slot.chosenPartName = parts[path] end
+    elseif not slot and parts[path] ~= "" then
+      unplaced = unplaced + 1
     end
   end
-  return remembered, skipped
+  return remembered, skipped, unplaced
 end
 
 return M

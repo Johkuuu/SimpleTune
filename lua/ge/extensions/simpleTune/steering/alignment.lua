@@ -66,6 +66,11 @@ local function describe(variable, usedLabels)
   }
 end
 
+-- For a config variable that the car's parts don't know right now, so only its name can tell.
+function M.isAlignmentName(name)
+  return findKind({name = name}) ~= otherKind
+end
+
 -- Returns the list of settings, sorted for the screen. Empty if the car has none.
 function M.read(vehicleId)
   local data = core_vehicle_manager.getVehicleData(vehicleId)

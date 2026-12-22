@@ -1,6 +1,6 @@
 # SimpleTune
 
-BeamNG.drive mod: swap any official engine into any car and tune it from one ImGui
+BeamNG.drive mod: swap any engine of the game or of other mods into any car and tune it from one ImGui
 window (F4). Lua only, no build step, no test runner. The repo root is the mod folder
 (`mods/unpacked/simple_tune`).
 

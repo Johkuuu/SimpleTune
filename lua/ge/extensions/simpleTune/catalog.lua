@@ -167,6 +167,7 @@ M.ensureLoaded = ensureLoaded
 M.getStatus = getStatus
 M.getEngines = function() return engines end
 M.findEngine = findEngine
+M.hasEngine = function(id) return engineIds[id] ~= nil end
 M.hasModContent = function() return hasModContent end
 M.isShowingMods = isShowingMods
 M.setShowingMods = setShowingMods

@@ -22,7 +22,7 @@ this repository, including this README, was written by an AI model:
   tested the features all along by playing: driving with them and telling the model
   what felt wrong. That play testing was informal, not a test plan.
 - It was built over two days (17 and 18 December 2026) and tested on one PC, one
-  game version, with no other mods installed.
+  game version. Support for other mods came later, see Known limits for what was tested.
 
 Treat it as an experiment that works on the author's machine. It may break with a
 game update. Use it at your own risk and expect bugs.
@@ -113,7 +113,21 @@ AI model chose, and they are stated here so nobody mistakes them for data.
 - Tested on BeamNG.drive 0.41.0.0 only. The mod uses internal game functions and data
   that can change in any update. In a few places it reads the game's internal
   variables through Lua's debug library, which is fragile.
-@@MODS@@- Most features were tested on a handful of vehicles each, mainly the ETK 800,
+- Mods are made in many ways, so support for them is not a promise for every mod. It was
+  tested with five popular vehicle mods from the BeamNG repository (Gavril Vertex NA2,
+  2020 Hirochi CCF, 1994 ETK K-Series, 1980's Ibishu 300BX, Hirochi Prasu) and the
+  Beam-Monsters Chassis Pack: every engine in them was fitted to an ETK 800 and idled
+  there, and one of the game's engines was fitted to each of the cars. Nobody drove all of
+  these combinations. An engine that does not use the game's combustion engine, or that a
+  mod names differently than the game does, is not found.
+- A car with an engine or a kit from a mod needs that mod to stay active. Without it the
+  car gets its own engine back, and a saved build says which mod is missing.
+- The game knows how much energy is in gasoline, diesel and kerosene. For a mod engine that
+  runs on methanol or ethanol, SimpleTune fills in textbook figures. Any other fuel is
+  treated like gasoline.
+- Not tested in multiplayer (BeamMP), in career mode or together with mods that change the
+  same things.
+- Most features were tested on a handful of vehicles each, mainly the ETK 800,
   D-Series, SBR4, Covet, Piccolina and the electric SBR and Vivace variants. The
   Steering tab was tested on seven vehicles. Every turbo and supercharger was checked
   for being readable (248 units), but only a few were fitted and run, on the ETK 800

@@ -123,11 +123,14 @@ end
 local failedSwap, failedText -- the text is made once per failed swap
 
 local function getSwapError(swap)
-  if failedSwap ~= swap then
-    failedSwap, failedText = swap, "The swap didn't work, so the original engine is fitted. "
-      .. (swap.mod and "The engine comes from the mod \"" .. swap.mod .. "\". Check that it is installed and active."
-        or "See the console for details.")
+  if failedSwap == swap then return failedText end
+  local reason = "See the console for details."
+  if swap.mod and simpleTune_catalog.hasEngine(swap.id) then
+    reason = "The game could not read this engine from the mod \"" .. swap.mod .. "\". See the console for details."
+  elseif swap.mod then
+    reason = "The engine comes from the mod \"" .. swap.mod .. "\", which is not installed or not active."
   end
+  failedSwap, failedText = swap, "The swap didn't work, so the original engine is fitted. " .. reason
   return failedText
 end
 

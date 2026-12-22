@@ -4,6 +4,8 @@
 
 local M = {}
 
+local ffi = require("ffi")
+local im = ui_imgui
 local buildCode = require("simpleTune/share/buildCode")
 local missingParts = require("simpleTune/parts/missingParts")
 local partLines = require("simpleTune/share/partLines")
@@ -31,9 +33,16 @@ local function getFreeName(name)
   return result
 end
 
+-- Nil if there is no text on the clipboard. The game's own getClipboard gives nothing
+-- while another window is in use, this one always works.
+local function readClipboard()
+  local text = im.GetClipboardText()
+  return text ~= nil and ffi.string(text) or nil
+end
+
 function M.copy(setup)
   local code = buildCode.fromSetup(setup)
-  local ok, err = pcall(function() if code then setClipboard(code) end end)
+  local ok, err = pcall(function() if code then im.SetClipboardText(code) end end)
   if not ok then log("E", logTag, "Could not use the clipboard: " .. tostring(err)) end
   if not code or not ok then return setMessage("The code could not be made. See the console for details.", "error") end
   setMessage(string.format("The code of \"%s\" is on the clipboard (%d characters). Paste it into a message to share the build.",
@@ -41,7 +50,7 @@ function M.copy(setup)
 end
 
 function M.paste()
-  local ok, text = pcall(getClipboard)
+  local ok, text = pcall(readClipboard)
   local setup, problem = buildCode.toSetup(ok and text or nil)
   if not setup then return setMessage(problem, "error") end
   local build = setup.build

@@ -150,6 +150,7 @@ local function findMissingExtras(build, skippedParts)
     return string.format("The build was loaded, but %d of its parts were not found and were left as they are. "
       .. "They may come from a mod that is not active.", skippedParts)
   end
+  return nil
 end
 
 -- Rebuilds the vehicle in place, then applies the tuning settings.

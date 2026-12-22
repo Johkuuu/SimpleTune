@@ -56,18 +56,44 @@ Every setting has a small info icon that explains it. The window has a flat, dar
 Sliders work while driving. Changing a part or an alignment value rebuilds the car on
 the spot, which also repairs it.
 
+## Screenshots
+
+![Engine Swap: the engine list with a V10 chosen for an ETK 800](art/screenshots/engine_swap.jpg)
+
+| | |
+|---|---|
+| ![Parts & Boost with the Custom Turbo Manifold](art/screenshots/parts_boost.jpg) | ![Quick Tune with a warning about too much torque](art/screenshots/quick_tune.jpg) |
+| ![Suspension & Brakes](art/screenshots/suspension.jpg) | ![Live Data while driving](art/screenshots/live_data.jpg) |
+| ![Three gauges pinned to the screen](art/screenshots/pinned_gauges.jpg) | ![Presets with a shared build code](art/screenshots/presets.jpg) |
+
+The snow in the pictures is not part of SimpleTune. It comes from the mod
+[Snow Anywhere!](https://www.beamng.com/resources/40297/) by duckstz.
+
 ## Install
 
-1. Download this repository (Code → Download ZIP) or clone it.
-2. Put the folder into your BeamNG user folder under `mods/unpacked/`, so that you get
-   `mods/unpacked/simple_tune/lua/...`. The user folder is usually
-   `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current`.
-3. Start the game, load a map, press **F4**.
+Pick one of the three. Use only one at a time: two copies of the mod get in each
+other's way.
+
+- **BeamNG mod repository.** Press Subscribe on the
+  [SimpleTune page](https://www.beamng.com/resources/simpletune.40837/) or find it in the
+  game's own mod list. The BeamNG team checks every version before it appears there, so
+  it can be behind the newest one for a while.
+- **GitHub release.** Download `simple_tune.zip` from the
+  [latest release](https://github.com/Johkuuu/SimpleTune/releases/latest) and put it,
+  still zipped, into the `mods` folder of your BeamNG user folder. New versions usually
+  appear here first. Nobody but the author and the AI model has looked at a version at
+  that point: the mod never contains anything harmful, but the safest way is to wait for
+  the version the BeamNG team has checked.
+- **From source.** Download this repository (Code → Download ZIP) or clone it, and put
+  the folder into `mods/unpacked/`, so that you get `mods/unpacked/simple_tune/lua/...`.
+
+The user folder is usually `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current`. Then start the
+game, load a map and press **F4**.
 
 **F4**, **Esc** or the X in the corner closes the window. Both keys can be changed in the
 game's controls (search for "SimpleTune").
 
-To remove it, delete the folder. The mod writes three files of its own outside it:
+To remove it, unsubscribe, or delete the zip or the folder. The mod writes three files of its own outside it:
 `settings/simpleTune/setups.json` (your saved builds),
 `settings/simpleTune/settings.json` (the Settings page) and
 `temp/simpleTune/partsIndex.json` (the parts cache), all in the user folder. If saved

@@ -63,6 +63,15 @@ local function setLive(enabled, user)
   sendLiveState(liveEnabled)
 end
 
+-- For when the mod is unloaded: nobody is left to read the values, so the car stops
+-- sending them. Sent in any case, as only the car knows whether it still does.
+local function stopLive()
+  table.clear(liveUsers)
+  liveEnabled, live = false, nil
+  local ok, err = pcall(sendLiveState, false) -- the game may be closing
+  if not ok then log("W", logTag, "Could not stop the car's live values: " .. tostring(err)) end
+end
+
 local function applyTune(settings)
   return sendCommand(string.format("if simpleTuneVlua then simpleTuneVlua.applyTune(%s) end", serialize(settings)))
 end
@@ -126,9 +135,11 @@ M.onVehicleSpawned = onVehicleSpawned
 M.onSimpleTuneInfo = onSimpleTuneInfo
 M.onSimpleTuneResult = onSimpleTuneResult
 M.onSimpleTuneLive = onSimpleTuneLive
+M.onExtensionUnloaded = stopLive
 
 M.attach = attach
 M.setLive = setLive
+M.stopLive = stopLive
 M.applyTune = applyTune
 M.applyTires = applyTires
 M.applyChassis = applyChassis

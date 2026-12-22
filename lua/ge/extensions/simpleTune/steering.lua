@@ -64,13 +64,18 @@ function M.setValue(setting, value)
   pending[setting.name] = value
 end
 
--- Rebuilds the car with the values set since the last time, if there are any.
+-- Rebuilds the car with the values set since the last time, if there are any. The window
+-- calls this on every frame the mouse is up, also while the Steering page is not on show:
+-- see mainWindow.lua.
 function M.commit()
   if not next(pending) then return end
-  local current = getView()
+  local current = getView() -- drops what was set for another car
+  local values = pending
+  pending = {} -- before anything can fail, so that a failure is not tried again on every frame
+  if not current.vehicleId or not next(values) then return end
   log("I", logTag, "Changing the wheel alignment")
   local originals = current.originals or getCurrentValues()
-  rebuild(current.vehicleId, alignment.merge(current.vehicleId, current.settings, pending), originals)
+  rebuild(current.vehicleId, alignment.merge(current.vehicleId, current.settings, values), originals)
 end
 
 -- A setting of a suspension that was fitted later has no remembered value, so its

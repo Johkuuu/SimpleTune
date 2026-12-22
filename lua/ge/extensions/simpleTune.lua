@@ -32,6 +32,9 @@ local function onExtensionLoaded()
 end
 
 local function onExtensionUnloaded()
+  -- Without the mod nobody reads the car's live values. The bridge does the same when it
+  -- is unloaded itself, which can be before or after this module.
+  if simpleTune_bridge then simpleTune_bridge.stopLive() end
   log("I", logTag, "SimpleTune unloaded")
 end
 

@@ -15,12 +15,20 @@ local function isProtected()
   return not settings or settings.indestructible
 end
 
+-- A number of the engine as the car sent it, nil if it is missing: a warning that can't
+-- be worked out is left out.
+local function getStockNumber(state, name)
+  local stock = state.info and state.info.stock
+  return type(stock) == "table" and widgets.finite(stock[name]) or nil
+end
+
 local torqueEndings = {} -- advice -> end of the torque warning, made once
 
 -- advice is added to the end, for example what to do about it.
 function M.drawTorque(state, advice)
-  local rating = state.info.stock.torqueRating
-  if isProtected() or not state.result or rating <= 0 or state.result.highestTorque <= rating then return end
+  local rating = getStockNumber(state, "torqueRating")
+  local highestTorque = state.result and widgets.finite(state.result.highestTorque)
+  if isProtected() or not rating or not highestTorque or rating <= 0 or highestTorque <= rating then return end
   advice = advice or ""
   torqueEndings[advice] = torqueEndings[advice] or " and may break." .. advice
   widgets.status("warning", "Too much torque:", widgets.unitText("torqueWarning", "torque", rating, false,
@@ -30,8 +38,8 @@ end
 local revsWarning = {} -- {rpm, text}, the last text shown
 
 function M.drawRevs(state)
-  local settings, physicalRPM = simpleTune_tuner.getSettings(), state.info.stock.physicalRPM
-  if isProtected() or (settings.revLimit or 0) <= physicalRPM then return end
+  local settings, physicalRPM = simpleTune_tuner.getSettings(), getStockNumber(state, "physicalRPM")
+  if isProtected() or not physicalRPM or (widgets.finite(settings.revLimit) or 0) <= physicalRPM then return end
   if physicalRPM ~= revsWarning.rpm then
     revsWarning.rpm = physicalRPM
     revsWarning.text = string.format("this engine is built for %.0f RPM and may break.", physicalRPM)

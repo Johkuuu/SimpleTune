@@ -12,6 +12,16 @@ local theme = require("simpleTune/ui/theme")
 local mutedColor = theme.colors.muted
 local size = im.ImVec2(0, 0) -- reused, so that nothing is created per frame
 
+M.unavailable = "-" -- shown in place of a number the car did not send
+
+-- The car's numbers come as text, and one that is not a number there (NaN) is left out on
+-- the way. So every number of the car can be missing: this returns value if it is a
+-- number that can be shown and counted with, otherwise nil.
+function M.finite(value)
+  if type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge then return value end
+end
+local finite = M.finite
+
 -- Dynamic text goes through TextUnformatted, because "%" in a part name would
 -- be read as a format code by the other text functions.
 local function coloredText(text, color)
@@ -31,11 +41,13 @@ local peakTexts = setmetatable({}, {__mode = "k"}) -- peaks -> {power, torque, r
 -- peaks: anything with power in hp and torque in Nm. The text is only made again
 -- when the numbers or the units change, because this is called every frame.
 function M.formatPeaks(peaks)
+  if type(peaks) ~= "table" then return M.unavailable end
   local cached, units = peakTexts[peaks], simpleTune_units
-  local revision = units.revision()
-  if not cached or cached.power ~= peaks.power or cached.torque ~= peaks.torque or cached.revision ~= revision then
-    local text = units.text("power", peaks.power) .. ", " .. units.text("torque", peaks.torque)
-    cached = {power = peaks.power, torque = peaks.torque, revision = revision, text = text}
+  local revision, power, torque = units.revision(), finite(peaks.power), finite(peaks.torque)
+  if not cached or cached.power ~= power or cached.torque ~= torque or cached.revision ~= revision then
+    local text = (power and units.text("power", power) or M.unavailable) .. ", "
+      .. (torque and units.text("torque", torque) or M.unavailable)
+    cached = {power = power, torque = torque, revision = revision, text = text}
     peakTexts[peaks] = cached
   end
   return cached.text
@@ -45,11 +57,13 @@ local valueTexts = {} -- key -> {value, revision, text}
 
 -- A value in a unit (see units.lua) as text, between prefix and suffix. key names the place
 -- it is shown, so that the text is only made again when the value or a unit changes.
+-- A value that is missing or not a number is shown as "-".
 function M.unitText(key, kind, value, signed, prefix, suffix)
   local cached, revision = valueTexts[key], simpleTune_units.revision()
+  value = finite(value)
   if not cached or cached.value ~= value or cached.revision ~= revision or cached.prefix ~= prefix or cached.suffix ~= suffix then
     cached = {value = value, revision = revision, prefix = prefix, suffix = suffix,
-      text = (prefix or "") .. simpleTune_units.text(kind, value, signed) .. (suffix or "")}
+      text = (prefix or "") .. (value and simpleTune_units.text(kind, value, signed) or M.unavailable) .. (suffix or "")}
     valueTexts[key] = cached
   end
   return cached.text
@@ -153,6 +167,7 @@ function M.progress(message, fraction)
   im.TextUnformatted(message)
   im.PopTextWrapPos()
   size.x, size.y = im.GetContentRegionAvailWidth(), 0
+  fraction = math.min(math.max(finite(fraction) or 0, 0), 1)
   local percent = math.floor(fraction * 100)
   percentTexts[percent] = percentTexts[percent] or string.format("%d%%", percent)
   im.ProgressBar(fraction, size, percentTexts[percent])
@@ -172,6 +187,24 @@ M.boldText = shapes.boldText
 M.choice = segments.choice
 M.slider = slider.draw
 M.info = infoCard.icon -- info icon behind the item drawn last, see infoCard.lua
+
+local sliderNames = {} -- slider label -> the same as the label of a readout, made once
+
+-- A slider for a setting whose limits come from the car. range: {min, max, stock} as the
+-- car sent it, so it or any of its numbers can be missing. value: the setting, or nil for
+-- the range's stock value. factor: from the setting's own unit to the one on show.
+-- Returns the new value on show when the player moves the slider, otherwise nil. Without
+-- all of its numbers there is no slider, only the label with "-".
+function M.rangeSlider(label, value, range, factor, format, info)
+  range = type(range) == "table" and range or nil
+  value = finite(value) or range and finite(range.stock)
+  local min, max = range and finite(range.min), range and finite(range.max)
+  if value and min and max then
+    return slider.draw(label, value * factor, min * factor, max * factor, format, info)
+  end
+  sliderNames[label] = sliderNames[label] or label:gsub("##.*", "") .. ":"
+  M.labelValue(sliderNames[label], M.unavailable)
+end
 
 -- A small heading with a line to the edge of the window.
 function M.section(title, info)

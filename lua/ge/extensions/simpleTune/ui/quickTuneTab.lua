@@ -35,18 +35,18 @@ local function drawPresets()
   widgets.info(texts.presets)
 end
 
+-- The sliders' limits come from the car, and any of its numbers can be missing: a slider
+-- without its numbers is shown as "-" (widgets.rangeSlider).
 local function drawPower(settings, ranges)
-  local percent = widgets.slider("Power", settings.power * 100, ranges.power.min * 100, ranges.power.max * 100, "%.0f %%", texts.power)
+  local percent = widgets.rangeSlider("Power", settings.power or 1, ranges.power, 100, "%.0f %%", texts.power)
   if percent then simpleTune_tuner.change({power = math.floor(percent + 0.5) / 100}) end
 end
 
 local function drawRevLimiter(settings, ranges, stock)
-  local range = ranges.revLimit
-  local limit = widgets.slider("Rev limit", settings.revLimit or stock.revLimit, range.min, range.max, "%.0f RPM", texts.revLimit)
+  local limit = widgets.rangeSlider("Rev limit", settings.revLimit or stock.revLimit, ranges.revLimit, 1, "%.0f RPM", texts.revLimit)
   if limit then simpleTune_tuner.change({revLimit = math.floor(limit / 50 + 0.5) * 50}) end
 
-  local dropRange = ranges.revDrop
-  local drop = widgets.slider("Limiter drop", settings.revDrop or dropRange.stock, dropRange.min, dropRange.max, "%.0f RPM", texts.revDrop)
+  local drop = widgets.rangeSlider("Limiter drop", settings.revDrop, ranges.revDrop, 1, "%.0f RPM", texts.revDrop)
   if drop then simpleTune_tuner.change({revDrop = math.floor(drop / 10 + 0.5) * 10}) end
 end
 
@@ -54,11 +54,13 @@ end
 local function drawBoostSlider(label, key, settings, range, info)
   local unit = simpleTune_units.get("pressure")
   local factor = unit.factor
-  local value = widgets.slider(label, (settings[key] or range.stock) * factor, range.min * factor, range.max * factor, unit.format, info)
+  local value = widgets.rangeSlider(label, settings[key], range, factor, unit.format, info)
   if value then simpleTune_tuner.change({[key] = value / factor}) end
 end
 
+-- psi: nil while the car has not sent its boost.
 local function getBoostNowText(psi)
+  if not psi then return widgets.unavailable end
   local units = simpleTune_units
   local unit, revision = units.get("pressure"), units.revision()
   local shown = math.floor(psi * unit.factor / unit.step + 0.5)
@@ -75,13 +77,12 @@ local function drawBoost(settings, ranges, live)
   if ranges.turboPSI then drawBoostSlider("Turbo boost", "turboPSI", settings, ranges.turboPSI, texts.turbo) end
   if ranges.superchargerPSI then drawBoostSlider("Supercharger boost", "superchargerPSI", settings, ranges.superchargerPSI, texts.supercharger) end
 
-  widgets.labelValue("Now:", getBoostNowText(live and live.boost or 0))
+  widgets.labelValue("Now:", getBoostNowText(widgets.finite(live and live.boost)))
   widgets.info(texts.boostNow)
 end
 
 local function drawRegen(settings, ranges)
-  local range = ranges.regen
-  local percent = widgets.slider("Motor braking", (settings.regen or range.stock) * 100, range.min * 100, range.max * 100, "%.0f %%", texts.regen)
+  local percent = widgets.rangeSlider("Motor braking", settings.regen, ranges.regen, 100, "%.0f %%", texts.regen)
   if percent then simpleTune_tuner.change({regen = math.floor(percent + 0.5) / 100}) end
 end
 
@@ -93,7 +94,7 @@ end
 function M.draw(state)
   local info = state.info
   local settings, ranges = simpleTune_tuner.getSettings(), simpleTune_tuner.getRanges()
-  if not settings or not ranges then
+  if not settings or not ranges or not info or type(info.stock) ~= "table" then
     widgets.mutedText("Enter a vehicle with an engine or electric motors to tune it.")
     return
   end
@@ -102,7 +103,7 @@ function M.draw(state)
   widgets.labelStrong("Peak output:", widgets.formatPeaks(state.result or info.stock))
   im.SameLine()
   widgets.labelValue("  Stock:", widgets.formatPeaks(info.stock))
-  if isElectric and info.stock.motorCount > 1 then
+  if isElectric and (widgets.finite(info.stock.motorCount) or 1) > 1 then
     im.SameLine()
     widgets.labelValue("  Motors:", info.stock.motorCount)
   end

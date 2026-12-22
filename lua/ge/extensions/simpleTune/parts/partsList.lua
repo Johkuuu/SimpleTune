@@ -1,4 +1,4 @@
--- SimpleTune: completes a list of parts, and fits a whole list into a parts tree at once.
+-- SimpleTune: fits a whole list of parts into a parts tree at once.
 
 local M = {}
 
@@ -25,30 +25,6 @@ local function isRemembered(remembered, path)
     if slotTree.isInside(path, knownPath) then return true end
   end
   return false
-end
-
--- Some slots are on no tab, but decide which slots come after them: a wheel hub with five
--- bolts brings other wheels than one with four. Adds the parts of such slots to the list if
--- they sit between two of its slots. parts: slot path -> part name.
-function M.addSlotsBetween(tree, parts)
-  local between = {}
-  for path in pairs(parts) do
-    local passed, slot, isBelowListed = {}, tree, false
-    while slot and slot.path ~= path do
-      if parts[slot.path] then
-        isBelowListed = true
-      elseif isBelowListed and #(slot.suitablePartNames or {}) > 1 then
-        passed[slot.path] = slot.chosenPartName or ""
-      end
-      local nextSlot
-      for _, child in pairs(slot.children or {}) do
-        if child.path and slotTree.isInside(path, child.path) then nextSlot = child end
-      end
-      slot = nextSlot
-    end
-    if slot then tableMerge(between, passed) end
-  end
-  tableMerge(parts, between)
 end
 
 -- parts: slot path -> part name ("" is empty). Changes the tree.

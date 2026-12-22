@@ -7,6 +7,7 @@
 --        ownEngine: the car's own engine in the same format, for use in other cars
 --        kits:      turbo and supercharger kits (see boostKits.lua), nil if there are none
 --        carParts:  slot path -> part name, only fits the same model
+--        otherParts: same for parts the player doesn't see on any tab (see hiddenParts.lua)
 --        tires:     grip and pressure settings (see tireTuner.lua), only for the same model
 --        chassis:   suspension and brake settings (see chassisTuner.lua), same here
 --        alignment: wheel alignment values (see steering.lua), same here
@@ -22,6 +23,7 @@ M.dependencies = {"simpleTune_bridge", "simpleTune_catalog", "simpleTune_parts",
   "simpleTune_bodyTuner", "simpleTune_boostKits"}
 
 local carParts = require("simpleTune/parts/carParts")
+local hiddenParts = require("simpleTune/parts/hiddenParts")
 local missingParts = require("simpleTune/parts/missingParts")
 local partsList = require("simpleTune/parts/partsList")
 local slotTree = require("simpleTune/parts/slotTree")
@@ -68,6 +70,7 @@ end
 -- otherSlots: lists of slots that always belong to the car
 local function describe(state, slots, otherSlots)
   local vehicleId, info = state.vehicleId, state.info
+  local tree = vehicleConfig.getPartsTree(vehicleId)
   local build = {model = getModel(vehicleId), vehicleName = info.vehicleName, carParts = {}, details = {}}
   for _, slot in ipairs(slots) do
     if slot.source == "car" then build.carParts[slot.path] = slot.chosen end
@@ -79,7 +82,6 @@ local function describe(state, slots, otherSlots)
       table.insert(build.details, slot.label .. ": " .. slot.chosenName)
     end
   end
-  local tree = vehicleConfig.getPartsTree(vehicleId)
   build.tires = deepcopy(simpleTune_tireTuner.getSettings())
   build.chassis = deepcopy(simpleTune_chassisTuner.getSettings())
   build.body = deepcopy(simpleTune_bodyTuner.getSettings())
@@ -97,7 +99,7 @@ local function describe(state, slots, otherSlots)
     if engineSlot then build.carParts[engineSlot.path] = info.partName end
     build.ownEngine = describeOwnEngine(build.model, info, engineSlot and engineSlot.path, slots)
   end
-  partsList.addSlotsBetween(tree, build.carParts)
+  build.otherParts = hiddenParts.find(vehicleId, build.model, tree, build.carParts, build.engine ~= nil)
   return build
 end
 
@@ -127,7 +129,8 @@ local function fitBuild(vehicleId, build)
       entry.originalAlignment = simpleTune_steering.getOriginals()
     end
     local ioCtx = carParts.getIoCtx(vehicleId)
-    entry.originalParts, skipped = partsList.fit(ioCtx, tree, entry.originalParts, build.carParts or {})
+    local parts = tableMerge(shallowcopy(build.otherParts or {}), build.carParts or {})
+    entry.originalParts, skipped = partsList.fit(ioCtx, tree, entry.originalParts, parts)
     entry.engine = deepcopy(build.engine)
   else
     entry.engine = deepcopy(build.engine or build.ownEngine)

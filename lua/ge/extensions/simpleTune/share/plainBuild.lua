@@ -61,6 +61,7 @@ function M.reduce(setup)
     model = plainText(build.model), vehicleName = plainText(build.vehicleName),
     engine = plainPart(build.engine), ownEngine = plainPart(build.ownEngine),
     kits = plainMap(build.kits, plainPart), carParts = plainMap(build.carParts, plainText),
+    otherParts = plainMap(build.otherParts, plainText),
     isElectric = build.isElectric == true or nil
   }
   for _, name in ipairs(valueSections) do plain[name] = plainMap(build[name], plainNumber) end

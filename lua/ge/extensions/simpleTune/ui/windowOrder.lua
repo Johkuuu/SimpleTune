@@ -1,25 +1,30 @@
 -- SimpleTune: keeps the window above what the game itself draws on the screen.
 -- Responsibility: notice when one of the game's own ImGui overlays (the minimap, the
--- performance display) appears, and put the SimpleTune window back in front of it.
+-- performance display) comes to the front, and put the SimpleTune window before it again.
 --
 -- The game's gauges and messages are HTML and always lie under ImGui windows. The
--- overlays are ImGui windows themselves, and ImGui puts a window that appears in front
--- of all others: the minimap does so each time the player comes back from a menu.
+-- overlays are ImGui windows themselves. ImGui puts a window in front of all others
+-- - when it gets the focus, which every window does that appears: the minimap does so
+--   each time the player comes back from a menu;
+-- - when it changes viewport. ImGui shows a window that does not fit in the game's window
+--   in a system window (viewport) of its own, and takes it back once it fits again.
 
 local M = {}
 
 local im = ui_imgui
 
-local lastMinimapFrame -- the ImGui frame the minimap was last drawn in
+local minimapViewport -- id of the viewport the minimap was last drawn in
 local wasMetricsShown = false
-local isWaiting = false -- an overlay may still be drawn after us in this frame
+local isWaiting = false -- the performance display may still be drawn after us in this frame
 
--- The minimap draws itself now. Returns true when it was not there in the last frame.
-function M.minimapDrawn()
-  local frame = im.GetFrameCount()
-  local hasAppeared = lastMinimapFrame == nil or frame - lastMinimapFrame > 1
-  lastMinimapFrame = frame
-  return hasAppeared
+-- Call while the minimap draws itself, so that ImGui's current window is the minimap.
+-- Returns true when it may have come to the front. It takes no mouse or keyboard input, so
+-- it has no use for the focus it gets.
+function M.hasMinimapComeToFront()
+  local viewport = im.GetWindowViewport().ID
+  local hasMoved = viewport ~= minimapViewport
+  minimapViewport = viewport
+  return hasMoved or im.IsWindowFocused()
 end
 
 local function isMetricsShown()

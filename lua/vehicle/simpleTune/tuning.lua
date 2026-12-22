@@ -25,6 +25,7 @@ local drivelineInfo
 local settings -- last settings received
 local isPending = false
 local usable = {} -- module name -> true; a module that failed is left out from then on
+local stopped = {} -- module name -> true; failed while the car ran and was undone, so a reset tries it again
 
 -- Without these the engine can't be tuned at all. The others only cost their own feature.
 local coreModules = {torqueCurve = torqueCurve, revLimiter = revLimiter}
@@ -35,11 +36,27 @@ local function disable(name, where, err)
   log("W", logTag, string.format("%s is switched off for this vehicle (%s): %s", name, where, tostring(err)))
 end
 
+-- What each module that runs every frame has changed on the car. The turbo's part of the
+-- straight pipe is only applied together with the exhaust sound, so it goes with it.
+local cleanups = {durability = {durability.cleanup}, exhaustSound = {exhaustSound.cleanup, exhaustTurbo.cleanup}}
+
+-- A module that fails while the car runs must not leave its changes behind: they are undone
+-- first, each on its own, and the rest of the tune is applied again without the module.
+local function stop(name, err)
+  for _, cleanup in ipairs(cleanups[name]) do
+    local ok, cleanupError = pcall(cleanup)
+    if not ok then log("E", logTag, string.format("Could not undo the changes of %s: %s", name, tostring(cleanupError))) end
+  end
+  disable(name, "update", err)
+  stopped[name] = true
+  isPending = isPending or settings ~= nil
+end
+
 -- Must run before anything is changed, because the modules remember the stock values.
 function M.init(device)
   if not device or device.type ~= "combustionEngine" then return end
   stockPeaks = peaks.measure(device)
-  usable = {}
+  usable, stopped = {}, {}
   for _, module in pairs(coreModules) do module.init(device) end
   for name, module in pairs(extraModules) do
     local ok, err = pcall(module.init, device)
@@ -128,6 +145,10 @@ end
 
 function M.onReset()
   if not engine or not settings then return end
+  -- The modules that were stopped are back at stock, so they get a new try.
+  for name in pairs(stopped) do usable[name] = true end
+  stopped = {}
+  exhaustTurbo.onReset()
   if usable.boost then
     local ok, err = pcall(boost.onReset)
     if not ok then disable("boost", "reset", err) end
@@ -141,11 +162,11 @@ function M.update()
   -- These run every frame, so one that fails is switched off instead of failing forever.
   if usable.durability then
     local ok, err = pcall(durability.update)
-    if not ok then disable("durability", "update", err) end
+    if not ok then stop("durability", err) end
   end
   if usable.exhaustSound then
     local ok, err = pcall(exhaustSound.update)
-    if not ok then disable("exhaustSound", "update", err) end
+    if not ok then stop("exhaustSound", err) end
   end
   if not isPending then return false end
 

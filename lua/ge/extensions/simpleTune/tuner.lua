@@ -25,6 +25,8 @@ local maxRevDrop = 1500
 
 local drivetrainSettings = {"gearing", "rearPower"}
 
+local logTag = "simpleTune"
+
 local tunes = {} -- vehicleId -> {model, engineKey, info, settings}, plus what vehicleConfig.remember notes
 local hasChanges = false
 local sendTimer = 0
@@ -153,7 +155,14 @@ local function onSimpleTuneEngineReady(vehicleId, info)
   -- taken over, not the other car's tune. A new or rebuilt car has a new vehicle Lua, which
   -- has nothing applied yet.
   local applied = type(info.applied) == "table" and info.applied.tune
-  if isNew and type(applied) == "table" then tune.settings = sanitize(applied, tune) end
+  if isNew then
+    if type(applied) == "table" then tune.settings = sanitize(applied, tune) end
+  else
+    -- Other parts can change what the car takes (another turbo, no rear drive any more), so the
+    -- settings kept from before are limited to the new ranges. They are sent to the car below.
+    local ok, clean = pcall(sanitize, tune.settings, tune)
+    if ok then tune.settings = clean else log("W", logTag, "Could not check the kept tune against the rebuilt car: " .. tostring(clean)) end
+  end
   hasChanges = true
 end
 

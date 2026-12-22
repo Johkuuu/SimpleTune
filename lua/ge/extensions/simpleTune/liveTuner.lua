@@ -86,7 +86,14 @@ function M.new(options)
     -- After a GE Lua reload the car still runs its settings: keep them instead of sending stock.
     -- The same goes for a car that can't be told from the one before (see vehicleConfig.isSameCar).
     local applied = type(vehicleInfo.applied) == "table" and vehicleInfo.applied[options.infoKey]
-    if isNew and type(applied) == "table" then tune.settings = sanitize(applied, tune) end
+    if isNew then
+      if type(applied) == "table" then tune.settings = sanitize(applied, tune) end
+    else
+      -- Other parts can change what the car takes (a lighter body, no wing any more), so the
+      -- settings kept from before are limited to the new ranges. They are sent to the car below.
+      local ok, clean = pcall(sanitize, tune.settings, tune)
+      if ok then tune.settings = clean else log("W", "simpleTune", "Could not check the kept settings against the rebuilt car: " .. tostring(clean)) end
+    end
     hasChanges = true
   end
 

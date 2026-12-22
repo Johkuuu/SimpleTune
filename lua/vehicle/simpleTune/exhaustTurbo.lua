@@ -30,6 +30,7 @@ local stockDrive -- the same values as the car came with
 local driveFactor = 1
 local whine      -- {source, volumePerAV, pitchPerAV, boostSpeed}: the whistle's sound and how the game sets it
 local stockUpdateSounds
+local hasWhineFailed = false -- the louder whistle raised an error; off until the car is reset
 local size = 0.5 -- 0 = small turbo, 1 = big
 
 local function readSize(device)
@@ -66,7 +67,7 @@ function M.init(device)
   -- The game keeps these to itself. If an update renames them, that effect is left out.
   local data = upvalues.find(turbo.updateFixedStep, "turbo")
   driveCurve = type(data) == "table" and type(data.turboExhaustCurve) == "table" and data.turboExhaustCurve or nil
-  stockDrive, driveFactor = {}, 1
+  stockDrive, driveFactor, hasWhineFailed = {}, 1, false
   local update = turbo.updateSounds
   local source = upvalues.find(update, "turboWhineLoop")
   local volume, pitch = upvalues.find(update, "turboWhineVolumePerAV"), upvalues.find(update, "turboWhinePitchPerAV")
@@ -94,18 +95,29 @@ local function getLoudSpeed(speed)
   return speed + (math.sqrt(speed * whine.boostSpeed) - speed) * lowSpeedShare
 end
 
--- The engine calls turbo.updateSounds every frame (combustionEngine.lua), and the game sets the
--- whistle's volume in it. The louder one is set right after it.
-local function updateSounds(...)
-  stockUpdateSounds(...)
+local function setLouderWhine()
   local speed = turbo.turboAV or 0
   local load = engine.soundLoadSmoother and math.min(math.max(engine.soundLoadSmoother:value(), 0), 1) or 1
   local gain = (1 + whineGain) * (coastingWhine + (1 - coastingWhine) * load)
   obj:setVolumePitch(whine.source, getLoudSpeed(speed) * whine.volumePerAV * gain, speed * whine.pitchPerAV)
 end
 
+-- The engine calls turbo.updateSounds every frame (combustionEngine.lua), and the game sets the
+-- whistle's volume in it. The louder one is set right after it. An error here would stop the
+-- whole car, so the game's own function is put back if the louder whistle fails.
+local function updateSounds(...)
+  stockUpdateSounds(...)
+  if hasWhineFailed then return end -- still called if something else has wrapped this function
+  local ok, err = pcall(setLouderWhine)
+  if ok then return end
+  hasWhineFailed = true
+  if turbo.updateSounds == updateSounds then turbo.updateSounds = stockUpdateSounds end
+  log("W", "simpleTune", "The louder turbo whistle is switched off for this vehicle: " .. tostring(err))
+end
+
 local function setWhine(isLouder)
   if not whine then return end
+  isLouder = isLouder and not hasWhineFailed
   if isLouder and turbo.updateSounds ~= updateSounds then
     stockUpdateSounds = turbo.updateSounds
     turbo.updateSounds = updateSounds
@@ -124,6 +136,19 @@ function M.apply(isStraight, relief)
   if not turbo then return end
   setDrive(isStraight and 1 + spoolGain * relief or 1)
   setWhine(isStraight)
+end
+
+-- Puts the game's whistle and the turbine's drive back, the whistle first as it can't fail.
+-- For tuning.lua, when the exhaust modules are switched off after an error.
+function M.cleanup()
+  if not turbo then return end
+  setWhine(false)
+  setDrive(1)
+end
+
+-- A vehicle reset gives a whistle that failed a new try, the next time the settings are applied.
+function M.onReset()
+  hasWhineFailed = false
 end
 
 return M

@@ -100,7 +100,7 @@ local function describe(state, slots, otherSlots)
     if engineSlot then build.carParts[engineSlot.path] = info.partName end
     build.ownEngine = describeOwnEngine(build.model, info, engineSlot and engineSlot.path, slots)
   end
-  build.otherParts = hiddenParts.find(vehicleId, build.model, tree, build.carParts, build.engine ~= nil)
+  build.otherParts = hiddenParts.find(build.model, tree, build.carParts)
   return build
 end
 

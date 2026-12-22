@@ -23,7 +23,7 @@ local headerLength = 6 -- bytes, exactly 8 letters
 local maxBytes = 2 ^ 16 - 1
 local maxText = 32 * 1024 -- a big build is about 10 KB
 
-local noCode = "There is no build code on the clipboard. Copy the whole code first, it starts with \"ST1-\"."
+local noCode = "There is no build code on the clipboard. Copy the whole code first. It starts with ST1-."
 local damaged = "This build code is damaged or not complete. Copy the whole code and try again."
 
 local function toBytes(number, count)

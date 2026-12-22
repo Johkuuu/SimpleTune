@@ -74,8 +74,7 @@ local function drawAlignment(settings)
   local secondColumn = math.floor(im.GetContentRegionAvailWidth() / 2)
   local width = math.max(secondColumn - columnGap * theme.scale(), narrowestSlider * theme.scale())
   drawRows(settings, secondColumn, width)
-  -- The car is rebuilt once, when the player lets go, not on every step of a drag.
-  if not im.IsMouseDown(0) then simpleTune_steering.commit() end
+  -- The window rebuilds the car when the player lets go: see commitAlignment in mainWindow.lua.
 end
 
 local function drawParts(slots)

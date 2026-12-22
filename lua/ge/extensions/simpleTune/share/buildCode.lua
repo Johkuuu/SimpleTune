@@ -24,10 +24,14 @@ local maxBytes = 2 ^ 16 - 1
 local maxText = 32 * 1024 -- a big build is about 10 KB
 local sureText = 16 * 1024 -- what every try may read, also after damaged codes have used up maxText
 local maxTries = 5 -- how many times "ST1-" is looked for in one text
+-- The most clipboard text that is looked at. The longest code there can be has 87 388
+-- letters, so this leaves room for a long message around it.
+local maxClipboard = 256 * 1024
 
 local noCode = "There is no build code on the clipboard. Copy the whole code first. It starts with ST1-."
 local otherVersion = "This build code was made with another version of SimpleTune. Update SimpleTune to use it."
 local damaged = "This build code is damaged or not complete. Copy the whole code and try again."
+local tooMuch = "There is too much text on the clipboard to look for a build code in it. Copy only the code. It starts with ST1-."
 
 local function toBytes(number, count)
   local bytes = {}
@@ -113,6 +117,9 @@ end
 -- Returns a setup that is ready to be saved, or nil and a message for the player.
 function M.toSetup(text)
   if type(text) ~= "string" then return nil, noCode end
+  -- Before anything reads the text: searching and cutting a clipboard of many megabytes
+  -- would make the game stand still.
+  if #text > maxClipboard then return nil, tooMuch end
   return find(text)
 end
 

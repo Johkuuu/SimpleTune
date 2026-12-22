@@ -160,7 +160,16 @@ local function drawContent(state)
   drawPart("info card", infoCard.draw) -- last, so that it knows which icon the mouse is on
 end
 
+-- The car is rebuilt once, when the player lets go of an alignment slider, not on every
+-- step of a drag. That is watched here and not on the Steering page, because the page or
+-- the whole window can go away in the middle of a drag (Esc, F4, a game menu), and what
+-- was set would then wait until the page is opened again or get lost.
+local function commitAlignment()
+  if not im.IsMouseDown(0) then simpleTune_steering.commit() end
+end
+
 local function onUpdate()
+  drawPart("alignment change", commitAlignment) -- first: also while the window is closed or hidden
   if not windowOpen[0] then
     closeKey.setListening(false)
     return
@@ -219,6 +228,8 @@ end
 
 local function onExtensionUnloaded()
   closeKey.setListening(false) -- otherwise Esc would stay taken from the game
+  -- Nobody is looking any more. The bridge can be unloaded before this module.
+  if simpleTune_bridge then pcall(simpleTune_bridge.setLive, false) end
 end
 
 M.onUpdate = onUpdate

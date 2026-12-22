@@ -34,9 +34,10 @@ local function drawOutput(info)
   local stock = info.stock
   if not stock then return end
   widgets.labelValue("Output with these parts:", widgets.formatPeaks(stock))
-  if stock.nitrousPower > 0.5 then
+  local nitrousPower = widgets.finite(stock.nitrousPower) -- the car's numbers can be missing
+  if nitrousPower and nitrousPower > 0.5 then
     im.SameLine()
-    im.TextUnformatted(widgets.unitText("nitrous", "power", stock.nitrousPower, false, "(+", " with nitrous)"))
+    im.TextUnformatted(widgets.unitText("nitrous", "power", nitrousPower, false, "(+", " with nitrous)"))
   end
   widgets.info(texts.output)
 end
@@ -45,7 +46,9 @@ local function drawLastChange()
   local change = simpleTune_parts.getLastChange()
   if not change then return end
   im.SameLine()
-  widgets.labelValue("  Last change:", widgets.unitText("lastChange", "power", change.after - change.before, true))
+  -- Both come from the car. Without one of them the change is not known and shown as "-".
+  local before, after = widgets.finite(change.before), widgets.finite(change.after)
+  widgets.labelValue("  Last change:", widgets.unitText("lastChange", "power", before and after and after - before, true))
   if im.IsItemHovered() then widgets.showTooltip(change.name) end -- a part name can hold a "%"
   widgets.info(texts.lastChange)
 end

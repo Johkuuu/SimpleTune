@@ -14,7 +14,7 @@ local backupName = "/settings/simpleTune/setups_backup_%s.json" -- with the date
 
 local setups -- sorted list of {name, engine, settings, build}, see tuner.lua and builds.lua.
              -- Setups from before version 0.8.0 have no build.
-local needsBackup = false -- the file holds something the list doesn't, so copy it before the next save
+local needsBackup = false -- the file holds something the list doesn't, so it is copied aside before the next save
 
 -- Copies the setups file aside for the player. Returns the copy's name, nil if it failed.
 local function keepCopy()
@@ -24,21 +24,34 @@ local function keepCopy()
   log("W", logTag, "Could not keep a copy of the saved setups as " .. backupFile)
 end
 
+-- The saved entries in what was read from the file, nil if it has no list of them. An
+-- empty list is a good file. A file without a list is a damaged one, not an empty one.
+local function findList(data)
+  if type(data) ~= "table" then return nil end
+  if type(data.setups) == "table" then return data.setups end
+  -- The bare list of old versions has nothing but the entries in it.
+  if data.setups == nil and data.schemaVersion == nil then return data end
+  return nil
+end
+
 local function load()
   setups, needsBackup = {}, false
   if not FS:fileExists(setupsFile) then return end
   local ok, data = pcall(jsonReadFile, setupsFile)
-  if not ok or type(data) ~= "table" then
-    -- The next save would overwrite the file, so keep a copy for the player.
-    local backupFile = keepCopy()
-    log("W", logTag, "Could not read the saved setups" .. (backupFile and ". A copy was kept as " .. backupFile or ""))
+  local list = ok and findList(data) or nil
+  if not list then
+    -- The next save would overwrite the file, so it is copied aside first: see store.
+    log("W", logTag, "Could not read the saved setups. The file is copied aside before anything is saved over it")
+    needsBackup = true
     return
   end
   if (tonumber(data.schemaVersion) or 0) > schemaVersion then
     log("W", logTag, "The saved setups come from a newer SimpleTune. Some of their details may not be used")
     needsBackup = true -- saving writes the older layout
   end
-  for _, saved in ipairs(type(data.setups) == "table" and data.setups or data) do
+  local read = 0
+  for _, saved in ipairs(list) do
+    read = read + 1
     local setup, lostBuild = setupCheck.clean(saved)
     if not setup then
       log("W", logTag, "Skipping a saved setup that can't be read")
@@ -51,16 +64,33 @@ local function load()
       table.insert(setups, setup)
     end
   end
+  local held = 0
+  for _ in pairs(list) do held = held + 1 end
+  if held ~= read then -- a list with gaps or names in it: the loop above stops at the first one
+    log("W", logTag, "The list of saved setups is damaged, so a part of it can't be read")
+    needsBackup = true
+  end
+end
+
+-- Whether the file may be written over: always, unless it holds something the list doesn't
+-- and no copy of it could be made. needsBackup then stays, so that the next save tries again.
+local function protectFile()
+  if not needsBackup then return true end
+  if FS:fileExists(setupsFile) then
+    local backupFile = keepCopy()
+    if not backupFile then return false end
+    log("I", logTag, "Kept a copy of the saved setups as " .. backupFile)
+  end
+  needsBackup = false
+  return true
 end
 
 -- Takes over the new list only if it could be written, so that the game never
 -- shows something the file doesn't have.
 local function store(newSetups)
-  if needsBackup then
-    -- The save would drop what could not be read, so the player gets a copy first.
-    local backupFile = keepCopy()
-    if backupFile then log("I", logTag, "Kept a copy of the saved setups as " .. backupFile) end
-    needsBackup = false
+  if not protectFile() then
+    log("E", logTag, "Could not save the setups: the file holds setups that can't be read, and no copy of it could be made")
+    return false
   end
   table.sort(newSetups, function(a, b) return a.name:lower() < b.name:lower() end)
   -- Written to a temporary file first, so that a crash can't leave half a file.

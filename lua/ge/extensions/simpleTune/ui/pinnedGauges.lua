@@ -2,7 +2,10 @@
 -- Responsibility: keep which gauges the player pinned, where and how large, and draw
 -- each one in a small window of its own that stays when the main window is closed.
 -- A pinned gauge is moved by dragging it and resized by its lower right corner; both
--- are saved in settings.json as "x y width height" in screen pixels.
+-- are saved in settings.json as "x y width height" in pixels, the place counted from the
+-- upper left corner of the game's window. A pin that doesn't fit the game window or the
+-- UI scale of the moment is shown where and as large as it fits, and its saved numbers
+-- stay, so that it is back in its own place once it fits again.
 
 local M = {}
 
@@ -19,12 +22,13 @@ local userSettings = require("simpleTune/userSettings")
 local settingPrefix = "pin_"
 local liveUser = "pins" -- see bridge.setLive
 local defaultSize, smallest, largest, padding = 150, 80, 600, 8 -- at the normal UI scale
+local farthest = 100000 -- no saved number is taken as larger than this
 local flags = bit.bor(im.WindowFlags_NoTitleBar, im.WindowFlags_NoCollapse, im.WindowFlags_NoScrollbar,
   im.WindowFlags_NoScrollWithMouse, im.WindowFlags_NoSavedSettings, im.WindowFlags_NoFocusOnAppearing)
 local background = im.ImVec4(18 / 255, 19 / 255, 22 / 255, 0.7)
 
 local pins -- gauge key -> {x, y, width, height, windowId, closeId, needsPlacing, grabbed}
-local isLive = false
+local screen = {} -- {x, y, width, height, scale}: the game window and UI scale the pins were last placed for
 local open = im.BoolPtr(true) -- the windows have no close button, so this stays true
 local position, windowSize, sizeMin, sizeMax = im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(0, 0)
 local buttonSize = im.ImVec2(0, 0)
@@ -35,16 +39,19 @@ local function newPin(key, x, y, width, height)
     windowId = "##simpleTunePinned" .. key, closeId = "x##simpleTuneUnpin" .. key}
 end
 
--- Saved text is untrusted: four numbers, the size kept within limits.
+local function bound(text, lowest)
+  return math.min(math.max(tonumber(text), lowest), farthest)
+end
+
+-- Saved text is untrusted: four numbers, none of them absurd. What fits the screen is
+-- decided when the pin is placed, see place.
 local function load()
   pins = {}
   for key in pairs(liveGauges.byKey) do
     local text = userSettings.get(settingPrefix .. key)
     local x, y, width, height = (text or ""):match("^(%-?%d+) (%-?%d+) (%d+) (%d+)$")
     if x then
-      local scale = theme.scale()
-      local function size(value) return math.min(math.max(tonumber(value), smallest * scale), largest * scale) end
-      pins[key] = newPin(key, tonumber(x), tonumber(y), size(width), size(height))
+      pins[key] = newPin(key, bound(x, -farthest), bound(y, -farthest), bound(width, 1), bound(height, 1))
     end
   end
 end
@@ -71,18 +78,31 @@ function M.toggle(key)
   local count = 0
   for _ in pairs(pins) do count = count + 1 end
   local step = 24 * theme.scale() -- each new pin a little lower and to the right
-  local x = viewport.Pos.x + viewport.Size.x / 2 - size / 2 + count * step
-  local y = viewport.Pos.y + viewport.Size.y / 3 + count * step
+  local x = viewport.Size.x / 2 - size / 2 + count * step
+  local y = viewport.Size.y / 3 + count * step
   pins[key] = newPin(key, math.floor(x), math.floor(y), size, size)
   save(key, pins[key])
 end
 
--- Where the window is placed: at its saved place, pulled back onto the screen.
-local function place(pin, viewport)
-  local left, top = viewport.Pos.x, viewport.Pos.y
-  position.x = math.max(left, math.min(pin.x, left + viewport.Size.x - pin.width))
-  position.y = math.max(top, math.min(pin.y, top + viewport.Size.y - pin.height))
-  windowSize.x, windowSize.y = pin.width, pin.height
+-- Whether the game's window or the UI scale is another than on the frame before.
+local function hasScreenChanged(viewport, scale)
+  local corner, size = viewport.Pos, viewport.Size
+  if corner.x == screen.x and corner.y == screen.y and size.x == screen.width and size.y == screen.height
+    and scale == screen.scale then
+    return false
+  end
+  screen.x, screen.y, screen.width, screen.height, screen.scale = corner.x, corner.y, size.x, size.y, scale
+  return true
+end
+
+-- Where the window is placed: at its saved place and size, pulled back into the game's
+-- window and within the size limits of the UI scale. The pin's own numbers are not changed.
+local function place(pin, viewport, scale)
+  local width = math.max(smallest * scale, math.min(pin.width, largest * scale))
+  local height = math.max(smallest * scale, math.min(pin.height, largest * scale))
+  position.x = viewport.Pos.x + math.max(0, math.min(pin.x, viewport.Size.x - width))
+  position.y = viewport.Pos.y + math.max(0, math.min(pin.y, viewport.Size.y - height))
+  windowSize.x, windowSize.y = width, height
   im.SetNextWindowPos(position, im.Cond_Always)
   im.SetNextWindowSize(windowSize, im.Cond_Always)
   pin.needsPlacing = false
@@ -106,22 +126,27 @@ local function drawUnpin(pin, corner, width, scale)
 end
 
 -- Remembers where the player left the window, once the mouse is let go. A window that only
--- was pulled back onto a smaller screen keeps its saved place.
-local function remember(key, pin, corner, size)
-  local x, y, width, height = math.floor(corner.x), math.floor(corner.y), math.floor(size.x), math.floor(size.y)
+-- was pulled back into a smaller game window keeps its saved place, and one that only was
+-- held within the size limits keeps its saved size: each is saved when the player changes it.
+local function remember(key, pin, corner, size, viewport)
+  local x, y = math.floor(corner.x - viewport.Pos.x), math.floor(corner.y - viewport.Pos.y)
+  local width, height = math.floor(size.x), math.floor(size.y)
   if im.IsMouseClicked(0) then
     pin.grabbed = im.IsWindowHovered(im.HoveredFlags_AllowWhenBlockedByActiveItem) and {x, y, width, height} or nil
   end
   local grabbed = pin.grabbed
   if im.IsMouseDown(0) or not grabbed then return end
   pin.grabbed = nil
-  if x == grabbed[1] and y == grabbed[2] and width == grabbed[3] and height == grabbed[4] then return end
-  pin.x, pin.y, pin.width, pin.height = x, y, width, height
+  local moved = x ~= grabbed[1] or y ~= grabbed[2]
+  local resized = width ~= grabbed[3] or height ~= grabbed[4]
+  if not moved and not resized then return end
+  if moved then pin.x, pin.y = x, y end
+  if resized then pin.width, pin.height = width, height end
   save(key, pin)
 end
 
 -- Inside the pin's window.
-local function drawPinContent(key, pin, gauge, state, scale)
+local function drawPinContent(key, pin, gauge, state, scale, viewport)
   local corner, size = im.GetWindowPos(), im.GetWindowSize()
   local inner = padding * scale
   -- The ring and the title under it, as large as the window allows.
@@ -131,7 +156,7 @@ local function drawPinContent(key, pin, gauge, state, scale)
   local top = corner.y + (size.y - ringRadius * (2 + titleShare)) / 2
   liveGauge.drawRing(corner.x + size.x / 2, top + ringRadius, ringRadius, textScale, liveGauges.read(gauge, state, state.live))
   local closeClicked = drawUnpin(pin, corner, size.x, scale)
-  remember(key, pin, corner, size)
+  remember(key, pin, corner, size, viewport)
   if closeClicked then M.toggle(key) end
 end
 
@@ -143,28 +168,29 @@ local function drawPin(key, pin, state, viewport)
   sizeMax.x, sizeMax.y = largest * scale, largest * scale
   im.SetNextWindowSizeConstraints(sizeMin, sizeMax)
   im.SetNextWindowViewport(viewport.ID)
-  if pin.needsPlacing then place(pin, viewport) end
+  if pin.needsPlacing then place(pin, viewport, scale) end
   local ok, err = true, nil
   if im.Begin(pin.windowId, open, flags) then
-    ok, err = pcall(drawPinContent, key, pin, gauge, state, scale)
+    ok, err = pcall(drawPinContent, key, pin, gauge, state, scale, viewport)
   end
   im.End() -- also after an error, so that ImGui's window stack stays in step
   if not ok then error(err, 0) end
 end
 
-local function setLive(wanted)
-  if wanted == isLive then return end
-  isLive = wanted
-  simpleTune_bridge.setLive(wanted, liveUser)
-end
-
 local function onUpdate()
   if not pins then load() end
   local isMenuOpen = gameMenu.isOpen()
-  setLive(next(pins) ~= nil and not isMenuOpen) -- the car only sends live data while someone is looking
+  -- The car only sends live data while someone is looking. Asked on every frame, as the
+  -- bridge can have dropped its users in between: it only acts on a change.
+  simpleTune_bridge.setLive(next(pins) ~= nil and not isMenuOpen, liveUser)
   if isMenuOpen or not next(pins) then return end
 
   local state, viewport = simpleTune_bridge.getState(), im.GetMainViewport()
+  if hasScreenChanged(viewport, theme.scale()) then
+    -- Every pin is placed again from its saved numbers. A drag that was going on is
+    -- forgotten, so that this move is not saved as the player's own.
+    for _, pin in pairs(pins) do pin.needsPlacing, pin.grabbed = true, nil end
+  end
   theme.push()
   im.PushStyleColor2(im.Col_WindowBg, background)
   for key, pin in pairs(pins) do
@@ -178,6 +204,13 @@ local function onUpdate()
   theme.pop()
 end
 
+-- No pin is drawn any more, so they need no live values. The bridge can be unloaded
+-- before this module.
+local function onExtensionUnloaded()
+  if simpleTune_bridge then pcall(simpleTune_bridge.setLive, false, liveUser) end
+end
+
 M.onUpdate = onUpdate
+M.onExtensionUnloaded = onExtensionUnloaded
 
 return M

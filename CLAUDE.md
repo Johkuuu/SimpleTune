@@ -46,6 +46,8 @@ Two Lua worlds that share nothing but messages:
 - `tools/game.ps1`: developer tool that drives a running game from PowerShell through
   the game's own MCP server (local only): run GE or car Lua, reload, read the log, take
   screenshots. Not shipped. Its commands are listed at the top of the file.
+- `tools/gameWindow.ps1`: loaded by `game.ps1`. Keeps the test game muted and on the second
+  monitor, changes its window form, and restores the player's own settings on `stop`.
 
 ## GE / vehicle boundary
 
@@ -85,3 +87,10 @@ Without the keyboard: `& tools\game.ps1 start`, then `level`, `reload`, `reloadc
 `lua`, `vlua`, `tab`, `shot` and `logs`. End with `stop`, which also switches the
 game's MCP server off again. ImGui widgets cannot be clicked this way: call the module
 functions the widgets call, and use `shot` to look at the window.
+
+The test game always runs muted and on the second monitor: the first one is in use while
+tests run. Start it only with `game.ps1 start`, never by hand, and always end with `stop`,
+also after a crash, because `stop` puts the player's display, graphics and volume settings back.
+In every test round open the page that was changed and run `views`: it shows the game in
+several window sizes, borderless, fullscreen and with several quality presets, and takes
+a `shot` of each. Look at all of them.

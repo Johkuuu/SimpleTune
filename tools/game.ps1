@@ -6,8 +6,10 @@
 #
 # Usage, from PowerShell:  & tools\game.ps1 <command> [argument]
 # (Called with "powershell -File", quotes inside an argument get lost: use the form above.)
-#   start            start the game with the MCP server on, wait until it answers
-#   stop             switch the MCP server off again and close the game
+#   start [WxH]      start the game with the MCP server on, muted, in a window on the second
+#                    monitor (default 1600x900), wait until it answers
+#   stop             switch the MCP server off again, close the game and put the player's own
+#                    display, graphics and volume settings back (also after a game that has crashed)
 #   off              switch the MCP server off, leave the game running
 #   status           is the game up, which SimpleTune version, which car
 #   lua <code>       run GE Lua, print the returned value
@@ -19,6 +21,11 @@
 #   logs             log lines since the last call that are errors, warnings or SimpleTune's
 #   level [name]     start freeroam on a level (default smallgrid), wait for the car
 #   shot             copy the game window from the screen (shows the SimpleTune window), print the file path
+#   window [WxH]     show the game in a window of this size (default 1600x900)
+#   borderless, fullscreen   the other two window forms, also on the second monitor. Windows gives
+#                    real exclusive fullscreen only to the program in use, so it fills the screen without it
+#   quality <name>   Lowest, Low, Normal, High, Ultra, or "own" for the player's own settings
+#   views            every window form, several window sizes and quality presets in turn, a "shot" of each
 #   gameshot         the game's own screenshot (no ImGui windows, works while the game is covered)
 #   tab <id>         open the SimpleTune window on the page with this tab id ("close" closes it)
 #   tools            list every tool the game offers
@@ -35,6 +42,7 @@ $ErrorActionPreference = "Stop"
 $gameExe = "D:\SteamLibrary\steamapps\common\BeamNG.drive\Bin64\BeamNG.drive.x64.exe"
 $url = "http://127.0.0.1:$Port/mcp"
 $script:requestId = 0
+. (Join-Path $PSScriptRoot "gameWindow.ps1")
 
 function Send-Rpc([string]$method, $params) {
   $script:requestId++
@@ -98,20 +106,52 @@ function Disable-Server {
   if (Test-Server) { throw "The MCP server is still answering. Turn it off in the game's settings." }
 }
 
+# "1280x720" -> 1280, 720
+function Read-Size([string]$text) {
+  if (-not $text) { return 1600, 900 }
+  if ($text -notmatch '^(\d{3,4})x(\d{3,4})$') { throw "Give the size as WIDTHxHEIGHT, for example 1280x720." }
+  return [int]$Matches[1], [int]$Matches[2]
+}
+
+function Set-Quality([string]$name) {
+  if ($name -eq "own") {
+    # The game leaves settings that are at their default out of the file, so those are set to it.
+    Invoke-Lua @"
+local own = deepcopy(settings.impl.defaultValues)
+tableMerge(own, jsonReadFile('st_dev/playerDisplay/settings.json'))
+for key in pairs(own) do
+  local isQuality = (key:find('^Graphic') and not key:find('^GraphicDisplay')) or key:find('^PostFX')
+    or key == 'SkipGenerateLicencePlate' or key == 'vehicleShadowEnabled' or key == 'lastSplitCastersEnabled'
+  if not isQuality then own[key] = nil end
+end
+settings.setState(own)
+"@ | Out-Null
+  } elseif (@("Lowest", "Low", "Normal", "High", "Ultra") -contains $name) {
+    Invoke-Lua "settings.setState({GraphicOverallQuality = '$name'})" | Out-Null
+  } else { throw "No quality named $name. Use Lowest, Low, Normal, High, Ultra or own." }
+  Start-Sleep -Seconds 2
+}
+
 switch ($Command) {
   "start" {
     if (-not (Test-Server)) {
       if (Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue) {
         throw "The game is running without its MCP server. Close the game and run start again."
       }
+      $width, $height = Read-Size $Argument
+      Set-TestDisplay $width $height
       Start-Process $gameExe -ArgumentList "-enablemcp" -WorkingDirectory (Split-Path (Split-Path $gameExe))
       $deadline = (Get-Date).AddSeconds(120)
       while (-not (Test-Server)) {
         if ((Get-Date) -gt $deadline) { throw "The game did not answer on $url within 120 seconds." }
-        Start-Sleep -Seconds 2
+        # The game makes its window before it reads the settings, so it is watched from the start.
+        $window = Get-GameWindow
+        if ($window -ne [IntPtr]::Zero -and -not (Test-OnTestScreen $window)) { Move-ToTestScreen $window }
+        Start-Sleep -Milliseconds 250
       }
+      Set-GameDisplay "Window" $width $height
     }
-    Write-Host "Game is up on $url"
+    Write-Host "Game is up on $url, $(Get-DisplayText)"
   }
   "off" {
     Disable-Server
@@ -120,9 +160,10 @@ switch ($Command) {
   "stop" {
     Disable-Server
     $game = Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }
-    if (-not $game) { Write-Host "The game is not running."; break }
+    if (-not $game) { Restore-PlayerDisplay; Write-Host "The game is not running."; break }
     $game | ForEach-Object { $_.CloseMainWindow() | Out-Null }
     $game | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue
+    Restore-PlayerDisplay
     Write-Host "Game closed."
   }
   "status" {
@@ -159,44 +200,35 @@ return jsonEncode({
     $pattern = if ($Argument) { $Argument } else { "\|E\||\|W\||simpleTune" }
     (Invoke-Tool "get_logs" @{ lines = 400 }) -split "`r?`n" | Where-Object { $_ -match $pattern }
   }
-  "shot" {
-    # The game's own screenshot leaves ImGui windows out, so the game window is copied from
-    # the screen instead. It is held on top of other windows for a moment, without taking focus.
-    Add-Type -AssemblyName System.Drawing
-    Add-Type -Namespace SimpleTuneDev -Name Win32 -MemberDefinition @"
-[DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr window, out RECT rect);
-[DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr window, ref POINT point);
-[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int cx, int cy, uint flags);
-[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-public struct RECT { public int Left, Top, Right, Bottom; }
-public struct POINT { public int X, Y; }
-"@
-    [SimpleTuneDev.Win32]::SetProcessDPIAware() | Out-Null
-    $game = Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-    if (-not $game) { throw "The game window was not found." }
-    $window = $game.MainWindowHandle
-    $rect = New-Object SimpleTuneDev.Win32+RECT
-    $origin = New-Object SimpleTuneDev.Win32+POINT
-    [SimpleTuneDev.Win32]::GetClientRect($window, [ref]$rect) | Out-Null
-    [SimpleTuneDev.Win32]::ClientToScreen($window, [ref]$origin) | Out-Null
-    if ($rect.Right -le 0 -or $rect.Bottom -le 0) { throw "The game window is minimized." }
-    $noMoveNoSizeNoActivate = 0x0001 -bor 0x0002 -bor 0x0010
-    $folder = Join-Path $env:LOCALAPPDATA "BeamNG\BeamNG.drive\current\screenshots\mcp"
-    if (-not (Test-Path $folder)) { New-Item -ItemType Directory -Path $folder | Out-Null }
-    $path = Join-Path $folder ("window_" + (Get-Date -Format "yyyyMMdd_HHmmss_fff") + ".png")
-    $bitmap = New-Object System.Drawing.Bitmap $rect.Right, $rect.Bottom
-    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+  "shot" { Write-Host (Save-WindowShot) }
+  "window" {
+    $width, $height = Read-Size $Argument
+    Set-GameDisplay "Window" $width $height
+    Get-DisplayText
+  }
+  "borderless" { Set-GameDisplay "Borderless"; Get-DisplayText }
+  "fullscreen" { Set-GameDisplay "Fullscreen"; Get-DisplayText }
+  "quality" { Set-Quality $Argument; Get-DisplayText }
+  "views" {
     try {
-      [SimpleTuneDev.Win32]::SetWindowPos($window, [IntPtr](-1), 0, 0, 0, 0, $noMoveNoSizeNoActivate) | Out-Null # topmost
-      Start-Sleep -Milliseconds 400
-      $graphics.CopyFromScreen($origin.X, $origin.Y, 0, 0, $bitmap.Size)
+      foreach ($size in "1280x720", "800x600", "1024x768", "900x960", "1900x700") {
+        $width, $height = Read-Size $size
+        Set-GameDisplay "Window" $width $height
+        Write-Host "$(Get-DisplayText): $(Save-WindowShot)"
+      }
+      foreach ($mode in "Borderless", "Fullscreen") {
+        Set-GameDisplay $mode
+        Write-Host "$(Get-DisplayText): $(Save-WindowShot)"
+      }
+      Set-GameDisplay "Window" 1600 900
+      foreach ($quality in "Lowest", "Normal", "Ultra") {
+        Set-Quality $quality
+        Write-Host "$(Get-DisplayText): $(Save-WindowShot)"
+      }
     } finally {
-      [SimpleTuneDev.Win32]::SetWindowPos($window, [IntPtr](-2), 0, 0, 0, 0, $noMoveNoSizeNoActivate) | Out-Null # not topmost
-      $graphics.Dispose()
+      Set-GameDisplay "Window" 1600 900
+      Set-Quality "own"
     }
-    $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
-    $bitmap.Dispose()
-    Write-Host $path
   }
   "gameshot" {
     $path = Invoke-Tool "screenshot" @{ jpg = $true }

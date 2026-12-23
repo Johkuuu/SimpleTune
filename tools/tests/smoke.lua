@@ -1,4 +1,4 @@
--- SimpleTune: the main features on three cars, in about a minute. Run it after every change.
+-- SimpleTune: the main features on three cars, in about 20 seconds. Run it after every change.
 
 local pages = {"engine", "parts", "quickTune", "drivetrain", "tires", "suspension", "steering", "body", "liveData", "presets", "settings"}
 
@@ -13,10 +13,16 @@ local function openEveryPage(t)
   end
 end
 
-local function pickEngine(model)
+-- The same strong engine of the game on every run.
+local function pickEngine()
+  local picked
   for _, engine in ipairs(simpleTune_catalog.getEngines()) do
-    if not engine.mod and engine.folder == model and (engine.powerKW or 0) > 200 then return engine end
+    if not engine.mod and not engine.isDuplicate and engine.fuel == "gasoline" and (engine.powerKW or 0) > 250
+      and (not picked or engine.id < picked.id) then
+      picked = engine
+    end
   end
+  return picked
 end
 
 return {
@@ -47,8 +53,8 @@ return {
   {name = "Engine swap and back", run = function(t)
     local own = t.state().result.power
     local vehicleId = t.state().vehicleId
-    local engine = pickEngine("pickup")
-    t.check("an engine to swap in", engine)
+    local engine = pickEngine()
+    if not t.check("an engine to swap in", engine) then return end
     local info = t.rebuild("the swap", function() simpleTune_swapper.swap(vehicleId, engine) end)
     t.check("the swap was applied", info.swap and info.swap.applied)
     t.check("more power than before", t.state().result.power > own, t.state().result.power)
@@ -70,7 +76,7 @@ return {
     t.tune(nil)
   end},
   {name = "Electric car: every page opens, power follows the slider", run = function(t)
-    local info = t.spawn("vivace", "vivace_e")
+    local info = t.spawn("vivace", "vivace_E")
     t.equal("the kind of engine", info.deviceType, "electricMotor")
     openEveryPage(t)
     local stock = t.tune({power = 1.01}).power / 1.01
@@ -78,7 +84,7 @@ return {
     t.near("stock again", t.tune(nil).power, stock, 0.01)
   end},
   {name = "A trailer without an engine does no harm", run = function(t)
-    local info = t.spawn("tsfb", "tsfb")
+    local info = t.spawn("tsfb", "unloaded")
     t.check("no engine", not info.hasEngine)
     openEveryPage(t)
     t.closeWindow()

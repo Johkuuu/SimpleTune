@@ -22,7 +22,7 @@
 #                    reload what changed, if the game is up. Changes made by hand are kept aside first
 #   test [names]     run test files from tools/tests in the game (default: smoke), print what passed
 #                    and failed and put the pictures the tests asked for on one sheet
-#   logs             log lines since the last call that are errors, warnings or SimpleTune's
+#   logs [pattern]   SimpleTune's log lines since the last call, or those that match a pattern ("\|E\|" = errors)
 #   level [name]     start freeroam on a level (default smallgrid), wait for the car
 #   shot             picture of the game window with the SimpleTune window, print the file path. Works
 #                    while other windows cover the game, and never brings it to the front
@@ -286,7 +286,7 @@ return jsonEncode({
   "deploy" { Update-ModFolder $(if ($Argument) { $Argument } else { "main" }) }
   "test" { Invoke-Tests $(if ($Argument) { $Argument -split "[ ,]+" } else { "smoke" }) }
   "logs" {
-    $pattern = if ($Argument) { $Argument } else { "\|E\||\|W\||simpleTune" }
+    $pattern = if ($Argument) { $Argument } else { "simpleTune" } # the game and other mods log hundreds of lines
     (Invoke-Tool "get_logs" @{ lines = 400 }) -split "`r?`n" | Where-Object { $_ -match $pattern }
   }
   "shot" { Write-Host (Save-WindowShot) }

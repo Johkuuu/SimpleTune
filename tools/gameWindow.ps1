@@ -98,7 +98,8 @@ function Set-TestDisplay([int]$width, [int]$height) {
   if (Test-Path $modSettings) { Copy-Item $modSettings $savedMod -Recurse }
   # Tests run on dry roads: the snow mod starts switched off. "game.ps1 snow on" is for the one check with it.
   if (Test-Path $snowSettings) {
-    Copy-Item $snowSettings $savedFolder -Force
+    # After a test that was cut short the file still says "off", so the first copy is the player's.
+    if (-not (Test-Path (Join-Path $savedFolder "snowWeather.json"))) { Copy-Item $snowSettings $savedFolder }
     Write-Text $snowSettings ([System.IO.File]::ReadAllText($snowSettings) -replace '"modEnabled":\s*true', '"modEnabled":false')
   }
   $driver = $screen.DeviceName.Replace("\", "/")

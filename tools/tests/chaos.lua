@@ -123,13 +123,15 @@ return {
   {name = "Chaos: on foot", run = function(t)
     t.spawn("covet", "15zxi_M")
     t.tune({power = 1.4})
+    local vehicleId = t.state().vehicleId
     gameplay_walk.setWalkingMode(true)
     t.sleep(2)
+    t.check("a walking player has no car to tune", t.state().vehicleId == nil)
     for _, page in ipairs(robot.pages) do t.tab(page) end
     t.shot("chaos on foot")
     gameplay_walk.setWalkingMode(false)
     t.sleep(2)
-    if getPlayerVehicle(0) and getPlayerVehicle(0).JBeam ~= "covet" then be:enterVehicle(0, getObjectByID(t.state().vehicleId)) end
+    if getPlayerVehicle(0) and getPlayerVehicle(0).JBeam ~= "covet" then be:enterVehicle(0, getObjectByID(vehicleId)) end
     robot.settle(t, 1)
     t.near("the car still has its tune", getPower(), 1.4)
   end},

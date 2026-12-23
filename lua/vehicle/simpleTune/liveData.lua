@@ -6,6 +6,7 @@
 local M = {}
 
 local dynoRun = require("simpleTune/dynoRun")
+local launchControl = require("simpleTune/launchControl")
 
 local hpPerWatt = 1 / 745.7 -- mechanical horsepower (bhp), as the rest of the mod uses
 local smoothing = 0.4 -- share of the way to the new value per update
@@ -43,6 +44,7 @@ function M.init(device)
 end
 
 local function readEngine()
+  data.launch = launchControl.getState()
   local torque = number(engine.combustionTorque) or 0
   data.torque = smooth("torque", torque)
   data.power = smooth("power", torque * (number(engine.outputAV1) or 0) * hpPerWatt)

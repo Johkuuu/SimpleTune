@@ -8,6 +8,8 @@ local logTag = "simpleTune"
 local torqueCurve = require("simpleTune/torqueCurve")
 local revLimiter = require("simpleTune/revLimiter")
 local boost = require("simpleTune/boost")
+local gearBoost = require("simpleTune/gearBoost")
+local launchControl = require("simpleTune/launchControl")
 local clutches = require("simpleTune/clutches")
 local shiftPoints = require("simpleTune/shiftPoints")
 local durability = require("simpleTune/durability")
@@ -29,7 +31,7 @@ local stopped = {} -- module name -> true; failed while the car ran and was undo
 
 -- Without these the engine can't be tuned at all. The others only cost their own feature.
 local coreModules = {torqueCurve = torqueCurve, revLimiter = revLimiter}
-local extraModules = {boost = boost, clutches = clutches, shiftPoints = shiftPoints, durability = durability}
+local extraModules = {boost = boost, gearBoost = gearBoost, launchControl = launchControl, clutches = clutches, shiftPoints = shiftPoints, durability = durability}
 
 local function disable(name, where, err)
   usable[name] = false
@@ -38,7 +40,8 @@ end
 
 -- What each module that runs every frame has changed on the car. The turbo's part of the
 -- straight pipe is only applied together with the exhaust sound, so it goes with it.
-local cleanups = {durability = {durability.cleanup}, exhaustSound = {exhaustSound.cleanup, exhaustTurbo.cleanup}}
+local cleanups = {durability = {durability.cleanup}, launchControl = {launchControl.cleanup},
+  exhaustSound = {exhaustSound.cleanup, exhaustTurbo.cleanup}}
 
 -- A module that fails while the car runs must not leave its changes behind: they are undone
 -- first, each on its own, and the rest of the tune is applied again without the module.
@@ -104,12 +107,14 @@ local function applyAll()
   applyFailed = false
   local isStraight = usable.exhaustSound and settings.exhaust == "straight" and exhaustSound.isSupported()
   if usable.durability then step("durability", durability.apply, settings.indestructible == true) end
+  if usable.launchControl then step("launch control", launchControl.apply, settings) end -- before the rev limiter, see there
   step("rev limiter", revLimiter.apply, settings.revLimit, settings.revDrop)
   if usable.exhaustSound then
     step("exhaust sound", exhaustSound.apply, settings.exhaust) -- after the rev limiter, which resets the popping
     step("exhaust and turbo", function() exhaustTurbo.apply(isStraight, exhaustFlow.getRelief()) end)
   end
   if usable.boost then step("boost", boost.apply, settings.turboPSI, settings.superchargerPSI, engine.maxRPM) end
+  if usable.gearBoost then step("boost per gear", gearBoost.apply, settings, usable.boost and boost.getTurboOffset() or 0) end
   step("torque curve", torqueCurve.apply, settings.power or 1, engine.maxRPM, isStraight and exhaustFlow.getChange or nil)
   if usable.clutches then step("clutches", function() clutches.apply(torqueCurve.getTorqueRatio()) end) end
   step("gearing", gearing.apply, settings)
@@ -121,7 +126,8 @@ end
 
 -- Safety limits on this side too, so that the car doesn't rely on its caller. The GE side
 -- (tuner.lua) has the real ranges, which are narrower.
-local limits = {power = {0.5, 3}, revLimit = {500, 20000}, revDrop = {0, 5000}, gearing = {0.6, 1.6}, rearPower = {0.1, 0.9}}
+local limits = {power = {0.5, 3}, revLimit = {500, 20000}, revDrop = {0, 5000}, gearing = {0.6, 1.6}, rearPower = {0.1, 0.9},
+  launchRPM = {500, 20000}}
 
 local function limited(newSettings)
   local clean = shallowcopy(type(newSettings) == "table" and newSettings or {})
@@ -130,7 +136,7 @@ local function limited(newSettings)
     clean[name] = value and value == value and math.min(math.max(value, range[1]), range[2]) or nil
   end
   -- Boost has its own range per turbo and supercharger (see boost.lua); here it only has to be a number.
-  -- The same goes for the ratios of single gears (see gearing.lua).
+  -- The same goes for the ratios and the boost of single gears (see gearing.lua and gearBoost.lua).
   for _, name in ipairs({"turboPSI", "superchargerPSI"}) do
     local value = tonumber(clean[name])
     clean[name] = value and value == value and value or nil
@@ -150,6 +156,7 @@ function M.onReset()
   for name in pairs(stopped) do usable[name] = true end
   stopped = {}
   exhaustTurbo.onReset()
+  launchControl.cleanup()
   if usable.boost then
     local ok, err = pcall(boost.onReset)
     if not ok then disable("boost", "reset", err) end
@@ -158,7 +165,7 @@ function M.onReset()
 end
 
 -- Returns true when new settings have just been applied.
-function M.update()
+function M.update(dt)
   if not engine then return false end
   -- These run every frame, so one that fails is switched off instead of failing forever.
   if usable.durability then
@@ -168,6 +175,10 @@ function M.update()
   if usable.exhaustSound then
     local ok, err = pcall(exhaustSound.update)
     if not ok then stop("exhaustSound", err) end
+  end
+  if usable.launchControl then
+    local ok, err = pcall(launchControl.update, dt)
+    if not ok then stop("launchControl", err) end
   end
   if not isPending then return false end
 
@@ -183,11 +194,14 @@ function M.getStockInfo()
   -- Without the durability module nothing has changed the engine's own limits.
   local physicalRPM, torqueRating = engine.maxPhysicalAV * 30 / math.pi, engine.maxTorqueRating
   if usable.durability then physicalRPM, torqueRating = durability.getLimits() end
+  local boostRanges = usable.boost and boost.getRanges() or {}
+  if boostRanges.turbo then boostRanges.turbo.isPerGear = usable.gearBoost and gearBoost.isSupported() end
   return {
     power = stockPeaks.power, torque = stockPeaks.torque, nitrousPower = stockPeaks.nitrousPower, curve = stockPeaks.curve,
     revLimit = revLimiter.getStockLimit(),
     revDrop = revLimiter.getStockDrop(),
-    physicalRPM = physicalRPM, torqueRating = torqueRating, boost = usable.boost and boost.getRanges() or {},
+    physicalRPM = physicalRPM, torqueRating = torqueRating, boost = boostRanges,
+    launch = usable.launchControl and launchControl.getInfo() or nil,
     driveline = drivelineInfo, rearPower = powerSplit.getStock(),
     hasExhaustSound = usable.exhaustSound == true and exhaustSound.isSupported()
   }

@@ -3,6 +3,7 @@
 local M = {}
 
 local gearRatios = require("simpleTune/gearRatios")
+local launchSettings = require("simpleTune/launchSettings")
 
 local function describeTune(settings)
   -- "%.0f" rounds. "%d" cuts off, and 1.15 * 100 is a hair under 115.
@@ -11,6 +12,8 @@ local function describeTune(settings)
   if tonumber(settings.regen) then text = text .. string.format(", %.0f%% motor braking", settings.regen * 100) end
   if tonumber(settings.gearing) then text = text .. string.format(", %.0f%% gearing", settings.gearing * 100) end
   if gearRatios.isAnySet(settings) then text = text .. ", own gear ratios" end
+  if settings.launch then text = text .. ", launch control" end
+  if launchSettings.isAnyBoostSet(settings) then text = text .. ", own boost per gear" end
   if settings.indestructible then text = text .. ", indestructible" end
   if settings.exhaust == "straight" then text = text .. ", straight pipe" end
   return text

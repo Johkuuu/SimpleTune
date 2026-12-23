@@ -72,6 +72,26 @@ M.quickTune = {
     note = "Doesn't repair a motor that is already broken. Reset the vehicle for that."}
 }
 
+M.launch = {
+  launch = {title = "Launch control", tag = "live",
+    text = "Holds the engine at the launch revs while the car stands still, so that it starts off with power instead of from idle.",
+    points = {
+      {"Hold:", "Hold the brake or the handbrake and press the throttle more than halfway. The clutch opens and the revs stay at the limit."},
+      {"Start:", "Let go of the brake or the handbrake and keep the throttle down."},
+      {"Clutch pedal:", "If you use your own clutch pedal, pressing it holds the revs too."}},
+    note = "An automatic with a torque converter has no clutch to open, so it holds the revs only as far as the converter lets the engine rev."},
+  launchRPM = {title = "Launch revs", tag = "live",
+    text = "The revs that are held before the start, in steps of 50 RPM. The slider ends at the rev limit.",
+    points = {
+      {"Too low:", "The engine drops out of its power, and a turbo has no boost yet."},
+      {"Too high:", "The tires spin."}},
+    note = "Starts at half of the engine's own rev limit. That is a guess, not a tested value for this car."},
+  boostPerGear = {title = "Turbo boost per gear", tag = "live",
+    text = "How much of the Turbo boost on Quick Tune each gear gets. Less in the low gears keeps the tires from spinning, and the high gears still get all of it.",
+    points = {{"Up to:", "The highest pressure the wastegate allows in that gear. The turbo may make less."}},
+    note = "Peak output and the Dyno page show full boost. A supercharger has no wastegate, so its boost is the same in every gear."}
+}
+
 M.drivetrain = {
   summary = {title = "Driven wheels",
     text = "Which wheels get the power with the parts that are fitted now, and how many forward gears the gearbox has.",

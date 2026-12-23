@@ -30,7 +30,8 @@ Two Lua worlds that share nothing but messages:
     `steering.lua`, `body.lua` + their folders: part pickers, built on `parts/partGroup.lua`.
   - `simpleTune/tuner.lua`, `tireTuner.lua`, `chassisTuner.lua`, `bodyTuner.lua`
     (the last three via `liveTuner.lua`): slider settings, sent to the car. The gears' own
-    ratios are the settings `gear1`, `gear2`... (`gearRatios.lua`).
+    ratios are the settings `gear1`, `gear2`... (`gearRatios.lua`), those of the Launch & Boost
+    page are in `launchSettings.lua`.
   - `simpleTune/vehicleConfig.lua`: the mod's entry in a car's config (`simpleTune` key).
   - `simpleTune/builds.lua`, `setups.lua`, `setupCheck.lua`: saved builds in
     `/settings/simpleTune/setups.json`.

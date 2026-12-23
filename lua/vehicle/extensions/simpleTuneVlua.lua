@@ -138,7 +138,7 @@ local function updateGFX(dt)
   tires.update(dt)
   chassis.update(dt)
   body.update(dt)
-  if tuning.update() then
+  if tuning.update(dt) then
     local ok, result = pcall(tuning.getResult)
     if ok then
       sendToGE("onSimpleTuneResult", result)

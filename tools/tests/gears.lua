@@ -146,6 +146,8 @@ return {
     checkBox(t, "dragged", {[2] = simpleTune_tuner.getSettings().gear2 / stock[2]})
     simpleTune_tuner.change({gear2 = stock[2] * 0.9, gear3 = stock[2]})
     t.shot("gears wrong order")
+    t.scroll("##simpleTuneSliderGear 2", -20) -- the button can be below the edge of the page
+    t.shot("gears scrolled down")
     t.click("Stock##drivetrainSliders")
     t.sleep(0.3)
     t.check("nothing left", not simpleTune_tuner.getSettings().gear2 and not simpleTune_tuner.getSettings().gear3)

@@ -16,6 +16,7 @@ local widgets = require("simpleTune/ui/widgets")
 --          find            (folder, part) -> the catalog entry, nil if it is gone
 --          swap, restore   (vehicleId, entry), (vehicleId)
 --          getSwap         (info) -> {applied, id, name, mod}, nil if the car has its own
+--          showsFitted     true to name what is fitted, for what the window's header doesn't show
 --          getBlockReason  (info) -> why this car can't be changed, nil if it can
 -- Returns the page's draw function.
 function M.new(options)
@@ -52,8 +53,16 @@ function M.new(options)
     if swap and not swap.applied then widgets.errorText(getSwapError(swap)) end
   end
 
+  local function drawNames(state)
+    widgets.labelValue("Selected:", list.getSelectedText())
+    if not options.showsFitted or not state.info then return end
+    local swap = options.getSwap(state.info)
+    widgets.labelValue("Fitted:", swap and swap.applied and swap.name or "the car's own")
+  end
+
   local function checkSelected(state)
-    local vehicleName, selected = state.info and state.info.vehicleName, list.getSelected()
+    if not state.info then return end -- the car is being rebuilt
+    local vehicleName, selected = state.info.vehicleName, list.getSelected()
     if state.vehicleId ~= selectedOnId or vehicleName ~= selectedOnName then -- a choice made on another car is not this car's
       selectedOnId, selectedOnName = state.vehicleId, vehicleName
       if selected then list.select(nil) end
@@ -68,7 +77,7 @@ function M.new(options)
     if not readiness.drawCatalogStatus() then return end
     list.drawFilters(options.texts)
     widgets.mutedText(options.note)
-    widgets.labelValue("Selected:", list.getSelectedText())
+    drawNames(state)
     drawActions(state)
     list.draw(options.getEntries())
   end

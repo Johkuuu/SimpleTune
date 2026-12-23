@@ -51,6 +51,7 @@ M.draw = swapPage.new({
   swap = function(vehicleId, gearbox) simpleTune_swapper.swapGearbox(vehicleId, gearbox) end,
   restore = function(vehicleId) simpleTune_swapper.restoreGearbox(vehicleId) end,
   getSwap = function(info) return info.gearboxSwap end,
+  showsFitted = true,
   getBlockReason = getBlockReason
 })
 

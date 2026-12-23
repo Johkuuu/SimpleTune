@@ -99,6 +99,25 @@ function t.spawn(model, config)
   end)
 end
 
+-- Waits for the index of all engines and parts, which is read when a page needs it.
+function t.loadCatalog()
+  t.tab("engine")
+  t.wait("the parts index", function() return simpleTune_catalog.getStatus() == "ready" end, 90)
+end
+
+-- A strong engine of the game to swap in, the same one on every run.
+function t.pickEngine()
+  t.loadCatalog()
+  local picked
+  for _, engine in ipairs(simpleTune_catalog.getEngines()) do
+    if not engine.mod and not engine.isDuplicate and engine.fuel == "gasoline" and (engine.powerKW or 0) > 250
+      and (not picked or engine.id < picked.id) then
+      picked = engine
+    end
+  end
+  return picked
+end
+
 -- Changes slider settings of the Quick Tune page and waits for the new output, which it returns.
 function t.tune(settings)
   local old = state().result

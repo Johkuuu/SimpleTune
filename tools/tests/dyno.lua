@@ -42,10 +42,9 @@ return {
     local vehicleId = t.state().vehicleId
     local _, _, original = getCurves(t)
     t.tune(nil)
-    local engine
-    for _, one in ipairs(simpleTune_catalog.getEngines()) do
-      if not one.mod and not one.isDuplicate and one.fuel == "gasoline" and (one.powerKW or 0) > 250 and (not engine or one.id < engine.id) then engine = one end
-    end
+    local engine = t.pickEngine()
+    if not t.check("an engine to swap in", engine) then return end
+    t.tab("dyno")
     t.rebuild("the swap", function() simpleTune_swapper.swap(vehicleId, engine) end)
     local now, _, after = getCurves(t)
     checkNow(t, "swapped")

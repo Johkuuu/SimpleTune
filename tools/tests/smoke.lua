@@ -2,27 +2,10 @@
 
 local pages = {"engine", "parts", "quickTune", "dyno", "drivetrain", "tires", "suspension", "steering", "body", "liveData", "presets", "settings"}
 
-local function loadCatalog(t)
-  t.tab("engine")
-  t.wait("the parts index", function() return simpleTune_catalog.getStatus() == "ready" end, 90)
-end
-
 local function openEveryPage(t)
   for _, page in ipairs(pages) do
     if page ~= "engine" and page ~= "parts" or t.state().info.deviceType ~= "electricMotor" then t.tab(page) end
   end
-end
-
--- The same strong engine of the game on every run.
-local function pickEngine()
-  local picked
-  for _, engine in ipairs(simpleTune_catalog.getEngines()) do
-    if not engine.mod and not engine.isDuplicate and engine.fuel == "gasoline" and (engine.powerKW or 0) > 250
-      and (not picked or engine.id < picked.id) then
-      picked = engine
-    end
-  end
-  return picked
 end
 
 return {
@@ -30,7 +13,7 @@ return {
     local info = t.spawn("covet", "turbo")
     t.check("it has an engine", info.hasEngine)
     t.check("it has a turbo", info.hasTurbocharger)
-    loadCatalog(t)
+    t.loadCatalog()
     openEveryPage(t)
     t.shot("covet settings")
   end},
@@ -53,7 +36,7 @@ return {
   {name = "Engine swap and back", run = function(t)
     local own = t.state().result.power
     local vehicleId = t.state().vehicleId
-    local engine = pickEngine()
+    local engine = t.pickEngine()
     if not t.check("an engine to swap in", engine) then return end
     local info = t.rebuild("the swap", function() simpleTune_swapper.swap(vehicleId, engine) end)
     t.check("the swap was applied", info.swap and info.swap.applied)

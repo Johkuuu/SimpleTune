@@ -292,8 +292,10 @@ M.dyno = {
     points = {
       {"Orange:", "Power, on the left axis."},
       {"White:", "Torque, on the right axis."},
-      {"Faint:", "The same two for what you compare with."}},
-    note = "Calculated from the game's own engine data with full boost, not measured on a run. On the road a turbo needs time to build its boost. Nitrous is not included. Several electric motors are added up at the same motor speed."},
+      {"Faint:", "The same two for what you compare with."},
+      {"Dots:", "What the engine really made while you drove at full throttle with this page open. A new run draws over them, a change to the engine clears them."},
+      {"Grey line:", "The engine's revs right now."}},
+    note = "The curves are calculated from the game's own engine data with full boost and without nitrous. The dots lie below them while a turbo builds its boost and in thin mountain air, and above them with nitrous. There are none while traction control holds the throttle back. Several electric motors are added up at the same motor speed."},
   compare = {title = "Before",
     text = "Chooses the faint curves, the ones to compare with.",
     points = {

@@ -1,10 +1,12 @@
 -- SimpleTune: the curves the Dyno page can compare.
 -- Responsibility: check the curves the car sends, and remember the two that are gone from
 -- the car by the time they are needed: the one of the car as it came, before SimpleTune
--- changed its engine, and the one the player has kept.
+-- changed its engine, and the one the player has kept. Also collect what the engine really
+-- makes when the player drives at full throttle (see lua/vehicle/simpleTune/dynoRun.lua).
 --
 -- A curve as used here: {rpm, torque, power (lists; Nm and hp), count, name,
 -- peakPower, peakPowerRPM, peakTorque, peakTorqueRPM}.
+-- A run: {torque, power (step -> the last value at that step's RPM), step, peakPower, peakTorque}.
 
 local M = {}
 
@@ -16,7 +18,10 @@ local logTag = "simpleTune"
 local hpPerNmRPM = math.pi / 30 / 745.7 -- mechanical horsepower (bhp), as the rest of the mod uses
 local mostPoints, highestRPM, highestTorque = 400, 100000, 1000000 -- more than this is no engine
 
+local runStep = 50 -- RPM between two points of a run
+
 local originals = {} -- vehicleId -> the curve of the car as it came
+local run, runResult -- the drive at full throttle and the car's result it belongs to
 local kept -- the curve the player has kept; it stays when the car is changed
 local checked = setmetatable({}, {__mode = "k"}) -- curve as the car sent it -> curve, or false if it is no use
 
@@ -76,6 +81,28 @@ function M.getOriginal(state)
 end
 
 function M.getKept() return kept end
+
+-- What the engine has made at full throttle since it was last changed. Nil before that.
+function M.getRun(state)
+  return state.result and runResult == state.result and run or nil
+end
+
+local function addToRun(rpm, torque)
+  if not isBetween(rpm, 1, highestRPM) or not isBetween(torque, 0, highestTorque) then return end
+  local place, power = math.floor(rpm / runStep + 0.5), torque * rpm * hpPerNmRPM
+  run.torque[place], run.power[place] = torque, power
+  run.peakTorque, run.peakPower = math.max(run.peakTorque, torque), math.max(run.peakPower, power)
+end
+
+-- sent.run: rpm, torque, rpm, torque...
+function M.onSimpleTuneLive(vehicleId, sent)
+  local points, state = type(sent) == "table" and sent.run, simpleTune_bridge.getState()
+  if type(points) ~= "table" or vehicleId ~= state.vehicleId or not state.result then return end
+  if runResult ~= state.result then
+    run, runResult = {torque = {}, power = {}, step = runStep, peakPower = 0, peakTorque = 0}, state.result
+  end
+  for i = 1, math.min(#points, mostPoints), 2 do addToRun(points[i], points[i + 1]) end
+end
 
 -- A copy, because it also names the car: the player can compare it with another one later.
 function M.keep(state)

@@ -8,12 +8,13 @@ M.rows = 5 -- both side axes have the same number of steps, so that they share t
 local mostColumns = 9
 
 local roundSteps = {1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10}
+local rpmSteps = {1, 2, 2.5, 5, 10}
 local axes = {} -- see M.get
 
 -- The smallest round number that is not below value.
-local function roundUp(value)
+local function roundUp(value, steps)
   local unit = 10 ^ math.floor(math.log10(value))
-  for _, step in ipairs(roundSteps) do
+  for _, step in ipairs(steps) do
     if step * unit >= value * 0.9999 then return step * unit end
   end
   return 10 * unit
@@ -25,7 +26,7 @@ end
 
 local function makeSide(kind, highest)
   local unit = simpleTune_units.get(kind)
-  local step = roundUp(highest * unit.factor * 1.04 / M.rows) -- a little room above the curve
+  local step = roundUp(highest * unit.factor * 1.04 / M.rows, roundSteps) -- a little room above the curve
   local side = {factor = unit.factor / (step * M.rows), labels = {}}
   for row = 0, M.rows do side.labels[row] = string.format("%.6g", row * step) end
   side.title = (kind == "power" and "Power, " or "Torque, ") .. unit.label
@@ -33,7 +34,7 @@ local function makeSide(kind, highest)
 end
 
 local function makeColumns(lastRPM)
-  local step, columns = roundUp(lastRPM / mostColumns), {}
+  local step, columns = roundUp(lastRPM / mostColumns, rpmSteps), {}
   for rpm = 0, lastRPM, step do table.insert(columns, {share = rpm / lastRPM, label = string.format("%.0f", rpm)}) end
   return columns
 end

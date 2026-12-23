@@ -15,6 +15,7 @@ M.id = "dyno"
 M.title = "Dyno"
 M.group = "engine" -- the menu category, see tabGroups.lua
 M.order = 32
+M.needsLive = true -- reads state.live (see mainWindow.lua), and the run comes with it (dyno.lua)
 
 local lowestChart, highestChart = 190, 460 -- at the normal UI scale
 local keepLabel = "Keep curve"
@@ -132,7 +133,8 @@ function M.draw(state)
   local choice, before = findChoice(state)
   drawChoices(state, choice)
   warnings.drawBroken(state)
-  dynoChart.draw(now, before, getChartHeight(), texts.chart)
+  local rpm = widgets.finite(state.live and state.live.rpm)
+  dynoChart.draw(now, before, simpleTune_dyno.getRun(state), rpm, getChartHeight(), texts.chart)
   drawPeaks(now, before)
 end
 

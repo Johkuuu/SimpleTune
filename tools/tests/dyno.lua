@@ -17,6 +17,20 @@ local function checkNow(t, what)
   checkPeaks(t, what, getCurves(t), t.state().result)
 end
 
+-- Drives, and compares the points of the run with the curve. lowest, highest: shares of the
+-- curve's peak power the run has to reach.
+local function checkRun(t, what, seconds, lowest, highest)
+  t.drive(seconds)
+  local run, now = simpleTune_dyno.getRun(t.state()), getCurves(t)
+  if not t.check(what .. ": a run", run) then return end
+  local count = 0
+  for _ in pairs(run.torque) do count = count + 1 end
+  local share = run.peakPower / now.peakPower
+  t.note(string.format("%s: %d points, %.1f %% of the curve's power, %.1f %% of its torque", what, count, share * 100, run.peakTorque / now.peakTorque * 100))
+  t.check(what .. ": enough points", count > 15, count)
+  t.check(what .. ": reaches the curve", share >= lowest and share <= highest, share)
+end
+
 return {
   {name = "Dyno: the curves follow the sliders", run = function(t)
     t.spawn("covet", "turbo")
@@ -25,9 +39,12 @@ return {
     t.tab("dyno")
     local now, untuned, original = getCurves(t)
     checkNow(t, "stock")
+    checkRun(t, "turbo", 8, 0.97, 1.03)
+    t.shot("dyno run with a turbo")
     t.check("the car as it came is known", original)
     t.near("stock equals untuned", now.peakPower, untuned.peakPower, 0.005)
     t.tune({power = 1.5})
+    t.check("a change clears the run", not simpleTune_dyno.getRun(t.state()))
     checkNow(t, "power at 150 %")
     now, untuned = getCurves(t)
     t.near("150 % against no tune", now.peakPower, untuned.peakPower * 1.5, 0.01)
@@ -50,6 +67,7 @@ return {
     checkNow(t, "swapped")
     t.check("still the same car as it came", after == original)
     t.check("a stronger curve", now.peakPower > original.peakPower)
+    checkRun(t, "engine without boost", 6, 0.99, 1.005)
     t.click("##simpleTuneSegmentAs it came")
     t.click("##simpleTuneDynoChart", 0.5)
     t.shot("dyno swap")
@@ -65,6 +83,7 @@ return {
     checkNow(t, "electric")
     t.check("the kept curve is still there", simpleTune_dyno.getKept())
     t.check("the car as it came is this one", original and original.name == t.state().info.displayName, original and original.name)
+    checkRun(t, "electric", 6, 0.95, 1.02)
     t.click("##simpleTuneDynoChart", 0.3)
     t.shot("dyno electric")
     t.spawn("tsfb", "unloaded")

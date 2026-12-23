@@ -141,6 +141,15 @@ function t.car(code)
   return reply.value
 end
 
+-- Drives forward at full throttle and brakes again. The car shifts by itself.
+function t.drive(seconds)
+  t.car([[input.event("parkingbrake", 0, 2)
+    pcall(controller.mainController.setGearboxMode, "arcade")
+    input.event("throttle", 1, 2)]])
+  t.sleep(seconds)
+  t.car([[input.event("throttle", 0, 2) input.event("brake", 1, 2)]])
+end
+
 function M.reply(id, ok, values) replies[id] = {ok = ok, value = values[1]} end
 
 -- The window --------------------------------------------------------------------------

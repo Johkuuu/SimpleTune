@@ -115,7 +115,10 @@ function M.measure()
     result.highestRPM = max(result.highestRPM, motor.device.maxRPM or 0)
   end
   local hasCurve, curve = pcall(dynoCurve.fromMotors, dataList) -- the peaks count more than the curve
-  result.curve = hasCurve and curve or nil
+  if hasCurve and curve then
+    -- Different motors have their peaks at different speeds, so the sum of the peaks is never reached.
+    result.curve, result.power, result.torque = curve, dynoCurve.getPeaks(curve)
+  end
   return result
 end
 

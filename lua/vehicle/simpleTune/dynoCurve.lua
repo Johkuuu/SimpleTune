@@ -6,6 +6,7 @@ local M = {}
 
 local floor, max = math.floor, math.max
 local mostSteps, stepUnit = 110, 25
+local hpPerNmRPM = 0.0001404345295653085 -- the game's own factor, mechanical horsepower (bhp)
 
 -- The steps of a curve that ends at lastRPM are a round number of RPM.
 local function getStep(lastRPM)
@@ -58,6 +59,15 @@ function M.fromEngine(torqueData, idleRPM)
   local first = floor(max(tonumber(idleRPM) or 0, 0))
   if first >= last then first = 0 end
   return pick(function(rpm) return torque[rpm + 1] end, first, last)
+end
+
+-- The highest power (bhp) and torque (Nm) of a curve.
+function M.getPeaks(curve)
+  local power, highest = 0, 0
+  for i, torque in ipairs(curve.torque) do
+    power, highest = max(power, torque * curve.rpm[i] * hpPerNmRPM), max(highest, torque)
+  end
+  return power, highest
 end
 
 -- Several motors are added up at the same motor speed.

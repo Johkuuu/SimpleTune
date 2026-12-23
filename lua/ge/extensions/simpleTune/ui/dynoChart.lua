@@ -1,5 +1,6 @@
 -- SimpleTune: the chart of the Dyno page. Power belongs to the left axis and torque to the
 -- right one, as on a dyno sheet. The curves to compare with are drawn faint, behind the others.
+-- Dots are what the engine really made while the player drove at full throttle.
 -- Responsibility: draw the chart, and show the numbers under the mouse.
 
 local M = {}
@@ -15,6 +16,7 @@ local rpmStep = 50 -- the numbers under the mouse are read at round RPM
 -- Reused, so that nothing is created per frame.
 local size, point = im.ImVec2(0, 0), im.ImVec2(0, 0)
 local area = {left = 0, top = 0, right = 0, bottom = 0} -- between the axes
+local runText = {} -- the text about the run
 local reading = {} -- the numbers under the mouse and their text
 
 local function drawGrid(drawList, axes, scale)
@@ -33,14 +35,27 @@ local function drawGrid(drawList, axes, scale)
   end
 end
 
--- The names of the side axes, on a line of their own above the chart.
-local function drawTitles(axes, info)
+local function getRunText(run)
+  if not run then return "Drive at full throttle for a real run" end
+  local revision = simpleTune_units.revision()
+  if runText.power ~= run.peakPower or runText.torque ~= run.peakTorque or runText.revision ~= revision then
+    runText.power, runText.torque, runText.revision = run.peakPower, run.peakTorque, revision
+    runText.text = string.format("Dots: driven, %s and %s", simpleTune_units.text("power", run.peakPower),
+      simpleTune_units.text("torque", run.peakTorque))
+  end
+  return runText.text
+end
+
+-- The names of the side axes and a word about the run, on a line of their own above the chart.
+local function drawTitles(axes, run, info)
   local corner, width = im.GetCursorScreenPos(), im.GetContentRegionAvailWidth()
   im.PushStyleColor2(im.Col_Text, theme.colors.accent)
   im.TextUnformatted(axes.power.title)
   im.PopStyleColor()
   widgets.info(info)
-  shapes.text(im.GetWindowDrawList(), corner.x + width - im.CalcTextSize(axes.torque.title).x, corner.y, "text", axes.torque.title)
+  local drawList, text = im.GetWindowDrawList(), getRunText(run)
+  shapes.text(drawList, corner.x + width - im.CalcTextSize(axes.torque.title).x, corner.y, "text", axes.torque.title)
+  shapes.text(drawList, corner.x + (width - im.CalcTextSize(text).x) / 2, corner.y, "muted", text)
 end
 
 local function getX(axes, rpm) return area.left + (area.right - area.left) * rpm / axes.lastRPM end
@@ -53,6 +68,13 @@ local function drawCurve(drawList, axes, curve, key, color, thickness)
     im.ImDrawList_PathLineTo(drawList, point)
   end
   im.ImDrawList_PathStroke(drawList, theme.u32[color], 0, thickness)
+end
+
+local function drawRun(drawList, axes, run, key, color, radius)
+  for place, value in pairs(run[key]) do
+    local x, y = getX(axes, place * run.step), getY(axes[key], value)
+    if x <= area.right and y >= area.top then shapes.circle(drawList, x, y, radius, color) end
+  end
 end
 
 -- The value of a curve between its points. Nil where the engine does not run.
@@ -94,11 +116,11 @@ local function drawReading(drawList, axes, now, before, scale)
   widgets.showTooltip(shown.text)
 end
 
--- now, before: curves, see dyno.lua. before may be nil. info: for the icon beside the title.
--- As wide as the page. height leaves out the titles.
-function M.draw(now, before, height, info)
+-- now, before, run: see dyno.lua. before and run may be nil. rpm: the engine's revs now, or
+-- nil. info: for the icon beside the title. As wide as the page. height leaves out the titles.
+function M.draw(now, before, run, rpm, height, info)
   local axes, scale = dynoAxes.get(now, before), theme.scale()
-  drawTitles(axes, info)
+  drawTitles(axes, run, info)
   local drawList, corner, lineHeight = im.GetWindowDrawList(), im.GetCursorScreenPos(), im.GetTextLineHeight()
   local x, y, width, gap = corner.x, corner.y, im.GetContentRegionAvailWidth(), 8 * scale
   size.x, size.y = width, height
@@ -114,8 +136,16 @@ function M.draw(now, before, height, info)
     drawCurve(drawList, axes, before, "torque", "textFaint", 2 * scale)
     drawCurve(drawList, axes, before, "power", "accentFaint", 2 * scale)
   end
+  if rpm and rpm > 0 and rpm <= axes.lastRPM and not isHovered then
+    local rpmX = math.floor(getX(axes, rpm))
+    shapes.rect(drawList, rpmX, area.top, rpmX + 1, area.bottom, "disabled", 0)
+  end
   drawCurve(drawList, axes, now, "torque", "text", 2.5 * scale)
   drawCurve(drawList, axes, now, "power", "accent", 2.5 * scale)
+  if run then
+    drawRun(drawList, axes, run, "torque", "text", 2 * scale)
+    drawRun(drawList, axes, run, "power", "accent", 2 * scale)
+  end
   if isHovered then drawReading(drawList, axes, now, before, scale) end
 end
 

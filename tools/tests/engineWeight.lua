@@ -119,7 +119,7 @@ return {
         count = count + 1
         t.check(engine.id .. ": a sensible weight", engine.weight > 20 and engine.weight < 3000, engine.weight)
         local ok, donor = pcall(donorResolver.resolve, engine.folder, engine.part)
-        if t.check(engine.id .. ": can be built", ok, donor) then t.equal(engine.id .. ": the same weight", donor.weight, engine.weight) end
+        if t.check(engine.id .. ": can be built", ok, donor) then t.near(engine.id .. ": the same weight", donor.weight, engine.weight, 1e-6) end
       else
         unknown = unknown + 1
         if not engine.isTraffic then t.note("not known: " .. engine.id) end

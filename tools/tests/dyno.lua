@@ -72,6 +72,22 @@ return {
     t.check("no curve for a trailer", not getCurves(t))
     t.shot("dyno trailer")
   end},
+  {name = "Dyno: nitrous is left out, boost of a kit is not", run = function(t)
+    t.spawn("bastion", "street_tuned")
+    t.check("it has nitrous", (t.state().result.nitrousPower or 0) > 1, t.state().result.nitrousPower)
+    checkNow(t, "nitrous car")
+    t.loadCatalog()
+    local kit
+    for _, row in ipairs(simpleTune_boostKits.addTo({})) do
+      if row.kind == "turbocharger" then kit = row end
+    end
+    t.rebuild("the turbo kit", function() simpleTune_boostKits.pick(kit, kit.options[#kit.options]) end)
+    t.tab("dyno")
+    local now, _, original = getCurves(t)
+    checkNow(t, "with the kit")
+    t.check("the kit adds power", original and now.peakPower > original.peakPower * 1.05)
+    t.shot("dyno turbo kit")
+  end},
   {name = "A gauge pinned a second time stands before the window", run = function(t)
     t.spawn("covet", "turbo")
     t.tab("liveData")

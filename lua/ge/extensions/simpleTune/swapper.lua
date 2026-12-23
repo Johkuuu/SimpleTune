@@ -15,6 +15,7 @@ local gearboxDonor = require("simpleTune/swap/gearboxDonor")
 local gearboxGraft = require("simpleTune/swap/gearboxGraft")
 local partNames = require("simpleTune/partNames")
 local vehicleConfig = require("simpleTune/vehicleConfig")
+local weightMatch = require("simpleTune/swap/weightMatch")
 
 local logTag = "simpleTune"
 local resultKey = "simpleTuneSwap" -- our entries in the finished vehicle data
@@ -31,7 +32,8 @@ local function hasCombustionEngine(vehicle)
   return false
 end
 
--- before: the engineStats of the car's own engine.
+-- before: the engineStats of the car's own engine. Returns the weight of both engines, see
+-- weightMatch.lua, or nil if the car's weight could not be changed.
 local function swapEngine(vehicle, request, before)
   if not hasCombustionEngine(vehicle) then error("this vehicle has no combustion engine to replace") end
   if not before then error("the car's own engine could not be measured") end
@@ -47,6 +49,9 @@ local function swapEngine(vehicle, request, before)
   if not ok then log("W", logTag, "Could not match the cooling to the engine: " .. tostring(err)) end
   ok, err = pcall(drivetrainMatch.apply, vehicle, before)
   if not ok then log("W", logTag, "Could not match the drivetrain to the engine: " .. tostring(err)) end
+  local isWeighed, weight = pcall(weightMatch.apply, vehicle, donor.weight)
+  if isWeighed then return weight end
+  log("W", logTag, "Could not match the car's weight to the engine: " .. tostring(weight))
 end
 
 local function swapFromConfig(vehicleId, vehicle, entry, before)
@@ -58,12 +63,12 @@ local function swapFromConfig(vehicleId, vehicle, entry, before)
     return
   end
 
-  local ok, err = pcall(swapEngine, vehicle, request, before)
-  vehicle[resultKey] = {applied = ok, id = request.id, name = request.name, mod = request.mod}
+  local ok, result = pcall(swapEngine, vehicle, request, before)
+  vehicle[resultKey] = {applied = ok, id = request.id, name = request.name, mod = request.mod, weight = ok and result or nil}
   if ok then
     log("I", logTag, string.format("Vehicle %s now has engine %s", tostring(vehicleId), tostring(request.id)))
   else
-    log("E", logTag, string.format("Could not swap to engine %s: %s", tostring(request.id), tostring(err)))
+    log("E", logTag, string.format("Could not swap to engine %s: %s", tostring(request.id), tostring(result)))
   end
 end
 
@@ -144,7 +149,9 @@ local function getResult(vehicleId, key)
   return data and data.vdata and data.vdata[key]
 end
 
--- nil if the vehicle has its own engine or gearbox, otherwise {applied, id, name, mod}
+-- nil if the vehicle has its own engine or gearbox, otherwise {applied, id, name, mod}. An
+-- engine also has weight = {own, new}: the car's own engine and this one in kg, nil if the
+-- car's weight is unchanged.
 local function getSwap(vehicleId) return getResult(vehicleId, resultKey) end
 local function getGearboxSwap(vehicleId) return getResult(vehicleId, gearboxKey) end
 

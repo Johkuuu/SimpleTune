@@ -25,6 +25,7 @@ Two Lua worlds that share nothing but messages:
     `onJbeamLoadingPhase1`. No game or vehicle file is ever written. The gearbox goes last:
     `gearboxDonor.lua` builds it, `gearboxGraft.lua` puts it in, `couplingMatch.lua` and
     `shiftMatch.lua` fit it to the engine the car ends up with.
+    `weightMatch.lua` gives the car's engine nodes the weight of the swapped engine.
   - `simpleTune/parts.lua`, `drivetrain.lua`, `tires.lua`, `suspension.lua`,
     `steering.lua`, `body.lua` + their folders: part pickers, built on `parts/partGroup.lua`.
   - `simpleTune/tuner.lua`, `tireTuner.lua`, `chassisTuner.lua`, `bodyTuner.lua`

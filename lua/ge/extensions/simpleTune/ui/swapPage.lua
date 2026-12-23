@@ -16,6 +16,7 @@ local widgets = require("simpleTune/ui/widgets")
 --          find            (folder, part) -> the catalog entry, nil if it is gone
 --          swap, restore   (vehicleId, entry), (vehicleId)
 --          getSwap         (info) -> {applied, id, name, mod}, nil if the car has its own
+--          drawFitted      (info) draws more about what is fitted, may be left out
 --          showsFitted     true to name what is fitted, for what the window's header doesn't show
 --          getBlockReason  (info) -> why this car can't be changed, nil if it can
 -- Returns the page's draw function.
@@ -55,7 +56,9 @@ function M.new(options)
 
   local function drawNames(state)
     widgets.labelValue("Selected:", list.getSelectedText())
-    if not options.showsFitted or not state.info then return end
+    if not state.info then return end
+    if options.drawFitted then options.drawFitted(state.info) end
+    if not options.showsFitted then return end
     local swap = options.getSwap(state.info)
     widgets.labelValue("Fitted:", swap and swap.applied and swap.name or "the car's own")
   end

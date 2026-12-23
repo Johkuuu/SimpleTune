@@ -4,6 +4,7 @@
 local M = {}
 
 local enginePower = require("simpleTune/index/enginePower")
+local engineWeight = require("simpleTune/index/engineWeight")
 local gearboxReader = require("simpleTune/index/gearboxReader")
 
 local engineDevice = "mainEngine" -- every combustion engine of the game uses this name, and so do most mods
@@ -106,6 +107,7 @@ function M.read(partName, part, folder, filename)
     local peaks = enginePower.getPeaks(engine) or {}
     entry.torque = peaks.torque
     entry.powerKW = peaks.powerKW
+    entry.weight = engineWeight.read(part)
     entry.maxRPM = tonumber(engine.maxRPM) or tonumber(engine.maxPhysicalRPM) -- nil if it is not a plain number
     entry.fuel = type(engine.requiredEnergyType) == "string" and engine.requiredEnergyType or nil
     return "engine", entry

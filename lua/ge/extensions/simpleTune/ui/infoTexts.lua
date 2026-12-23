@@ -229,7 +229,7 @@ M.steering = {
 M.body = {
   summary = {title = "Weight",
     text = "What the car weighs with the settings on this page, and how much of that rests on the front wheels.",
-    points = {{"Stock:", "The weight without the Body weight slider."}},
+    points = {{"Stock:", "The weight without the Body weight slider. A swapped engine counts with its own weight."}},
     note = "Without the driver. Parts fitted on this page are already included."},
   weight = {title = "Body weight", tag = "live",
     text = "Makes everything except the wheels lighter or heavier. 100 % is stock.",

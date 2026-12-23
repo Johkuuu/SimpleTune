@@ -144,8 +144,15 @@ AI model chose, and they are stated here so nobody mistakes them for data.
   the game multiplies the two effects. The resulting power can be far beyond what the
   engine is built for.
 - **Engine swaps.** The engine's data is replaced in memory when the car is built.
-  The engine's weight and looks do not change: the car keeps its original engine
-  model and mass. Cooling and gearing are adapted with simple rules.
+  Its looks do not change: the car keeps its original engine model. Cooling and gearing
+  are adapted with simple rules.
+- **Weight of a swapped engine.** The car gets heavier or lighter by the difference
+  between the two engines, in the place where it has its own one. The weights are the
+  game's own: the engine block and what is part of it. The turbo, intake, exhaust and
+  gearbox parts are not counted, the car keeps the weight of its own. The springs that
+  hold the engine follow its weight where the game's physics need it. Engines of
+  traffic cars and of some mods don't say what they weigh, and the car's weight then
+  stays as it is.
 - **Gearbox swaps.** The gearbox's data is replaced in memory when the car is built, and
   the game's own simulation of that gearbox runs from then on. The gearbox's weight and
   looks do not change, and a gear lever of the wrong kind stands still. A clutch or torque

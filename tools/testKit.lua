@@ -4,8 +4,8 @@
 -- the results for game.ps1, which starts this file ("test") and reads simpleTuneTest.
 --
 -- A test file returns a list of {name = "...", run = function(t) ... end}. A test fails when
--- a check fails, something takes too long, SimpleTune logs an error or a warning, or the game
--- switches a car off because of an error in the car's Lua.
+-- a check fails, something takes too long, the game finds a car's physics unstable, SimpleTune logs
+-- an error or a warning, or the game switches a car off because of an error in the car's Lua.
 
 local M = {results = {}, done = false}
 rawset(_G, "simpleTuneTest", M) -- the car's answers and game.ps1 come in through this
@@ -55,8 +55,22 @@ local function fail(text)
   table.insert(current.failed, text)
 end
 
+-- The game notes every car whose physics blew up. It takes such a car away the second time.
+local function getUnstableCars()
+  local ok, shared = pcall(require, "mcp/shared")
+  return ok and shared.instabilityLog or {}
+end
+
+local function checkPhysics(what)
+  local cars = getUnstableCars()
+  if #cars == 0 then return end
+  fail(string.format("the physics of %s became unstable %d times before: %s", tostring(cars[1].jbeam), #cars, what))
+  table.clear(cars)
+end
+
 function t.check(what, isTrue, detail)
   current.checks = current.checks + 1
+  checkPhysics(what)
   if not isTrue then fail(what .. (detail ~= nil and " (" .. tostring(detail) .. ")" or "")) end
   return isTrue
 end
@@ -368,10 +382,11 @@ end
 
 -- Running -----------------------------------------------------------------------------
 
-local function readLog(position)
-  local ok, text, size = pcall(require("mcp/shared").readLogFrom, position)
-  if ok then return text or "", size end
-  return "", position
+local logSeconds, logTest = 0, "" -- the time of the last line that was read, and the test it belongs to
+
+local function readLog()
+  local ok, text = pcall(require("mcp/shared").readLogFrom, 0)
+  return ok and text or ""
 end
 
 local function isExpected(line)
@@ -388,37 +403,46 @@ local function isTrouble(line)
   return (line:find("|E|", 1, true) or line:find("|W|", 1, true)) and line:lower():find("simpletune", 1, true)
 end
 
--- The trouble in the log since the run began. The game writes its log with a delay.
-local function findLogTrouble(position)
-  job.sleep(1.5)
-  local lines, test = {}, ""
-  for line in readLog(position):gmatch("[^\r\n]+") do
-    test = line:match(testMark .. "(.*)") or test
-    if isTrouble(line) and not isExpected(line) then table.insert(lines, "[" .. test .. "] " .. line:sub(1, 300)) end
+-- Adds the trouble in the log since the last call to M.log. Every line begins with the seconds
+-- since the game was started, and that is what tells new lines from old ones: the game throws
+-- away the oldest quarter of a long log, so a place in the file means nothing later on.
+local function collectLogTrouble()
+  local newest = logSeconds
+  for line in readLog():gmatch("[^\r\n]+") do
+    local seconds = tonumber(line:match("^%s*(%d+%.%d+)|"))
+    if seconds and seconds > logSeconds then
+      newest = math.max(newest, seconds)
+      logTest = line:match(testMark .. "(.*)") or logTest
+      if isTrouble(line) and not isExpected(line) then table.insert(M.log, "[" .. logTest .. "] " .. line:sub(1, 300)) end
+    end
   end
-  return lines
+  logSeconds = newest
 end
 
 local function runTest(test)
   current = {name = test.name, checks = 0, failed = {}, notes = {}}
   M.running = test.name
   log("I", "test", testMark .. test.name)
+  table.clear(getUnstableCars())
   local clock = hptimer()
   local ok, err = xpcall(function() test.run(t) end, function(message) return tostring(message) end)
+  checkPhysics("the end of the test")
   if not ok then fail(tostring(err)) end
   pcall(t.releaseMouse)
   current.seconds = clock:stop() / 1000
   table.insert(M.results, current)
+  collectLogTrouble() -- after every test: a long run writes more than the log can hold
 end
 
 -- files: {path inside the user folder, filter = only the tests with this text in their name}.
 function M.start(files)
-  M.expected = {}
+  M.expected, M.log = {}, {}
   M.folder = files[1].path:match("^(.*/)tests/")
   extensions.core_jobsystem.create(holdMouse, 1)
   extensions.core_jobsystem.create(function(newJob)
     job = newJob
-    local _, logStart = readLog(nil)
+    collectLogTrouble()
+    table.clear(M.log) -- what was there before the run
     watchWidgets()
     for _, file in ipairs(files) do
       local path = file.path
@@ -433,7 +457,8 @@ function M.start(files)
       end
     end
     for name, original in pairs(originals) do im[name] = original end
-    M.log = findLogTrouble(logStart)
+    job.sleep(1.5) -- the game writes its log with a delay
+    collectLogTrouble()
     M.done = true
   end, 1)
 end

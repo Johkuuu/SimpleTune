@@ -5,7 +5,7 @@ local readGearbox = [[
   local ratios = {}
   for gear = 1, g.maxGearIndex or 0 do ratios[gear] = g.gearRatios and g.gearRatios[gear] end
   return {type = g.type, ratios = ratios, reverse = g.gearRatios and g.gearRatios[-1], min = g.minGearRatio, max = g.maxGearRatio,
-    gear = g.gearIndex, ratio = g.gearRatio, speed = electrics.values.wheelspeed}]]
+    gear = g.gearIndex, ratio = g.desiredGearRatio or g.gearRatio, speed = electrics.values.wheelspeed}]]
 
 local function getBox(t) return t.car(readGearbox) end
 
@@ -99,6 +99,11 @@ local function checkDrive(t, name, model, config, boxType)
       t.check(what .. ": it shifts up", #gears > 1)
       t.check(what .. ": it does not shift back down", downs == 0, table.concat(gears, " "))
       checkBox(t, what .. " while driving", case[2])
+      if case[2][2] == 0.62 then
+        t.wait(what .. ": it stops", function() return getBox(t).speed < 0.5 end, 20)
+        t.sleep(0.5)
+        t.check(what .. ": back in 1st gear (or reverse, on the brake) when it stops", math.abs(getBox(t).gear) <= 1, getBox(t).gear)
+      end
       restart(t)
     end
   end
@@ -139,7 +144,7 @@ return {
     local stock = getStock(t)
     t.near("the dragged ratio", simpleTune_tuner.getSettings().gear2, stock[2] * 1.4, 0.03)
     checkBox(t, "dragged", {[2] = simpleTune_tuner.getSettings().gear2 / stock[2]})
-    simpleTune_tuner.change({gear3 = stock[2] * 1.05})
+    simpleTune_tuner.change({gear2 = stock[2] * 0.9, gear3 = stock[2]})
     t.shot("gears wrong order")
     t.click("Stock##drivetrainSliders")
     t.sleep(0.3)

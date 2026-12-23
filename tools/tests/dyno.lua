@@ -1,0 +1,91 @@
+-- SimpleTune: the Dyno page and the curves behind it.
+
+local function getCurves(t)
+  local state = t.state()
+  return simpleTune_dyno.getNow(state), simpleTune_dyno.getUntuned(state), simpleTune_dyno.getOriginal(state)
+end
+
+-- The peaks of a curve are those the rest of the window shows.
+local function checkPeaks(t, what, curve, figures)
+  if not t.check(what .. ": a curve", curve) then return end
+  t.near(what .. ": peak power", curve.peakPower, figures.power, 0.005)
+  t.near(what .. ": peak torque", curve.peakTorque, figures.torque, 0.005)
+  t.check(what .. ": enough points", curve.count > 20 and curve.count < 130, curve.count)
+end
+
+local function checkNow(t, what)
+  checkPeaks(t, what, getCurves(t), t.state().result)
+end
+
+return {
+  {name = "Dyno: the curves follow the sliders", run = function(t)
+    t.spawn("covet", "turbo")
+    simpleTune_dyno.onDeserialized({}) -- nothing kept from an earlier run
+    t.rebuild("the same car again", function() core_vehicles.replaceVehicle("covet", {config = "vehicles/covet/turbo.pc"}) end)
+    t.tab("dyno")
+    local now, untuned, original = getCurves(t)
+    checkNow(t, "stock")
+    t.check("the car as it came is known", original)
+    t.near("stock equals untuned", now.peakPower, untuned.peakPower, 0.005)
+    t.tune({power = 1.5})
+    checkNow(t, "power at 150 %")
+    now, untuned = getCurves(t)
+    t.near("150 % against no tune", now.peakPower, untuned.peakPower * 1.5, 0.01)
+    t.frames(2)
+    t.click("Keep this curve")
+    t.near("the kept curve", simpleTune_dyno.getKept().peakPower, now.peakPower, 0.001)
+    t.tune({power = 2})
+    t.click("##simpleTuneDynoChart", 0.6)
+    t.shot("dyno kept curve")
+  end},
+  {name = "Dyno: before and after an engine swap", run = function(t)
+    local vehicleId = t.state().vehicleId
+    local _, _, original = getCurves(t)
+    t.tune(nil)
+    local engine
+    for _, one in ipairs(simpleTune_catalog.getEngines()) do
+      if not one.mod and not one.isDuplicate and one.fuel == "gasoline" and (one.powerKW or 0) > 250 and (not engine or one.id < engine.id) then engine = one end
+    end
+    t.rebuild("the swap", function() simpleTune_swapper.swap(vehicleId, engine) end)
+    local now, _, after = getCurves(t)
+    checkNow(t, "swapped")
+    t.check("still the same car as it came", after == original)
+    t.check("a stronger curve", now.peakPower > original.peakPower)
+    t.click("##simpleTuneSegmentCar as it came")
+    t.click("##simpleTuneDynoChart", 0.5)
+    t.shot("dyno swap")
+    t.rebuild("the own engine", function() simpleTune_swapper.restore(vehicleId) end)
+    t.near("the own curve again", getCurves(t).peakPower, original.peakPower, 0.01)
+    t.releaseMouse()
+    t.shot("dyno restored")
+  end},
+  {name = "Dyno: electric motors, another car and no engine", run = function(t)
+    t.spawn("vivace", "vivace_E")
+    t.tab("dyno")
+    local _, _, original = getCurves(t)
+    checkNow(t, "electric")
+    t.check("the kept curve is still there", simpleTune_dyno.getKept())
+    t.check("the car as it came is this one", original and original.name == t.state().info.displayName, original and original.name)
+    t.click("##simpleTuneDynoChart", 0.3)
+    t.shot("dyno electric")
+    t.spawn("tsfb", "unloaded")
+    t.tab("dyno")
+    t.check("no curve for a trailer", not getCurves(t))
+    t.shot("dyno trailer")
+  end},
+  {name = "A gauge pinned a second time stands before the window", run = function(t)
+    t.spawn("covet", "turbo")
+    t.tab("liveData")
+    local pins = simpleTune_ui_pinnedGauges
+    local key = "power"
+    if pins.isPinned(key) then pins.toggle(key) end
+    pins.toggle(key)
+    t.sleep(0.3)
+    pins.toggle(key)
+    t.sleep(0.3)
+    pins.toggle(key)
+    t.sleep(0.3)
+    t.shot("gauge pinned again")
+    pins.toggle(key)
+  end}
+}

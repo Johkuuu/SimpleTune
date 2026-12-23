@@ -67,14 +67,15 @@ function M.getStockInfo()
   if not isSupported then return nil end
   return {
     isElectric = true, motorCount = motors.getCount(),
-    power = stockPeaks.power, torque = stockPeaks.torque, nitrousPower = 0,
+    power = stockPeaks.power, torque = stockPeaks.torque, nitrousPower = 0, curve = stockPeaks.curve,
     driveline = drivelineInfo, rearPower = motors.getStockRear()
   }
 end
 
 function M.getResult()
   local peaks = motors.measure()
-  return {power = peaks.power, torque = peaks.torque, nitrousPower = 0, highestTorque = peaks.torque, maxRPM = peaks.highestRPM}
+  return {power = peaks.power, torque = peaks.torque, nitrousPower = 0, highestTorque = peaks.torque, maxRPM = peaks.highestRPM,
+    curve = peaks.curve}
 end
 
 return M

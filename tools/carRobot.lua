@@ -71,7 +71,7 @@ end
 
 -- The parts and tuning values of the car's config, as "path" -> part and "$name" -> value.
 function M.readConfig(t)
-  local config, out = core_vehicle_manager.getVehicleData(t.state().vehicleId).config, {}
+  local data, out = core_vehicle_manager.getVehicleData(t.state().vehicleId), {}
   local function walk(tree, path)
     for id, slot in pairs(type(tree) == "table" and tree or {}) do
       if type(slot) == "table" then
@@ -80,8 +80,9 @@ function M.readConfig(t)
       end
     end
   end
-  walk(config.partsTree and config.partsTree.children, "/")
-  for name, value in pairs(config.vars or {}) do out[name] = value end
+  walk(data.config.partsTree and data.config.partsTree.children, "/")
+  -- What the car really uses: a value that is left out of the config is the part's own.
+  for name, variable in pairs(data.vdata.variables or {}) do out[name] = variable.val end
   return out
 end
 
@@ -196,8 +197,8 @@ end
 -- Scrolls the page to its end and back, so that all of it is drawn once.
 function M.scrollThrough(t)
   local area = t.pageArea()
-  for _ = 1, 25 do t.wheel(area, -2) end
-  for _ = 1, 25 do t.wheel(area, 2) end
+  for _ = 1, 5 do t.wheel(area, -8) end
+  for _ = 1, 5 do t.wheel(area, 8) end
 end
 
 -- Everything the player can set with sliders, back to stock without the window.
@@ -206,6 +207,22 @@ function M.resetSliders()
   simpleTune_tireTuner.reset()
   simpleTune_chassisTuner.reset()
   simpleTune_bodyTuner.reset()
+end
+
+-- Every model of the game and of the player's mods with its default configuration: cars first, props last.
+function M.getModels()
+  local list = {}
+  for _, model in ipairs(core_vehicles.getModelList(true).models) do
+    local config = type(model.default_pc) == "string" and model.default_pc:gsub("%.pc$", "") or nil
+    if config then table.insert(list, {key = model.key, config = config, type = model.Type or "Prop"}) end
+  end
+  local order = {Car = 1, Truck = 2, ["Heavy Machinery"] = 3, Traffic = 4, Trailer = 5}
+  table.sort(list, function(a, b)
+    local first, second = order[a.type] or 9, order[b.type] or 9
+    if first ~= second then return first < second end
+    return a.key < b.key
+  end)
+  return list
 end
 
 -- A random number generator of its own, so that a run can be repeated with its seed.

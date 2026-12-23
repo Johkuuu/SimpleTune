@@ -160,23 +160,8 @@ local function testCar(t, model, config)
   t.closeWindow()
 end
 
-local function getModels()
-  local list = {}
-  for _, model in ipairs(core_vehicles.getModelList(true).models) do
-    local config = type(model.default_pc) == "string" and model.default_pc:gsub("%.pc$", "") or nil
-    if config then table.insert(list, {key = model.key, config = config, type = model.Type or "Prop"}) end
-  end
-  local order = {Car = 1, Truck = 2, ["Heavy Machinery"] = 3, Traffic = 4, Trailer = 5}
-  table.sort(list, function(a, b)
-    local first, second = order[a.type] or 9, order[b.type] or 9
-    if first ~= second then return first < second end
-    return a.key < b.key
-  end)
-  return list
-end
-
 local tests = {{name = "The parts index", run = function(t) t.loadCatalog() end}}
-for _, model in ipairs(getModels()) do
+for _, model in ipairs(robot.getModels()) do
   table.insert(tests, {name = model.type .. ": " .. model.key, run = function(t) testCar(t, model.key, model.config) end})
 end
 return tests

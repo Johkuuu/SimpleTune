@@ -9,14 +9,22 @@
 -- What counts is how hard a node is held in the direction it is held hardest. Springs around
 -- a node share the work, so many of them can be gentler than two that pull the same way: a
 -- sliding door on two beams side by side blew up although its springs were few and soft.
+--
+-- That rule alone was not enough for 4 of the game's 64 cars and trailers. Nodes that get lighter
+-- together also shake each other, so no node ever loses more than half of its weight.
 
 local M = {}
 
 local usualShare = 0.5 -- half of the nodes are held less hard for their weight
+local lightestShare = 0.5
 local maxStiffness = 1e12 -- N/m
+local boundedBeam = 2     -- the game's number for a beam with bump stops
 
-local springKeys = {"beamSpring", "beamLimitSpring", "springExpansion"}
-local dampKeys = {"beamDamp", "beamLimitDamp", "beamDampRebound", "beamDampFast", "beamDampReboundFast", "beamLimitDampRebound", "dampExpansion"}
+local springKeys = {"beamSpring", "springExpansion"}
+local dampKeys = {"beamDamp", "beamDampRebound", "beamDampFast", "beamDampReboundFast", "dampExpansion"}
+-- The bump stops push on top of the beam itself.
+local limitSpringKeys = {"beamLimitSpring"}
+local limitDampKeys = {"beamLimitDamp", "beamLimitDampRebound"}
 
 -- Rigid links have no real stiffness value. Their nodes can't lose any weight.
 local function getLargest(beam, keys)
@@ -62,6 +70,9 @@ local function readLoads(nodes)
     local first, second = v.data.nodes[beam.id1], v.data.nodes[beam.id2]
     if first and second and (isBody[beam.id1] or isBody[beam.id2]) then
       local spring, damp = getLargest(beam, springKeys), getLargest(beam, dampKeys)
+      if beam.beamType == boundedBeam then
+        spring, damp = spring + getLargest(beam, limitSpringKeys), damp + getLargest(beam, limitDampKeys)
+      end
       local x, y, z = first.pos.x - second.pos.x, first.pos.y - second.pos.y, first.pos.z - second.pos.z
       local length = math.sqrt(x * x + y * y + z * z)
       if spring == math.huge or damp == math.huge or length < 1e-6 then
@@ -97,7 +108,7 @@ function M.setMinMasses(nodes)
   for _, node in ipairs(nodes) do
     local forSpring = usualSpring > 0 and (springs[node.id] or 0) / usualSpring or node.mass
     local forDamp = usualDamp > 0 and (damps[node.id] or 0) / usualDamp or node.mass
-    node.minMass = math.min(math.max(forSpring, forDamp), node.mass)
+    node.minMass = math.min(math.max(forSpring, forDamp, node.mass * lightestShare), node.mass)
   end
 end
 

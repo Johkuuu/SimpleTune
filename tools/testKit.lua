@@ -61,6 +61,13 @@ local function getUnstableCars()
   return ok and shared.instabilityLog or {}
 end
 
+-- For a test that makes the physics blow up on purpose. Returns how often they did since the last check.
+function t.takeUnstable()
+  local count = #getUnstableCars()
+  table.clear(getUnstableCars())
+  return count
+end
+
 local function checkPhysics(what)
   local cars = getUnstableCars()
   if #cars == 0 then return end

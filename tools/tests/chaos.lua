@@ -104,6 +104,22 @@ return {
     for _, page in ipairs(robot.pages) do t.tab(page) end
     t.near("the second does not mind that the first is gone", getPower(), 1.3)
   end},
+  {name = "Chaos: the physics blow up", run = function(t)
+    t.spawn("covet", "turbo")
+    t.sleep(2)
+    local vehicleId, stock = t.state().vehicleId, robot.readCar(t)
+    t.expectLog("became unstable")
+    simpleTune_bodyTuner.change({weight = 1.1, balance = 0.01})
+    t.sleep(0.5)
+    t.car([[for _, node in pairs(v.data.nodes) do if not node.wheelID then obj:setNodeMass(node.cid, node.nodeWeight * 0.05) end end]])
+    t.wait("trouble", function() return (simpleTune_bodyTuner.getSettings().weight or 1) == 1 end, 10)
+    t.sleep(4)
+    local count = t.takeUnstable()
+    t.check("the physics did blow up, but only once", count == 1, count)
+    t.check("the game has kept the car", t.state().vehicleId == vehicleId and getPlayerVehicle(0) ~= nil)
+    t.equal("the balance is back too", simpleTune_bodyTuner.getSettings().balance or 0, 0)
+    robot.compareCars(t, "the car is stock again", stock, robot.readCar(t))
+  end},
   {name = "Chaos: the car goes away", run = function(t)
     t.loadCatalog()
     core_vehicles.removeAllExceptCurrent()

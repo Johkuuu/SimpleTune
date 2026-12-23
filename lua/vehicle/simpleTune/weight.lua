@@ -7,7 +7,7 @@ local bodyNodes = require("simpleTune/bodyNodes")
 local nodeLoads = require("simpleTune/nodeLoads")
 
 local minFactor, maxFactor = 0.3, 3 -- limits for moving weight, for a single node
-local lightestScale = 0.3       -- no node loses more than 70 %
+local lightestScale = 0.1       -- every node is at its limit by then, see nodeLoads.lua
 local heaviestScale = 4
 local steepestSlope = 3         -- per meter
 local searchSteps = 20

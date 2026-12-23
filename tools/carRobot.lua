@@ -211,12 +211,17 @@ function M.resetSliders()
   simpleTune_bodyTuner.reset()
 end
 
+-- The game itself (0.41) stops this trailer with a Lua error as soon as it appears, also without SimpleTune.
+local brokenModels = {frameless_dump = true}
+
 -- Every model of the game and of the player's mods with its default configuration: cars first, props last.
 function M.getModels()
   local list = {}
   for _, model in ipairs(core_vehicles.getModelList(true).models) do
     local config = type(model.default_pc) == "string" and model.default_pc:gsub("%.pc$", "") or nil
-    if config then table.insert(list, {key = model.key, config = config, type = model.Type or "Prop"}) end
+    -- The player can have configurations of a car whose mod is switched off.
+    local hasFiles = config and #FS:findFiles("/vehicles/" .. model.key .. "/", "*.jbeam", -1, true, false) > 0
+    if hasFiles and not brokenModels[model.key] then table.insert(list, {key = model.key, config = config, type = model.Type or "Prop"}) end
   end
   local order = {Car = 1, Truck = 2, ["Heavy Machinery"] = 3, Traffic = 4, Trailer = 5}
   table.sort(list, function(a, b)

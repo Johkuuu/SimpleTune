@@ -36,6 +36,8 @@ Two Lua worlds that share nothing but messages:
     (the last three via `liveTuner.lua`): slider settings, sent to the car. The gears' own
     ratios are the settings `gear1`, `gear2`... (`gearRatios.lua`), those of the Launch & Boost
     page are in `launchSettings.lua`.
+  - `simpleTune/physicsGuard.lua`: puts the body weight back to stock if the game finds the car's
+    physics unstable. How light a node may get is worked out in `lua/vehicle/simpleTune/nodeLoads.lua`.
   - `simpleTune/vehicleConfig.lua`: the mod's entry in a car's config (`simpleTune` key).
   - `simpleTune/builds.lua`, `setups.lua`, `setupCheck.lua`: saved builds in
     `/settings/simpleTune/setups.json`.

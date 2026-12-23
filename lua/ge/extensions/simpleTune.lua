@@ -4,7 +4,8 @@
 
 local M = {}
 
-M.dependencies = {"simpleTune_bridge", "simpleTune_swapper", "simpleTune_parts", "simpleTune_tuner", "simpleTune_ui_mainWindow"}
+M.dependencies = {"simpleTune_bridge", "simpleTune_swapper", "simpleTune_parts", "simpleTune_tuner", "simpleTune_physicsGuard",
+  "simpleTune_ui_mainWindow"}
 
 local logTag = "simpleTune"
 local version = "1.2.0"

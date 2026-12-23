@@ -30,6 +30,11 @@ end
 local function testCar(t, model, config)
   t.spawn(model, config)
   t.sleep(1.5)
+  local ranges = simpleTune_bodyTuner.getRanges()
+  if ranges and ranges.weight then
+    local balance = ranges.balance or {}
+    t.note(string.format("weight from %.2f, balance %s to %s", ranges.weight.min, tostring(balance.min), tostring(balance.max)))
+  end
   for _, ends in ipairs({{"stock", "max"}, {"stock", "min"}, {"max", "max"}, {"max", "min"}, {"min", "stock"}}) do
     tryLimits(t, ends[1], ends[2])
   end

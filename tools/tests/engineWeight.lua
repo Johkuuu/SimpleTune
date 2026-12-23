@@ -1,4 +1,4 @@
--- SimpleTune: the weight of a swapped engine. Takes about 5 minutes, as cars are driven with
+-- SimpleTune: the weight of a swapped engine. Takes about 8 minutes, as cars are driven with
 -- much lighter and much heavier engines than their own. Needs a dry road.
 
 -- The whole car without its fuel, which weighs more or less with another engine, and the

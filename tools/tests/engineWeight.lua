@@ -66,7 +66,7 @@ end
 -- Throws the car about 80 cm into the air and lets it land. A heavier engine may do more
 -- damage, but nothing may tear itself apart.
 local function jump(t, what)
-  t.car('obj:applyClusterVelocityScaleAdd(obj:getRefNodeId(), 1, 0, 0, 4)')
+  t.car('obj:applyClusterVelocityScaleAdd(v.data.refNodes[0].ref, 1, 0, 0, 4)')
   t.sleep(4)
   local car = getCar(t)
   t.note(string.format("%s, after a jump: broken beams %d, stretch %.2f %%, height %.3f, damage %.0f", what, car.broken, car.stretch * 100, car.height, car.damage))

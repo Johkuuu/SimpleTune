@@ -1,6 +1,7 @@
 # SimpleTune: where and how the test game is shown.
-# Responsibility: keep the test game silent and on the second monitor, change its window form and
-# size, and put the player's own display, graphics and volume settings back after testing.
+# Responsibility: keep the test game minimized, show it on the second monitor for as long as a picture
+# or a new window size takes, and put the player's own display, graphics and volume settings back after
+# testing. A minimized game runs and draws as usual, only its HTML user interface stands still.
 # Loaded by game.ps1 (keep the two files in the same folder). Developer tool, never packed.
 
 Add-Type -AssemblyName System.Drawing
@@ -13,6 +14,9 @@ if (-not ("SimpleTuneDev.Window" -as [type])) {
 [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int cx, int cy, uint flags);
 [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr target, uint flags);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
+[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr window, int command);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 public struct RECT { public int Left, Top, Right, Bottom; }
 public struct POINT { public int X, Y; }
 "@
@@ -40,6 +44,44 @@ function Get-GameWindow {
   $game = Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
   if ($game) { return $game.MainWindowHandle }
   return [IntPtr]::Zero
+}
+
+function Set-Minimized([IntPtr]$window) {
+  # 6 hands the focus to the window used before the game, 7 leaves the focus where it is.
+  $command = if ([SimpleTuneDev.Window]::GetForegroundWindow() -eq $window) { 6 } else { 7 }
+  [SimpleTuneDev.Window]::ShowWindowAsync($window, $command) | Out-Null
+  for ($try = 0; $try -lt 40 -and -not [SimpleTuneDev.Window]::IsIconic($window); $try++) { Start-Sleep -Milliseconds 50 }
+}
+
+function Show-BehindOthers([IntPtr]$window) {
+  $showWithoutFocus = 4
+  $bottom = [IntPtr]1
+  $noMoveNoSizeNoActivate = 0x0002 -bor 0x0001 -bor 0x0010
+  [SimpleTuneDev.Window]::ShowWindowAsync($window, $showWithoutFocus) | Out-Null
+  for ($try = 0; $try -lt 40 -and [SimpleTuneDev.Window]::IsIconic($window); $try++) { Start-Sleep -Milliseconds 25 }
+  [SimpleTuneDev.Window]::SetWindowPos($window, $bottom, 0, 0, 0, 0, $noMoveNoSizeNoActivate) | Out-Null
+  Start-Sleep -Milliseconds 50
+}
+
+# Shows the minimized game behind the other windows, without focus. Returns true if it was minimized:
+# give that to Hide-Game when done, in a "finally".
+function Show-Game {
+  $window = Get-GameWindow
+  if ($window -eq [IntPtr]::Zero) { throw "The game window was not found." }
+  if (-not [SimpleTuneDev.Window]::IsIconic($window)) { return $false }
+  Show-BehindOthers $window
+  # The first time after its start the game takes the focus. Minimizing gives it back, and the second
+  # time the game leaves it alone.
+  if ([SimpleTuneDev.Window]::GetForegroundWindow() -eq $window) {
+    Set-Minimized $window
+    Show-BehindOthers $window
+  }
+  Start-Sleep -Milliseconds 400 # a few frames, so that a picture is not an old or empty one
+  return $true
+}
+
+function Hide-Game([bool]$wasMinimized) {
+  if ($wasMinimized) { Set-Minimized (Get-GameWindow) }
 }
 
 function Test-OnTestScreen([IntPtr]$window) {
@@ -83,7 +125,7 @@ function Set-DisplayLines([string[]]$displayLines) {
   Write-Text $settingsFile $text
 }
 
-# Before the game starts: remembers the player's settings and makes the game open muted, in a
+# Before the game starts: remembers the player's settings and makes the game open muted, with its
 # window on the second monitor. Settings left over from a test that was cut short are kept, not overwritten.
 function Set-TestDisplay([int]$width, [int]$height) {
   $screen = Get-TestScreen
@@ -146,35 +188,42 @@ function Set-GameDisplay([string]$mode, [int]$width, [int]$height) {
     throw "A $width x $height window does not fit on the second monitor."
   }
   $driver = $screen.DeviceName.Replace("\", "/")
-  Invoke-Lua "core_settings_graphic.load({GraphicDisplayDriver = '$driver', GraphicDisplayModes = '$mode', GraphicDisplayResolutions = '$width $height'})" | Out-Null
-  Start-Sleep -Milliseconds 1500
-  $window = Get-GameWindow
-  if ($mode -eq "Window") {
-    Move-ToTestScreen $window $width $height
-    Start-Sleep -Milliseconds 700
-  }
-  if (-not (Test-OnTestScreen $window)) {
-    if ($mode -eq "Window") { throw "The game window did not stay on the second monitor." }
-    Set-GameDisplay "Window" 1600 900
-    throw "$mode did not open on the second monitor, so the game went back to a window."
-  }
+  $wasMinimized = Show-Game
+  try {
+    Invoke-Lua "core_settings_graphic.load({GraphicDisplayDriver = '$driver', GraphicDisplayModes = '$mode', GraphicDisplayResolutions = '$width $height'})" | Out-Null
+    Start-Sleep -Milliseconds 1500
+    $window = Get-GameWindow
+    if ($mode -eq "Window") {
+      Move-ToTestScreen $window $width $height
+      Start-Sleep -Milliseconds 700
+    }
+    if (-not (Test-OnTestScreen $window)) {
+      if ($mode -eq "Window") { throw "The game window did not stay on the second monitor." }
+      Set-GameDisplay "Window" 1600 900
+      throw "$mode did not open on the second monitor, so the game went back to a window."
+    }
+  } finally { Hide-Game $wasMinimized }
 }
 
 function Get-DisplayText {
-  $rect = New-Object SimpleTuneDev.Window+RECT
-  [SimpleTuneDev.Window]::GetClientRect((Get-GameWindow), [ref]$rect) | Out-Null
-  $state = Invoke-Lua "return settings.getValue('GraphicDisplayModes') .. ', quality ' .. settings.getValue('GraphicOverallQuality')"
-  return "$($rect.Right)x$($rect.Bottom), $state"
+  # The size the game draws in: Windows gives none for a minimized window.
+  return Invoke-Lua @"
+local size = ui_imgui.GetIO().DisplaySize
+return string.format('%dx%d, %s, quality %s', size.x, size.y, settings.getValue('GraphicDisplayModes'), settings.getValue('GraphicOverallQuality'))
+"@
 }
 
 # Asks Windows for a picture of the game's window, the SimpleTune window included. It works while
-# other windows cover the game, and changes neither the focus nor the order of the windows.
+# other windows cover the game, and does not change the focus. A minimized game is shown for a moment.
 function Save-WindowShot {
-  $window = Get-GameWindow
-  if ($window -eq [IntPtr]::Zero) { throw "The game window was not found." }
+  $wasMinimized = Show-Game
+  try { return Save-ShownWindow (Get-GameWindow) } finally { Hide-Game $wasMinimized }
+}
+
+function Save-ShownWindow([IntPtr]$window) {
   $rect = New-Object SimpleTuneDev.Window+RECT
   [SimpleTuneDev.Window]::GetClientRect($window, [ref]$rect) | Out-Null
-  if ($rect.Right -le 0 -or $rect.Bottom -le 0) { throw "The game window is minimized." }
+  if ($rect.Right -le 0 -or $rect.Bottom -le 0) { throw "The game window has no picture area." }
   $bitmap = New-Object System.Drawing.Bitmap $rect.Right, $rect.Bottom
   $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
   $target = $graphics.GetHdc()

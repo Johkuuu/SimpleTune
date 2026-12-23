@@ -110,6 +110,9 @@ Two Lua worlds that share nothing but messages:
 Tests can click and drag widgets by their label (`t.click`, `t.drag`). By hand in the game,
 Ctrl+L reloads GE Lua and Ctrl+R the car; the log is `<user folder>/beamng.log`.
 
+Tests run without snow: `start` switches the mod Snow Anywhere off and `stop` puts the player's
+setting back. Test a new feature once with `snow on`, to see that the two mods get along.
+
 The test game always runs muted and on the second monitor: the first one is in use while
 tests run. Start it only with `game.ps1 start`, never by hand, and always end with `stop`,
 also after a crash, because `stop` puts the player's display, graphics and volume settings back.

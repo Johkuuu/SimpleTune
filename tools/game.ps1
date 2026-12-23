@@ -34,6 +34,8 @@
 #   views            every window form, several window sizes and quality presets in turn, a "shot" of each
 #                    and all of them on one sheet
 #   gameshot         the game's own screenshot (no ImGui windows, works while the game is covered)
+#   snow <on|off>    the mod Snow Anywhere, if the player has it. "start" switches it off, "stop" puts the
+#                    player's own setting back. Test with snow once per feature, to see that both mods get along
 #   tab <id>         open the SimpleTune window on the page with this tab id ("close" closes it)
 #   tools            list every tool the game offers
 #   call <tool> [json]   call any tool with JSON arguments
@@ -337,6 +339,11 @@ return jsonEncode({
     if (-not (Wait-Lua $inLevel 180)) { throw "Level $name did not load within 180 seconds." }
     Invoke-Tool "set_ui_state" @{ route = "play" } | Out-Null # leaves the main menu, which would hide the SimpleTune window
     Write-Host "Freeroam on $name."
+  }
+  "snow" {
+    if ($Argument -notin "on", "off") { throw "Say snow on or snow off." }
+    $isOn = ($Argument -eq "on").ToString().ToLower()
+    Invoke-Lua "if not snowWeather_core then return 'Snow Anywhere is not installed.' end snowWeather_core.setModEnabled($isOn) return 'Snow $Argument'"
   }
   "tab" {
     if ($Argument -eq "close") {

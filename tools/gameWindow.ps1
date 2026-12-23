@@ -25,6 +25,7 @@ $enginePrefsFile = Join-Path $userFolder "settings\game-settings.json"
 $modFolder = Join-Path $userFolder "mods\unpacked\simple_tune"
 $modSettings = Join-Path $userFolder "settings\simpleTune" # the player's saved builds, units and pinned gauges
 $testSettings = Join-Path $userFolder "st_dev\lastTest" # what the last test made of them
+$snowSettings = Join-Path $userFolder "settings\snowWeather.json" # of the mod Snow Anywhere, if the player has it
 $savedFolder = Join-Path $userFolder "st_dev\playerDisplay" # exists only while the test settings are in use
 # Every setting that a test session, a window form or a quality preset changes. One line each in settings.json.
 $displaySetting = '^\s*"(Graphic\w*|PostFX\w*|WindowPlacement|AudioMasterVol|enableMcp|fpsLimitBackgroundEnabled|SkipGenerateLicencePlate|vehicleShadowEnabled|lastSplitCastersEnabled)"\s*:'
@@ -95,6 +96,11 @@ function Set-TestDisplay([int]$width, [int]$height) {
   $savedMod = Join-Path $savedFolder "simpleTune"
   if (Test-Path $savedMod) { Remove-Item $savedMod -Recurse }
   if (Test-Path $modSettings) { Copy-Item $modSettings $savedMod -Recurse }
+  # Tests run on dry roads: the snow mod starts switched off. "game.ps1 snow on" is for the one check with it.
+  if (Test-Path $snowSettings) {
+    Copy-Item $snowSettings $savedFolder -Force
+    Write-Text $snowSettings ([System.IO.File]::ReadAllText($snowSettings) -replace '"modEnabled":\s*true', '"modEnabled":false')
+  }
   $driver = $screen.DeviceName.Replace("\", "/")
   $left = $screen.WorkingArea.X + 40
   $top = $screen.WorkingArea.Y + 20
@@ -125,8 +131,10 @@ function Restore-PlayerDisplay {
     if (Test-Path $modSettings) { Move-Item $modSettings $testSettings }
     Copy-Item $savedMod $modSettings -Recurse
   }
+  $savedSnow = Join-Path $savedFolder "snowWeather.json"
+  if (Test-Path $savedSnow) { Copy-Item $savedSnow $snowSettings -Force }
   Remove-Item $savedFolder -Recurse
-  Write-Host "Your own display, graphics, volume and SimpleTune settings are back."
+  Write-Host "Your own display, graphics, volume, snow and SimpleTune settings are back."
 }
 
 # mode: Window, Borderless or Fullscreen. A size is used for a window only.

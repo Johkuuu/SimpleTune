@@ -1,4 +1,4 @@
--- SimpleTune: the gearbox swap. "gearbox" takes about 6 minutes, as every type of gearbox is
+-- SimpleTune: the gearbox swap. Takes about 10 minutes, as every type of gearbox is
 -- driven in cars that came with every other type. Needs a dry road.
 
 local donors = {
@@ -184,19 +184,18 @@ return {
   {name = "Gearbox: one of the car's own takes its place", run = function(t)
     t.spawn("covet", "turbo")
     swap(t, "common", "etk_transmission_8A")
+    local box, other
     for _, slot in ipairs(simpleTune_drivetrain.getShownSlots()) do
-      if slot.category == "gearbox" then
-        for _, option in ipairs(slot.options) do
-          if option.part:find("4M") then
-            t.rebuild("the car's 4-speed", function() simpleTune_drivetrain.fit(slot, option) end)
-            t.equal("the 4-speed is in", #getCar(t).ratios, 4)
-            t.check("no swap", t.state().info.gearboxSwap == nil)
-            return
-          end
-        end
-      end
+      if slot.category == "gearbox" then box = slot end
     end
-    t.check("a 4-speed to choose", false)
+    for _, option in ipairs(box and box.options or {}) do
+      if option.part ~= box.chosen and option.part ~= "" then other = other or option end
+    end
+    if not t.check("another gearbox of the car", other) then return end
+    t.note("fitted: " .. other.part)
+    t.rebuild("the car's other gearbox", function() simpleTune_drivetrain.fit(box, other) end)
+    t.check("no swap any more", t.state().info.gearboxSwap == nil)
+    checkBox(t, "the car's other gearbox", simpleTune_catalog.findGearbox("covet", other.part))
   end},
   {name = "Gearbox: one that does not exist", run = function(t)
     t.spawn("covet", "turbo")
@@ -215,5 +214,19 @@ return {
   checkCar("etk800", "844_250_A", 10),
   checkCar("vivace", "vivace_S_270_DCT", 10),
   checkCar("sunburst2", "base_CVT", 8),
-  checkCar("us_semi", "tc83_longhaul", 3)
+  checkCar("us_semi", "tc83_longhaul", 3),
+  {name = "Gearbox: from a car of a very different size", run = function(t)
+    local cases = {
+      {"covet", "turbo", "us_semi", "us_semi_transmission_5A", 4}, {"covet", "turbo", "citybus", "citybus_transmission_6A", 4},
+      {"covet", "turbo", "atv", "atv_transmission", 4}, {"us_semi", "tc83_longhaul", "atv", "atv_transmission", 1.5},
+      {"us_semi", "tc83_longhaul", "covet", "covet_transmission_4A", 1.5}, {"etk800", "844_250_A", "utv", "utv_transmission_cvt", 4}
+    }
+    for _, pair in ipairs(cases) do
+      t.spawn(pair[1], pair[2])
+      local _, gearbox = swap(t, pair[3], pair[4])
+      local what = pair[1] .. " with " .. pair[4]
+      checkBox(t, what, gearbox)
+      checkDrive(t, what, 8, pair[5])
+    end
+  end}
 }

@@ -41,7 +41,8 @@ Two Lua worlds that share nothing but messages:
   - `extensions/simpleTuneVlua.lua`: entry point, loaded by the bridge.
   - `simpleTune/*.lua`: one module per effect (torque curve, rev limiter, boost,
     exhaust, tires, chassis, body...). `dynoCurve.lua` picks the points of the torque curve that
-    are sent with the peaks.
+    are sent with the peaks, `dynoRun.lua` notes the real torque at full throttle (sent with the
+    live data).
 - `lua/ge/extensions/core/input/actions/simple_tune.json` and
   `settings/inputmaps/keyboard_simple_tune.json`: the F4 and Esc actions and their default
   keys. Esc has its own action map, active only while the window is on show (`ui/closeKey.lua`).

@@ -115,7 +115,7 @@ end
 local function getChartHeight(rows)
   local scale = theme.scale()
   local rowHeight = im.GetTextLineHeight() + 12 * scale
-  local below = im.GetTextLineHeight() + 49 * scale + rows * rowHeight
+  local below = im.GetTextLineHeight() + 28 * scale + rows * rowHeight
   return math.max(math.min(im.GetContentRegionAvail().y - below, highestChart * scale), lowestChart * scale)
 end
 

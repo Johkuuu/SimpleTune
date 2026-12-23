@@ -6,9 +6,10 @@ local robot = simpleTuneTest.include("carRobot.lua")
 
 local maxOptions = 4
 
-local function findSlot()
+-- path: nil for the first one. A transfer case can bring slots of the same kind with it.
+local function findSlot(path)
   for _, slot in ipairs(simpleTune_drivetrain.getShownSlots() or {}) do
-    if slot.category == "transferCase" and #slot.options > 1 then return slot end
+    if slot.category == "transferCase" and #slot.options > 1 and (not path or slot.path == path) then return slot end
   end
 end
 
@@ -39,9 +40,9 @@ local function fit(t, slot, part)
 end
 
 -- Returns how many parts the axles have with this transfer case, nil if there is no choice any more.
-local function tryPart(t, part)
-  fit(t, findSlot(), part)
-  local slot = findSlot()
+local function tryPart(t, path, part)
+  fit(t, findSlot(path), part)
+  local slot = findSlot(path)
   t.equal(part .. ": is in the car", slot and slot.chosen, part)
   return slot and countFitted(readAxles())
 end
@@ -55,14 +56,14 @@ local function testCar(t, model, config)
   for _, option in ipairs(slot.options) do
     if option.part ~= own and option.part ~= "" and tried < maxOptions then
       tried = tried + 1
-      local first = tryPart(t, option.part)
-      local back = first and tryPart(t, own)
+      local first = tryPart(t, slot.path, option.part)
+      local back = first and tryPart(t, slot.path, own)
       t.equal(option.part .. " and back: as many axle parts as before", back, stock)
       if not back then return end
       if first ~= stock then
         different = different + 1
-        t.equal(option.part .. " once more: as many axle parts as the first time", tryPart(t, option.part), first)
-        tryPart(t, own)
+        t.equal(option.part .. " once more: as many axle parts as the first time", tryPart(t, slot.path, option.part), first)
+        tryPart(t, slot.path, own)
       end
     end
   end

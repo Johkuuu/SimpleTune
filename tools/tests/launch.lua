@@ -41,7 +41,7 @@ end
 local ways = {
   {"throttle, then brake", first = {throttle = 1}, wait = 0.15, held = {throttle = 1, brake = 1}},
   {"brake, then throttle", first = {brake = 1}, wait = 0.3, held = {throttle = 1, brake = 1}},
-  {"handbrake", before = {throttle = 0.6}, first = {parkingbrake = 1}, wait = 1, held = {throttle = 1, parkingbrake = 1}}
+  {"handbrake", before = {throttle = 0.6, parkingbrake = 1}, first = {parkingbrake = 1}, wait = 1, held = {throttle = 1, parkingbrake = 1}}
 }
 
 -- reach: the share of the launch revs that must be reached; below 1 for a torque converter.
@@ -102,6 +102,8 @@ return {
     t.tune(nil)
     t.check("Stock on Quick Tune leaves the page alone", simpleTune_tuner.getSettings().launch and simpleTune_tuner.getSettings().boostGear1)
     t.tab("launch")
+    t.scroll("Launch control", -20)
+    t.shot("launch scrolled down")
     t.click("Stock##launch")
     t.sleep(0.3)
     settings = simpleTune_tuner.getSettings()

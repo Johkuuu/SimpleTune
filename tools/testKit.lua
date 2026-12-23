@@ -236,6 +236,13 @@ function t.drag(label, from, to)
   press(false)
 end
 
+-- Turns the mouse wheel over a widget: below 0 is down the page.
+function t.scroll(label, notches)
+  moveTo(t.find(label), 0.5)
+  im.ImGuiIO_AddMouseWheelEvent(im.GetIO(), 0, notches)
+  t.frames(10)
+end
+
 -- Takes the mouse off every widget.
 function t.releaseMouse()
   mouse = nil

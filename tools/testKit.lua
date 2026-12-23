@@ -141,10 +141,12 @@ function t.car(code)
   return reply.value
 end
 
--- Drives forward at full throttle and brakes again. The car shifts by itself.
+-- Drives forward at full throttle and brakes again. The car shifts by itself, and traction
+-- control is off where the car has a drive mode for that.
 function t.drive(seconds)
   t.car([[input.event("parkingbrake", 0, 2)
     pcall(controller.mainController.setGearboxMode, "arcade")
+    pcall(function() controller.getController("driveModes").setDriveMode("off") end)
     input.event("throttle", 1, 2)]])
   t.sleep(seconds)
   t.car([[input.event("throttle", 0, 2) input.event("brake", 1, 2)]])

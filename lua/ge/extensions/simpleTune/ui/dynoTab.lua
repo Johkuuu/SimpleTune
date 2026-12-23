@@ -17,7 +17,7 @@ M.group = "engine" -- the menu category, see tabGroups.lua
 M.order = 32
 M.needsLive = true -- reads state.live (see mainWindow.lua), and the run comes with it (dyno.lua)
 
-local lowestChart, highestChart = 190, 460 -- at the normal UI scale
+local lowestChart, highestChart = 155, 460 -- at the normal UI scale
 local keepLabel = "Keep curve"
 
 -- What a curve can be compared with. get(state) returns the curve, or nil if there is none.
@@ -111,10 +111,11 @@ local function drawPeaks(now, before)
   im.EndTable()
 end
 
--- The chart takes what the page has left above the table.
-local function getChartHeight()
+-- The chart takes what the page has left above the table. rows: those of the table.
+local function getChartHeight(rows)
   local scale = theme.scale()
-  local below = im.GetTextLineHeight() * 4 + 85 * scale
+  local rowHeight = im.GetTextLineHeight() + 12 * scale
+  local below = im.GetTextLineHeight() + 49 * scale + rows * rowHeight
   return math.max(math.min(im.GetContentRegionAvail().y - below, highestChart * scale), lowestChart * scale)
 end
 
@@ -134,7 +135,7 @@ function M.draw(state)
   drawChoices(state, choice)
   warnings.drawBroken(state)
   local rpm = widgets.finite(state.live and state.live.rpm)
-  dynoChart.draw(now, before, simpleTune_dyno.getRun(state), rpm, getChartHeight(), texts.chart)
+  dynoChart.draw(now, before, simpleTune_dyno.getRun(state), rpm, getChartHeight(#getPeaks(now, before)), texts.chart)
   drawPeaks(now, before)
 end
 

@@ -60,8 +60,9 @@ local function toggle()
   setOpen(not windowOpen[0])
 end
 
+-- Esc closes a list that is open first, and the window only after that.
 local function close()
-  if isOnShow() then setOpen(false) end
+  if isOnShow() and not widgets.closeList() then setOpen(false) end
 end
 
 local function drawTab(tab, state)

@@ -62,8 +62,8 @@ M.draw = swapPage.new({
     columns = {{"Engine", 2.9}, {"From", 2.5}, {"Power", 1}, {"Torque", 1.1}, {"Weight", 1}, {"Fuel", 1.3}}
   },
   texts = texts,
-  note = "Power is the bare engine's, without turbo, supercharger or upgrades. Fitted with its "
-    .. "intake and exhaust it makes a little less. Swapping rebuilds the car on the spot.",
+  note = "Power is the bare engine's, without turbo, supercharger or upgrades. With its intake "
+    .. "and exhaust it can make a little less or more. Swapping rebuilds the car on the spot.",
   getEntries = function() return simpleTune_catalog.getEngines() end,
   find = function(folder, part) return simpleTune_catalog.findEngine(folder, part) end,
   swap = function(vehicleId, engine) simpleTune_swapper.swap(vehicleId, engine) end,

@@ -1,5 +1,6 @@
 -- SimpleTune: small things of the window that went wrong once: numbers typed into sliders, a click
--- on Delete that was forgotten, why Load is grey, and the window at the end of the screen.
+-- on Delete that was forgotten, why Load is grey, Esc with an open list, and the window at the
+-- end of the screen.
 -- About 2 minutes. The player's own saved builds stay as they are.
 
 local im = ui_imgui
@@ -121,6 +122,31 @@ return {
       t.shot("edges grey load")
     end)
     removeBuilds()
+  end},
+  {name = "UI edges: Esc closes an open list first, then the window", run = function(t)
+    t.spawn("covet", "15zxi_M")
+    t.tab("tires")
+    local function isAnyListOpen()
+      for _, item in ipairs(t.items("Selectable1")) do
+        if item.combo then return true end
+      end
+      return false
+    end
+    local function pressEsc()
+      extensions.hook("onSimpleTuneClose")
+      t.frames(3)
+    end
+    local label = t.items("BeginCombo")[1].label
+    t.click(label)
+    t.check("the list opens", isAnyListOpen(), label)
+    pressEsc()
+    t.check("Esc closes the list", not isAnyListOpen())
+    t.check("and leaves the window open", simpleTune_ui_mainWindow.onSerialize().open)
+    t.click(label)
+    t.check("the list opens again", isAnyListOpen())
+    pressEsc()
+    pressEsc()
+    t.check("the second Esc closes the window", not simpleTune_ui_mainWindow.onSerialize().open)
   end},
   {name = "UI edges: the window stops growing at the end of the screen", run = function(t)
     t.tab("quickTune")

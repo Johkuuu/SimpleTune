@@ -53,7 +53,17 @@ local function getLoadHint(build, hasEngine)
     return "Saved with another electric car: only the tune is used. This car keeps its motors and parts."
   end
   if simpleTune_builds.isForCurrentModel(build) then return "Fits the engine, all parts and the tune. Rebuilds the car on the spot." end
-  return "Saved with another car: swaps in the engine with its parts and tune.\nDrivetrain, tires, suspension, steering, weight, aero, radiator and nitrous stay as they are. Rebuilds the car on the spot."
+  return "Saved with another car: swaps in the engine with its parts, kits and tune, and a gearbox that was swapped.\nEverything else stays as it is: drivetrain, tires, suspension, steering, weight, aero, radiator and nitrous. Rebuilds the car on the spot."
+end
+
+-- A swap of the car that didn't work, whether a build brought it or not.
+local function drawFailedSwaps(info)
+  if info.swap and not info.swap.applied then
+    widgets.errorText("The swapped engine could not be fitted, so the car has its own one. The Engine Swap page says why.")
+  end
+  if info.gearboxSwap and not info.gearboxSwap.applied then
+    widgets.errorText("The swapped gearbox could not be fitted, so the car has its own one. The Gearbox Swap page says why.")
+  end
 end
 
 -- hasEngine: false for a car without any engine or motor, for example because a build left it out
@@ -106,6 +116,7 @@ function M.draw(state)
   if blockReason then widgets.mutedText(blockReason) end
   local settings = info and not blockReason and simpleTune_tuner.getSettings() or nil
   drawSave(state, settings)
+  if info then drawFailedSwaps(info) end
   buildSharing.drawPaste()
   widgets.section("SAVED BUILDS", texts.list)
 

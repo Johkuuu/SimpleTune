@@ -45,8 +45,12 @@ local function drawWeight(info)
   if weight ~= shownWeight or revision ~= shownRevision then
     shownWeight, shownRevision = weight, revision
     local change = weight.new - weight.own
-    weightText = string.format("%s, the car is %s %s", simpleTune_units.text("weight", weight.new),
-      simpleTune_units.text("weight", math.abs(change)), change < 0 and "lighter" or "heavier")
+    local newText, changeText = simpleTune_units.text("weight", weight.new), simpleTune_units.text("weight", math.abs(change))
+    if changeText == simpleTune_units.text("weight", 0) then
+      weightText = newText .. ", the same as the car's own one"
+    else
+      weightText = string.format("%s, the car is %s %s", newText, changeText, change < 0 and "lighter" or "heavier")
+    end
   end
   widgets.labelValue("Weight of this engine:", weightText)
 end

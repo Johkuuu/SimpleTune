@@ -143,10 +143,13 @@ AI model chose, and they are stated here so nobody mistakes them for data.
   Nine turbos get their boost from their own car's computer: they are given half of
   what their compressor can do, which is the model's choice. With both kits fitted
   the game multiplies the two effects. The resulting power can be far beyond what the
-  engine is built for.
+  engine is built for. The radiator is upgraded to go with it, by a simple rule and without
+  a part you can see.
 - **Engine swaps.** The engine's data is replaced in memory when the car is built.
   Its looks do not change: the car keeps its original engine model. Cooling and gearing
-  are adapted with simple rules.
+  are adapted with simple rules. An automatic car gets a smaller torque converter if its own
+  one is too big for the new engine: a truck's would stall a small one. A rally car's
+  anti-lag is taken out while the engine in it has no turbo.
 - **Weight of a swapped engine.** The car gets heavier or lighter by the difference
   between the two engines, in the place where it has its own one. The weights are the
   game's own: the engine block and what is part of it. The turbo, intake, exhaust and
@@ -212,8 +215,8 @@ AI model chose, and they are stated here so nobody mistakes them for data.
   trucks and the ATV) are not in the list. Electric cars keep their own gearing.
 - A gearbox made for a very different car can gear the car far too short or too long. The
   gearing and gear sliders and the car's own final drives help with that.
-- A build saved on one car model only carries the engine, its parts, the engine tune and a
-  swapped gearbox to another model.
+- A build saved on one car model only carries the engine, its parts and kits, the engine
+  tune and a swapped gearbox to another model.
 - A build code holds the names of the parts and the slider values, not the parts
   themselves, so a build made with another mod needs that mod. It leaves out what
   SimpleTune doesn't change: paint, body panels, the frame, the dashboard and values set

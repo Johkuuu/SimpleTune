@@ -4,7 +4,8 @@
 -- the results for game.ps1, which starts this file ("test") and reads simpleTuneTest.
 --
 -- A test file returns a list of {name = "...", run = function(t) ... end}. A test fails when
--- a check fails, something takes too long, or SimpleTune logs an error or a warning.
+-- a check fails, something takes too long, SimpleTune logs an error or a warning, or the game
+-- switches a car off because of an error in the car's Lua.
 
 local M = {results = {}, done = false}
 rawset(_G, "simpleTuneTest", M) -- the car's answers and game.ps1 come in through this
@@ -286,14 +287,18 @@ local function isExpected(line)
   return false
 end
 
--- Errors and warnings of the mod since the run began. The game writes its log with a delay.
+-- True for an error or a warning of the mod, and when the game has switched a car off after an error.
+local function isTrouble(line)
+  if line:find("DISABLING VEHICLE", 1, true) then return true end
+  return (line:find("|E|", 1, true) or line:find("|W|", 1, true)) and line:lower():find("simpletune", 1, true)
+end
+
+-- The trouble in the log since the run began. The game writes its log with a delay.
 local function findLogTrouble(position)
   job.sleep(1.5)
   local lines = {}
   for line in readLog(position):gmatch("[^\r\n]+") do
-    if (line:find("|E|", 1, true) or line:find("|W|", 1, true)) and line:lower():find("simpletune", 1, true) and not isExpected(line) then
-      table.insert(lines, line:sub(1, 300))
-    end
+    if isTrouble(line) and not isExpected(line) then table.insert(lines, line:sub(1, 300)) end
   end
   return lines
 end

@@ -1,7 +1,9 @@
--- SimpleTune: tells the player what a saved build asks for that is not there any more,
--- for example because the mod it came from was removed.
+-- SimpleTune: what a saved build asks for that is not there any more, for example because the
+-- mod it came from was removed. Tells the player, and leaves out what depends on it.
 
 local M = {}
+
+local gearRatios = require("simpleTune/gearRatios")
 
 -- what: how the text starts. part: an engine, gearbox or kit of a build, see builds.lua.
 function M.describe(what, part)
@@ -23,6 +25,25 @@ function M.findKit(build)
   for kind, kit in pairs(build.kits or {}) do
     if not simpleTune_catalog.hasPart(kit.folder, kit.part) then return M.describe("The " .. kind, kit) end
   end
+end
+
+-- A copy of the build's kits without the ones that are gone, nil if none are left.
+function M.getKits(build)
+  local kits = {}
+  for kind, kit in pairs(build.kits or {}) do
+    if simpleTune_catalog.hasPart(kit.folder, kit.part) then kits[kind] = deepcopy(kit) end
+  end
+  return next(kits) ~= nil and kits or nil
+end
+
+-- The part of a build's tune that suits the car the build has become: a tune for an engine that
+-- could not be fitted would end up on the car's own one, and the gear ratios for a gearbox that
+-- could not be fitted in the car's own box. info: what the rebuilt car reports, see bridge.lua.
+-- Returns nil if nothing of it can be used.
+function M.getTune(build, settings, info)
+  if info.swap and not info.swap.applied then return nil end
+  local hasGearbox = info.gearboxSwap and info.gearboxSwap.applied
+  return build.gearbox and not hasGearbox and gearRatios.without(settings) or settings
 end
 
 -- Returns a text if the build's swapped gearbox can't be fitted, or nil.

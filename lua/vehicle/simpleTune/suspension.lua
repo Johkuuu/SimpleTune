@@ -56,19 +56,27 @@ local function applyDamper(damper, damping)
     damper.reboundFast * damping, damper.split, damper.splitRebound)
 end
 
+-- Nil settings mean stock. Dampers and sway bars at stock are left alone, as the car's own drive
+-- modes can have set them (the game's adaptiveDampers and adaptiveTorsionBars). They are only
+-- written once more to undo a tune.
 local function applyAxle(axle, stiffness, damping, antiRoll, height)
+  stiffness, damping, antiRoll, height = stiffness or 1, damping or 1, antiRoll or 1, height or 0
+  local isDamperWritten, isBarWritten = damping ~= 1 or axle.hasTunedDampers, antiRoll ~= 1 or axle.hasTunedBars
+  axle.hasTunedDampers, axle.hasTunedBars = damping ~= 1, antiRoll ~= 1
   for _, spring in ipairs(axle.springs) do applySpring(spring, stiffness, damping, height) end
   for _, spring in ipairs(axle.torsionSprings) do applyTorsionSpring(spring, stiffness, damping, height) end
-  for _, damper in ipairs(axle.dampers) do applyDamper(damper, damping) end
-  for _, bar in ipairs(axle.swayBars) do obj:setTorsionbarSpringDamp(bar.id, bar.spring * antiRoll, bar.damp) end
+  for _, damper in ipairs(isDamperWritten and axle.dampers or {}) do applyDamper(damper, damping) end
+  for _, bar in ipairs(isBarWritten and axle.swayBars or {}) do
+    obj:setTorsionbarSpringDamp(bar.id, bar.spring * antiRoll, bar.damp)
+  end
 end
 
 -- settings: see simpleTune/chassisTuner.lua on the GE side
 function M.apply(settings)
   if not axles then return end
   for axleName, name in pairs({front = "Front", rear = "Rear"}) do
-    applyAxle(axles[axleName], settings["stiffness" .. name] or 1, settings["damping" .. name] or 1,
-      settings["antiRoll" .. name] or 1, settings["height" .. name] or 0)
+    applyAxle(axles[axleName], settings["stiffness" .. name], settings["damping" .. name],
+      settings["antiRoll" .. name], settings["height" .. name])
   end
 end
 

@@ -5,6 +5,7 @@
 
 local M = {}
 
+local antiLag = require("simpleTune/swap/antiLag")
 local boostKit = require("simpleTune/swap/boostKit")
 local cooling = require("simpleTune/swap/cooling")
 local donorResolver = require("simpleTune/swap/donorResolver")
@@ -32,6 +33,13 @@ local function hasCombustionEngine(vehicle)
   return false
 end
 
+-- What has to suit the new engine: each on its own, so one that fails doesn't keep the others
+-- from running. The engine is in by then, so that is only worth a warning.
+local function match(what, func, ...)
+  local ok, err = pcall(func, ...)
+  if not ok then log("W", logTag, "Could not match the car's " .. what .. " to the engine: " .. tostring(err)) end
+end
+
 -- before: the engineStats of the car's own engine. Returns the weight of both engines, see
 -- weightMatch.lua, or nil if the car's weight could not be changed.
 local function swapEngine(vehicle, request, before)
@@ -42,13 +50,9 @@ local function swapEngine(vehicle, request, before)
   local oldEngine = vehicle.mainEngine
   engineGraft.apply(vehicle, donor)
 
-  -- The new engine is in from here on, so a problem below is only worth a warning.
-  -- Each step has its own guard, so one that fails doesn't keep the other from running.
-  -- What the clutch can hold is matched later, when the kits are fitted too.
-  local ok, err = pcall(cooling.apply, vehicle, oldEngine)
-  if not ok then log("W", logTag, "Could not match the cooling to the engine: " .. tostring(err)) end
-  ok, err = pcall(drivetrainMatch.apply, vehicle, before)
-  if not ok then log("W", logTag, "Could not match the drivetrain to the engine: " .. tostring(err)) end
+  -- What depends on the kits as well is matched later, see matchWhole.
+  match("cooling", cooling.apply, vehicle, oldEngine)
+  match("drivetrain", drivetrainMatch.apply, vehicle, before)
   local isWeighed, weight = pcall(weightMatch.apply, vehicle, donor.weight)
   if isWeighed then return weight end
   log("W", logTag, "Could not match the car's weight to the engine: " .. tostring(weight))
@@ -91,12 +95,16 @@ local function fitKits(vehicle, entry)
   vehicle[kitsKey] = boostKit.apply(vehicle, kits)
 end
 
--- The clutch and the torque converter are matched once, to all that was fitted together:
--- the engine and both kits. Matching after each step would count a gain more than once.
-local function matchTorque(vehicle, before)
-  if not before or not hasCombustionEngine(vehicle) then return end
-  local ok, err = pcall(drivetrainMatch.applyTorque, vehicle, before)
-  if not ok then log("W", logTag, "Could not match the clutch strength to the engine: " .. tostring(err)) end
+-- What depends on all that was fitted together, the engine and both kits, is matched once.
+-- Matching the clutch after each step would count a gain more than once.
+local function matchWhole(vehicle, before)
+  if not hasCombustionEngine(vehicle) then return end
+  if before then match("clutch strength", drivetrainMatch.applyTorque, vehicle, before) end
+  local isChanged = vehicle[resultKey] and vehicle[resultKey].applied
+  for _, kit in pairs(vehicle[kitsKey] or {}) do isChanged = isChanged or kit.applied end
+  if not isChanged then return end
+  match("radiator", cooling.matchPower, vehicle)
+  match("anti-lag", antiLag.removeWithoutTurbo, vehicle)
 end
 
 local function changeEngine(vehicleId, vehicle, entry)
@@ -106,7 +114,7 @@ local function changeEngine(vehicleId, vehicle, entry)
   swapFromConfig(vehicleId, vehicle, entry, isMeasured and before or nil)
   local ok, err = pcall(fitKits, vehicle, entry)
   if not ok then log("E", logTag, "Could not fit the turbo and supercharger kits: " .. tostring(err)) end
-  matchTorque(vehicle, isMeasured and before or nil)
+  matchWhole(vehicle, isMeasured and before or nil)
 end
 
 -- Last, so that the gearbox is matched to the engine the car ends up with.
@@ -138,7 +146,8 @@ local function setRequest(vehicleId, key, chosen)
   log("I", logTag, chosen and "Swapping to " .. key .. " " .. chosen.id or "Restoring the original " .. key)
   local ok, err = pcall(function()
     local entry = vehicleConfig.getEntry(vehicleId)
-    entry[key] = chosen and {id = chosen.id, folder = chosen.folder, part = chosen.part, name = chosen.displayName, mod = chosen.mod}
+    local isRetry = chosen and entry[key] and entry[key].id == chosen.id -- it failed before, and keeps its parts
+    entry[key] = isRetry and entry[key] or chosen and {id = chosen.id, folder = chosen.folder, part = chosen.part, name = chosen.displayName, mod = chosen.mod}
     vehicleConfig.save(vehicleId, entry)
   end)
   if not ok then log("E", logTag, "Could not change the " .. key .. ": " .. tostring(err)) end

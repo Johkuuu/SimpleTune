@@ -26,7 +26,7 @@ function M.new(modules)
   local settings       -- last settings received
   local isPending = false
   local settleTimer = 0 -- seconds until the settings are applied once more
-  local broken = {}    -- names of modules that can't be used with this vehicle
+  local broken = {}    -- names of modules that raised an error -> the function it happened in
   local settleTime = shortestSettleTime
   local updaters = {}  -- list of {name, update}, so that the frame loop creates nothing
   for name, module in pairs(modules) do
@@ -34,7 +34,7 @@ function M.new(modules)
   end
 
   local function reportBroken(name, functionName, err)
-    broken[name] = true
+    broken[name] = functionName
     log("E", logTag, string.format("Module '%s' failed in %s: %s", name, functionName, tostring(err)))
   end
 
@@ -85,7 +85,14 @@ function M.new(modules)
     schedule()
   end
 
-  runner.onReset = schedule
+  -- A reset puts the car back to stock, so a module that failed on the way gets a new try. One
+  -- that could not read the car at the start stays off.
+  function runner.onReset()
+    for name, functionName in pairs(broken) do
+      if functionName == "apply" or functionName == "update" then broken[name] = nil end
+    end
+    schedule()
+  end
 
   function runner.update(dt)
     if not settings then return end

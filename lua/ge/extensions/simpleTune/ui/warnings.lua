@@ -38,10 +38,14 @@ function M.drawTorque(state, advice)
 end
 
 local revsWarning = {} -- {rpm, text}, the last text shown
+local sameRPM = 1 -- the car's figures can be a hair off after the way through rad/s
 
+-- Also for a car that comes with such a limit, for example with a race ECU.
 function M.drawRevs(state)
-  local settings, physicalRPM = simpleTune_tuner.getSettings(), getStockNumber(state, "physicalRPM")
-  if isProtected() or not physicalRPM or (widgets.finite(settings.revLimit) or 0) <= physicalRPM then return end
+  local physicalRPM = getStockNumber(state, "physicalRPM")
+  if isProtected() or not physicalRPM then return end
+  local limit = widgets.finite(simpleTune_tuner.getSettings().revLimit) or getStockNumber(state, "revLimit") or 0
+  if limit <= physicalRPM + sameRPM then return end
   if physicalRPM ~= revsWarning.rpm then
     revsWarning.rpm = physicalRPM
     revsWarning.text = string.format("this engine is built for %.0f RPM and may break.", physicalRPM)

@@ -127,6 +127,13 @@ function M.isSameCar(tune, vehicleId)
   return ownRebuilds[vehicleId] ~= nil and ownRebuilds[vehicleId] ~= tune.rebuild
 end
 
+-- For onVehicleReplaced: true if the game has put the same car in its own place, as its livery
+-- editor and the career's repair shop do. Such a car brings its whole config along, one that the
+-- player picks comes from a file.
+function M.isPutBack(tune, vehicleId)
+  return M.getConfigFile(vehicleId) == nil and M.isSameCar(tune, vehicleId)
+end
+
 -- Notes in the tune which car it belongs to now, for the next isSameCar.
 function M.remember(tune, vehicleId)
   tune.configFile, tune.originFile, tune.rebuild = M.getConfigFile(vehicleId), getOriginFile(vehicleId), ownRebuilds[vehicleId]

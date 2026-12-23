@@ -88,7 +88,8 @@ local function findMatch(ioCtx, devices, slots, before, slot)
   return option and option.part ~= slot.chosen and option or nil
 end
 
--- What has to change now that the car is rebuilt with the part the player picked.
+-- What has to change now that the car is rebuilt with the part the player picked. A rebuilt car
+-- can report twice before the next frame, so nothing is noted here.
 local function findFollowUps(before)
   local slots = group.getSlots()
   local ioCtx, devices = getDrive()
@@ -103,10 +104,7 @@ local function findFollowUps(before)
     elseif drive and isBack and matched[slot.category] and not before.done[slot.path] then
       -- A differential comes back empty, its final drive with the default ratio.
       local option = (slot.chosen == "" or slot.category ~= "differential") and findMatch(ioCtx, devices, slots, before, slot)
-      if option then
-        table.insert(fits, {slot = slot, option = option})
-        before.done[slot.path] = true
-      end
+      if option then table.insert(fits, {slot = slot, option = option, isMatch = true}) end
     end
   end
   return fits
@@ -156,6 +154,9 @@ function M.onUpdate()
   local before, fits = pending, pending.fits
   before.fits, before.rounds, before.time = nil, before.rounds + 1, os.time()
   if before.rounds >= maxRounds then pending = nil end -- a fitted part can bring new slots
+  for _, fit in ipairs(fits) do
+    if fit.isMatch then before.done[fit.slot.path] = true end
+  end
   group.fitAll("Matching the drivetrain parts to the new one", fits)
 end
 

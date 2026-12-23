@@ -212,16 +212,18 @@ local function onUpdate(dt)
   if settings then simpleTune_bridge.applyTune(settings) end
 end
 
--- Also when the player picks another car in its place. That one gets the same ID, and it is
--- stock even if it is the same configuration again.
-local function onVehicleGone(vehicleId)
-  tunes[vehicleId] = nil
+local function onVehicleDestroyed(vehicleId) tunes[vehicleId] = nil end
+
+-- A car the player picks in its place gets the same ID, and it is stock even if it is the same
+-- configuration again.
+local function onVehicleReplaced(vehicleId)
+  if not vehicleConfig.isPutBack(tunes[vehicleId], vehicleId) then tunes[vehicleId] = nil end
 end
 
 M.onSimpleTuneEngineReady = onSimpleTuneEngineReady
 M.onUpdate = onUpdate
-M.onVehicleReplaced = onVehicleGone
-M.onVehicleDestroyed = onVehicleGone
+M.onVehicleReplaced = onVehicleReplaced
+M.onVehicleDestroyed = onVehicleDestroyed
 
 M.getSettings = getSettings
 M.getRanges = getRanges

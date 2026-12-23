@@ -98,11 +98,12 @@ function M.resolveSection(folder, partName, key)
   return section
 end
 
--- Raises an error if the engine can't be built. Returns:
+-- model: the vehicle folder of the car it is for. Raises an error if the engine can't be built.
+-- Returns:
 --   engine:   the finished "mainEngine" section
 --   sections: engine key -> the section it refers to (only those that exist)
 --   weight:   in kg, nil if it is not known
-function M.resolve(folder, partName, choices)
+function M.resolve(folder, partName, choices, model)
   local weight
   local root = build(folder, partName, choices, function(parts)
     weight = engineWeight.read(parts[1]) -- before its nodes are dropped
@@ -111,14 +112,18 @@ function M.resolve(folder, partName, choices)
   local engine = root.mainEngine
   if type(engine) ~= "table" then error("part " .. folder .. "/" .. partName .. " is not an engine") end
   dropUnresolved(engine)
-  engineCheck.apply(engine)
+  engineCheck.apply(engine, model)
 
   local sections = {}
   for _, key in ipairs(linkedKeys) do
     local section = engine[key] and root[engine[key]]
     if type(section) == "table" then
       dropUnresolved(section)
-      sections[key] = section
+      if engineCheck.isUsable(engine, key, section) then
+        sections[key] = section
+      else
+        log("W", "simpleTune", string.format("The %s of engine %s/%s only works in its own car, so it is left out", key, folder, partName))
+      end
     end
   end
   return {engine = engine, sections = sections, weight = weight}

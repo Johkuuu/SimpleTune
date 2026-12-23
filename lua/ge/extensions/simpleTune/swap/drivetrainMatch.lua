@@ -97,13 +97,6 @@ function M.limitOvershoot(engine, redline)
   if overshoot then engine.revLimiterSmoothOvershootRPM = math.min(overshoot, redline * maxOvershoot) end
 end
 
-local function lowerDefaults(controller, redline, minRPM)
-  for key, default in pairs(defaultRPMs) do
-    local highest = math.max(default[2] * redline, minRPM)
-    if controller[key] == nil and highest < default[1] then controller[key] = highest end
-  end
-end
-
 local function matchRevs(vehicle, engine, before, after)
   if not (before.redline and after.redline and before.redline > 0) then return end
   local factor = after.redline / before.redline
@@ -111,7 +104,6 @@ local function matchRevs(vehicle, engine, before, after)
   vehicle.vehicleController = vehicle.vehicleController or {}
   scaleRPM(vehicle.vehicleController, controllerRPMKeys, factor, minRPM)
   shiftMatch.scaleMap(vehicle.vehicleController, factor, minRPM)
-  lowerDefaults(vehicle.vehicleController, after.redline, minRPM)
   scaleRPM(vehicle.clutch, clutchRPMKeys, factor, minRPM)
 end
 
@@ -139,6 +131,19 @@ function M.apply(vehicle, before)
   for _, step in ipairs(steps) do
     local ok, err = pcall(step[2])
     if not ok then log("W", logTag, string.format("Could not match the %s to the engine: %s", step[1], tostring(err))) end
+  end
+end
+
+-- Lowers what the game takes for a car that says nothing, for an engine that revs lower. Call it
+-- last: a swapped gearbox would take these values for shift points the engine asks for.
+function M.lowerDefaults(vehicle)
+  local redline = engineStats.measure(vehicle).redline
+  if not redline then return end
+  local minRPM = (tonumber(vehicle.mainEngine.idleRPM) or 0) * idleMargin
+  vehicle.vehicleController = vehicle.vehicleController or {}
+  for key, default in pairs(defaultRPMs) do
+    local highest = math.max(default[2] * redline, minRPM)
+    if vehicle.vehicleController[key] == nil and highest < default[1] then vehicle.vehicleController[key] = highest end
   end
 end
 

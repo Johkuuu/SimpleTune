@@ -43,8 +43,9 @@ function M.new(options)
     local reason = options.getBlockReason(state.info)
     if reason then
       widgets.mutedText(reason)
-      -- The swap itself can be why the car reports no engine, so there is always a way back.
-      if options.hasRequest(state.vehicleId) and widgets.button("Restore original", true) then options.restore(state.vehicleId) end
+      -- The swap itself can be why the car reports no engine, so there is a way back. Not while the
+      -- car is being rebuilt: a second click on "Swap" would land on it.
+      if state.info and options.hasRequest(state.vehicleId) and widgets.button("Restore original", true) then options.restore(state.vehicleId) end
       return
     end
     local swap, selected = options.getSwap(state.info), list.getSelected()

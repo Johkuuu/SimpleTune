@@ -11,6 +11,7 @@ local optionalCurves = {"torqueModMult", "torqueModIntake", "torqueModExhaust", 
 local codeKeys = {"thermalsLuaFileName", "turbochargerLuaFileName", "superchargerLuaFileName"}
 
 local highestRPM = 100000 -- the game makes a table with a value for each RPM
+local leastRows = 3 -- a header and two points, with less the game makes no curve
 
 local function getNumber(value)
   value = tonumber(value)
@@ -23,8 +24,8 @@ local function checkRPM(engine, key)
 end
 
 -- rows: {rpm, Nm} under a header row.
-local function isCurve(rows, leastRows)
-  if type(rows) ~= "table" or #rows <= leastRows then return false end
+local function isCurve(rows)
+  if type(rows) ~= "table" or #rows < leastRows then return false end
   for i = 2, #rows do
     local rpm, torque = getNumber(type(rows[i]) == "table" and rows[i][1]), getNumber(type(rows[i]) == "table" and rows[i][2])
     if not rpm or not torque or rpm > highestRPM then return false end
@@ -33,23 +34,43 @@ local function isCurve(rows, leastRows)
 end
 
 -- A car only finds the code of its own vehicle folder and what is shared by all cars.
-local function dropForeignCode(engine)
+local function hasCode(name, model)
+  if type(name) ~= "string" then return false end
+  return FS:fileExists("lua/vehicle/" .. name .. ".lua")
+    or type(model) == "string" and FS:fileExists("/vehicles/" .. model .. "/lua/" .. name .. ".lua")
+end
+
+local function dropForeignCode(engine, model)
   for _, key in ipairs(codeKeys) do
-    local name = engine[key]
-    if name ~= nil and not (type(name) == "string" and FS:fileExists("lua/vehicle/" .. name .. ".lua")) then engine[key] = nil end
+    if engine[key] ~= nil and not hasCode(engine[key], model) then engine[key] = nil end
   end
 end
 
--- Raises an error if the engine can't run in another car.
-function M.apply(engine)
+-- What the game's own code can't start without.
+local unitChecks = {
+  turbocharger = function(unit)
+    return type(unit.engineDef) == "table" and type(unit.pressurePSI) == "table" and type(unit.inertia) == "number"
+  end,
+  supercharger = function(unit) return type(unit.type) == "string" and type(unit.pressurePSIPer1kRPM) == "number" end
+}
+
+-- key: what the unit is to the engine, for example "turbocharger". False if it was made for code
+-- that this car doesn't have. Call it after apply.
+function M.isUsable(engine, key, unit)
+  return unitChecks[key] == nil or engine[key .. "LuaFileName"] ~= nil or unitChecks[key](unit)
+end
+
+-- model: the vehicle folder of the car the engine goes into. Raises an error if the engine can't
+-- run in it.
+function M.apply(engine, model)
   checkRPM(engine, "maxRPM")
   checkRPM(engine, "idleRPM")
-  if not isCurve(engine.torque, 2) then error("its torque curve is missing or not usable") end
+  if not isCurve(engine.torque) then error("its torque curve is missing or not usable") end
   for _, key in ipairs(optionalCurves) do
-    if not isCurve(engine[key], 1) then engine[key] = nil end
+    if not isCurve(engine[key]) then engine[key] = nil end
   end
   if not getNumber(engine.friction) and not getNumber(engine.starterTorque) then error("its friction is missing") end
-  dropForeignCode(engine)
+  dropForeignCode(engine, model)
 end
 
 return M

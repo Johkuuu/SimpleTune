@@ -1,19 +1,19 @@
 -- SimpleTune: the settings of one thing leave the others alone, whether the car itself or
 -- another mod has changed them. About a minute.
 
--- Counts how often the suspension module writes to dampers and sway bars, until stopCounting.
+-- Counts how often the suspension module writes to dampers, sway bars and springs, until stopCounting.
 -- Only its own functions see the stand-in for the game's vehicle object: the game's C++ code
 -- crashes if the real one is replaced for everybody.
 local startCounting = [==[
   local find, suspension = require("simpleTune/upvalues").find, require("simpleTune/suspension")
   local applyAxle = find(suspension.apply, "applyAxle")
-  local counts, standIn = {dampers = 0, bars = 0}, {}
+  local counts, standIn = {dampers = 0, bars = 0, springs = 0}, {}
   function standIn:setBoundedBeamDamp(...) counts.dampers = counts.dampers + 1 obj:setBoundedBeamDamp(...) end
   function standIn:setTorsionbarSpringDamp(...) counts.bars = counts.bars + 1 obj:setTorsionbarSpringDamp(...) end
-  function standIn:setBeamSpringDamp(...) obj:setBeamSpringDamp(...) end
+  function standIn:setBeamSpringDamp(...) counts.springs = counts.springs + 1 obj:setBeamSpringDamp(...) end
   function standIn:setBeamLength(...) obj:setBeamLength(...) end
   local env = setmetatable({obj = standIn}, {__index = _G})
-  local changed = {applyAxle, find(applyAxle, "applyDamper")}
+  local changed = {find(applyAxle, "applySpring"), find(find(applyAxle, "applyDampers"), "applyDamper"), find(find(applyAxle, "applySwayBars"), "applySwayBar")}
   for _, func in ipairs(changed) do setfenv(func, env) end
   rawset(_G, "simpleTuneTestCounts", {counts = counts, changed = changed})]==] -- the game warns about globals made any other way
 local stopCounting = [[
@@ -51,7 +51,13 @@ return {
     counts = countWrites(t, function() simpleTune_chassisTuner.change({dampingFront = 1.3}) end)
     t.check("the damping does", counts.dampers > 0)
     t.equal("but to no sway bar", counts.bars, 0)
-    counts = countWrites(t, function() simpleTune_chassisTuner.change({dampingFront = 1}) end)
+    counts = countWrites(t, function() simpleTune_chassisTuner.change({antiRollFront = 1.2}) end)
+    t.check("the sway bar setting does", counts.bars > 0)
+    counts = countWrites(t, function() t.car('controller.getController("driveModes").nextDriveMode()') end)
+    t.check("another drive mode gets the damping", counts.dampers > 0)
+    t.check("and the sway bars", counts.bars > 0)
+    t.equal("but leaves springs alone, a crash can have bent them", counts.springs, 0)
+    counts = countWrites(t, function() simpleTune_chassisTuner.change({dampingFront = 1, antiRollFront = 1}) end)
     t.check("going back to stock does as well", counts.dampers > 0)
     counts = countWrites(t, function() t.car("obj:requestReset(RESET_PHYSICS)") end)
     t.equal("after that a reset leaves the dampers to the drive mode again", counts.dampers, 0)

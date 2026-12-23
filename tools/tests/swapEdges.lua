@@ -5,6 +5,7 @@ local donorResolver = require("simpleTune/swap/donorResolver")
 local drivetrainMatch = require("simpleTune/swap/drivetrainMatch")
 local engineCheck = require("simpleTune/swap/engineCheck")
 local engineStats = require("simpleTune/swap/engineStats")
+local shiftMatch = require("simpleTune/swap/shiftMatch")
 local vehicleConfig = require("simpleTune/vehicleConfig")
 
 local function curve(torque, maxRPM) return {{"rpm", "torque"}, {0, 0}, {1000, torque}, {maxRPM, torque}} end
@@ -15,6 +16,13 @@ end
 
 local function find(t, folder, part)
   return t.check("the engine " .. part, simpleTune_catalog.findEngine(folder, part)) or error("no engine " .. part, 0)
+end
+
+local function getUpvalue(func, name)
+  for i = 1, 60 do
+    local key, value = debug.getupvalue(func, i)
+    if key == name then return value end
+  end
 end
 
 -- The car's rev map, 0 without one, next to what its engine can do.
@@ -40,6 +48,26 @@ return {
     local isTaken, engine = isFine({torqueModIntake = {{"rpm", "torque"}, {0}}, thermalsLuaFileName = "powertrain/onlyInMyOwnCar", turbochargerLuaFileName = "powertrain/turbocharger"})
     t.check("small things are left out", isTaken and engine.torqueModIntake == nil and engine.thermalsLuaFileName == nil)
     t.equal("the game's own code stays", engine.turbochargerLuaFileName, "powertrain/turbocharger")
+    isTaken, engine = isFine({torqueModIntake = {{"rpm", "torque"}, {0, 0}}, torqueModExhaust = {{"rpm", "torque"}, {0, 0}, {6000, -10}}})
+    t.check("a curve needs two points", isTaken and engine.torqueModIntake == nil and engine.torqueModExhaust ~= nil)
+  end},
+  {name = "Swaps: code and data that only work in the engine's own car", run = function(t)
+    local fileSystem, ownFile = FS, "/vehicles/testcar/lua/powertrain/ownTurbo.lua"
+    local environment = setmetatable({FS = {fileExists = function(_, path) return path == ownFile or fileSystem:fileExists(path) end}}, {__index = _G})
+    local hasCode = getUpvalue(getUpvalue(engineCheck.apply, "dropForeignCode"), "hasCode")
+    setfenv(hasCode, environment)
+    local own, foreign = newEngine({turbochargerLuaFileName = "powertrain/ownTurbo"}), newEngine({turbochargerLuaFileName = "powertrain/ownTurbo"})
+    local ok, err = pcall(function() engineCheck.apply(own, "testcar") engineCheck.apply(foreign, "covet") end)
+    setfenv(hasCode, _G)
+    t.check("both are taken", ok, err)
+    t.equal("its own car has the code", own.turbochargerLuaFileName, "powertrain/ownTurbo")
+    t.equal("another one doesn't", foreign.turbochargerLuaFileName, nil)
+    local strange, whole = {myMap = {1, 2}}, {engineDef = {}, pressurePSI = {}, inertia = 1}
+    t.check("data for that code stays with it", engineCheck.isUsable(own, "turbocharger", strange))
+    t.check("and is left out without it", not engineCheck.isUsable(foreign, "turbocharger", strange))
+    t.check("a turbo for the game's code is taken", engineCheck.isUsable(foreign, "turbocharger", whole))
+    t.check("not a supercharger of no kind", not engineCheck.isUsable(foreign, "supercharger", {pressurePSIPer1kRPM = 2}))
+    t.check("sounds are not looked at", engineCheck.isUsable(foreign, "soundConfig", strange))
   end},
   {name = "Swaps: every engine in the list can be built", run = function(t)
     t.loadCatalog()
@@ -67,13 +95,21 @@ return {
   {name = "Swaps: a truck engine in a car that says nothing about its revs", run = function(t)
     local vehicle = {mainEngine = newEngine({torque = curve(2500, 2100), maxRPM = 2100, idleRPM = 600})}
     drivetrainMatch.apply(vehicle, {redline = 6500, torque = 200})
+    drivetrainMatch.lowerDefaults(vehicle)
     local controller = vehicle.vehicleController
     t.check("it can launch", (controller.clutchLaunchStartRPM or 2000) < 2100 * 0.6, controller.clutchLaunchStartRPM)
     t.check("it can shift up", (controller.lowShiftUpRPM or 2500) < 2100, controller.lowShiftUpRPM)
     t.check("at full throttle too", (controller.highShiftUpRPM or 5000) < 2100, controller.highShiftUpRPM)
     vehicle = {mainEngine = newEngine({maxRPM = 9000, torque = curve(300, 9000)})}
     drivetrainMatch.apply(vehicle, {redline = 6500, torque = 200})
+    drivetrainMatch.lowerDefaults(vehicle)
     t.check("a high-revving one leaves it to the game", next(vehicle.vehicleController) == nil)
+    -- With a gearbox swap on top, in the order of swapper.lua.
+    vehicle = {mainEngine = newEngine(), gearbox = {gearRatios = {-3, 0, 3, 2, 1}}}
+    drivetrainMatch.apply(vehicle, {redline = 6500, torque = 200})
+    shiftMatch.apply(vehicle, {gearbox = {type = "automaticGearbox"}, sections = {vehicleController = {calculateOptimalLoadShiftPoints = true}}}, engineStats.measure(vehicle), true)
+    drivetrainMatch.lowerDefaults(vehicle)
+    t.check("a new gearbox lets the game work out the full throttle shifts", vehicle.vehicleController.calculateOptimalLoadShiftPoints == true)
   end},
   {name = "Swaps: two engines on one tank", run = function(t)
     local vehicle = {powertrain = {{type = "combustionEngine", name = "mainEngine"}, {type = "combustionEngine", name = "rearEngine"}},

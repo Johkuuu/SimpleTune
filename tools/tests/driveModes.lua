@@ -15,7 +15,7 @@ local watchDampers = [==[
     obj:setBoundedBeamDamp(id, damp, ...)
   end
   local env = setmetatable({obj = standIn}, {__index = _G})
-  setfenv(find(find(suspension.apply, "applyAxle"), "applyDamper"), env)
+  setfenv(find(find(find(suspension.apply, "applyAxle"), "applyDampers"), "applyDamper"), env)
   for _, target in ipairs(controller.getControllersByType("drivingDynamics/actuators/adaptiveDampers")) do
     setfenv(find(find(target.setParameters, "setParameters"), "setDamperMode"), env)
   end
@@ -164,6 +164,9 @@ return {
     t.tune({gearing = 1.25})
     t.sleep(0.2)
     for i, ratio in ipairs(t.car(readSteps)) do t.near("step " .. i, ratio, before[i] / 1.25) end
+    t.car("obj:requestReset(RESET_PHYSICS)")
+    t.sleep(1)
+    for i, ratio in ipairs(t.car(readSteps)) do t.near("step " .. i .. " after a reset", ratio, before[i] / 1.25) end
     t.tune(nil)
     simpleTune_tuner.resetDrivetrain()
     t.sleep(0.5)

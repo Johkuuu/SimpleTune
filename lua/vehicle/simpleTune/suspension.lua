@@ -14,22 +14,9 @@ local noMode = {} -- for a damper or sway bar the car's drive modes don't change
 
 local logTag = "simpleTune"
 
-local axles -- see suspensionParts.lua
-local lastSettings -- nil before the first ones
-
--- The game has just set another drive mode, over the tuned dampers and sway bars.
-local function onDriveMode()
-  if not lastSettings then return end
-  local ok, err = pcall(M.apply, lastSettings)
-  if not ok then log("W", logTag, "Could not set the suspension for the car's new drive mode: " .. tostring(err)) end
-end
-
--- Must run before anything is changed.
-function M.init()
-  axles = suspensionParts.read()
-  local ok, err = pcall(adaptiveSuspension.init, onDriveMode)
-  if not ok then log("W", logTag, "Could not follow the drive modes of the car's suspension: " .. tostring(err)) end
-end
+-- See suspensionParts.lua. An axle also holds what was last written to it: isSprung (true if its
+-- springs are not at stock), damping and antiRoll (nil at stock).
+local axles
 
 -- Leaf springs are bent by beams that pull along the leaf (negative preload). Making
 -- those longer doesn't lift the car, so such an axle keeps its height.
@@ -79,28 +66,52 @@ local function applySwayBar(bar, antiRoll)
   obj:setTorsionbarSpringDamp(bar.id, bar.spring * antiRoll * (mode.springCoef or 1), bar.damp * (mode.dampCoef or 1))
 end
 
+local function applyDampers(axle, damping)
+  for _, damper in ipairs(axle.dampers) do applyDamper(damper, damping) end
+  axle.damping = damping ~= 1 and damping or nil
+end
+
+local function applySwayBars(axle, antiRoll)
+  for _, bar in ipairs(axle.swayBars) do applySwayBar(bar, antiRoll) end
+  axle.antiRoll = antiRoll ~= 1 and antiRoll or nil
+end
+
 -- Nil settings mean stock. What is at stock is left alone and only written once more to undo a
 -- tune: a crash can have bent the springs, and writing their length would straighten them.
 local function applyAxle(axle, stiffness, damping, antiRoll, height)
   stiffness, damping, antiRoll, height = stiffness or 1, damping or 1, antiRoll or 1, height or 0
-  local hasSprings, hasDampers, hasBars = stiffness ~= 1 or damping ~= 1 or height ~= 0, damping ~= 1, antiRoll ~= 1
-  if hasSprings or axle.hasTunedSprings then
+  local isSprung = stiffness ~= 1 or damping ~= 1 or height ~= 0
+  if isSprung or axle.isSprung then
     for _, spring in ipairs(axle.springs) do applySpring(spring, stiffness, damping, height) end
     for _, spring in ipairs(axle.torsionSprings) do applyTorsionSpring(spring, stiffness, damping, height) end
+    axle.isSprung = isSprung
   end
-  if hasDampers or axle.hasTunedDampers then
-    for _, damper in ipairs(axle.dampers) do applyDamper(damper, damping) end
-  end
-  if hasBars or axle.hasTunedBars then
-    for _, bar in ipairs(axle.swayBars) do applySwayBar(bar, antiRoll) end
-  end
-  axle.hasTunedSprings, axle.hasTunedDampers, axle.hasTunedBars = hasSprings, hasDampers, hasBars
+  if damping ~= 1 or axle.damping then applyDampers(axle, damping) end
+  if antiRoll ~= 1 or axle.antiRoll then applySwayBars(axle, antiRoll) end
+end
+
+-- The game has just set another drive mode, over the tuned dampers and sway bars. It has not
+-- touched the springs, so they stay as they are.
+local function onDriveMode()
+  local ok, err = pcall(function()
+    for _, axle in pairs(axles) do
+      if axle.damping then applyDampers(axle, axle.damping) end
+      if axle.antiRoll then applySwayBars(axle, axle.antiRoll) end
+    end
+  end)
+  if not ok then log("W", logTag, "Could not set the suspension for the car's new drive mode: " .. tostring(err)) end
+end
+
+-- Must run before anything is changed.
+function M.init()
+  axles = suspensionParts.read()
+  local ok, err = pcall(adaptiveSuspension.init, onDriveMode)
+  if not ok then log("W", logTag, "Could not follow the drive modes of the car's suspension: " .. tostring(err)) end
 end
 
 -- settings: see simpleTune/chassisTuner.lua on the GE side
 function M.apply(settings)
   if not axles then return end
-  lastSettings = settings
   for axleName, name in pairs({front = "Front", rear = "Rear"}) do
     applyAxle(axles[axleName], settings["stiffness" .. name], settings["damping" .. name],
       settings["antiRoll" .. name], settings["height" .. name])

@@ -55,7 +55,7 @@ return {
   {name = "Chaos: picking the same car again gives a stock one", run = function(t)
     t.spawn("covet", "turbo")
     t.sleep(1)
-    local stock = robot.readCar(t)
+    local stock, stockPower = robot.readCar(t), t.state().result.power
     t.tune({power = 1.8, gearing = 1.3})
     simpleTune_chassisTuner.change({heightFront = 0.05})
     simpleTune_bodyTuner.change({weight = 1.3})
@@ -67,6 +67,13 @@ return {
     t.tune({power = 1.5})
     t.rebuild("the car reloaded", function() core_vehicle_manager.reloadVehicle(0) end)
     t.near("a reload keeps the tune", getPower(), 1.5)
+    -- What the game's livery editor does.
+    simpleTune_bodyTuner.change({weight = 1.2})
+    t.rebuild("the same car put back", function() core_vehicles.replaceVehicle("covet", {config = core_vehicle_manager.getVehicleData(t.state().vehicleId).config}) end)
+    t.sleep(1)
+    t.near("being painted keeps the tune", getPower(), 1.5)
+    t.near("and the weight", simpleTune_bodyTuner.getSettings().weight, 1.2)
+    t.near("also in the car", t.state().result.power, stockPower * 1.5, 0.01)
   end},
   {name = "Chaos: several cars keep their own tune", run = function(t)
     core_vehicles.removeAllExceptCurrent()

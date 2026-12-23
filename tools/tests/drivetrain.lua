@@ -1,5 +1,5 @@
 -- SimpleTune: another transfer case takes the drive from an axle and gives it back. What has no
--- drive goes, and has to be there again once the car's own part is back. In every car of the game
+-- drive goes or is hidden, and has to be there again once the car's own part is back. In every car of the game
 -- that can choose. About 6 minutes; one car with "drivetrain:roamer".
 
 local robot = simpleTuneTest.include("carRobot.lua")
@@ -13,10 +13,11 @@ local function findSlot(path)
   end
 end
 
--- slot path -> part, only what belongs on an axle.
+-- slot path -> part, only what belongs on an axle that has drive. Some cars keep the differential
+-- of the other axle, as its slot can't be empty. It is only hidden then.
 local function readAxles()
   local parts = {}
-  for _, slot in ipairs(simpleTune_drivetrain.getSlots() or {}) do
+  for _, slot in ipairs(simpleTune_drivetrain.getShownSlots() or {}) do
     if slot.category == "differential" or slot.category == "finalDrive" then parts[slot.path] = slot.chosen end
   end
   return parts

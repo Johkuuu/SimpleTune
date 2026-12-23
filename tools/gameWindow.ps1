@@ -1,7 +1,7 @@
 # SimpleTune: where and how the test game is shown.
 # Responsibility: keep the test game minimized, show it on the second monitor for as long as a picture
 # or a new window size takes, and put the player's own display, graphics and volume settings back after
-# testing. A minimized game runs and draws as usual, with its sound on, but Windows plays none of it.
+# testing. A minimized game runs and draws as usual, only its HTML user interface stands still.
 # Loaded by game.ps1 (keep the two files in the same folder). Developer tool, never packed.
 
 Add-Type -AssemblyName System.Drawing
@@ -47,13 +47,6 @@ function Get-GameWindow {
   return [IntPtr]::Zero
 }
 
-# The volume is off while the game can be seen. When the game is minimized it silences itself, but a
-# volume that is set after that is heard again, so the volume goes on just before (Hide-Game).
-function Set-GameSound([bool]$isOn) {
-  $own = "jsonReadFile('st_dev/playerDisplay/settings.json').AudioMasterVol or settings.impl.defaultValues.AudioMasterVol"
-  Invoke-Lua "settings.setState({AudioMasterVol = $(if ($isOn) { $own } else { 0 })})" | Out-Null
-}
-
 # The game sometimes takes the focus when its window appears. This gives it back to the window in use.
 function Restore-Focus([IntPtr]$window, [IntPtr]$inUse) {
   if ([SimpleTuneDev.Window]::GetForegroundWindow() -eq $window) { [SimpleTuneDev.Window]::SetForegroundWindow($inUse) | Out-Null }
@@ -72,7 +65,6 @@ function Show-Game {
   $window = Get-GameWindow
   if ($window -eq [IntPtr]::Zero) { throw "The game window was not found." }
   if (-not [SimpleTuneDev.Window]::IsIconic($window)) { return $false }
-  Set-GameSound $false
   $inUse = [SimpleTuneDev.Window]::GetForegroundWindow()
   $showWithoutFocus = 4
   $bottom = [IntPtr]1
@@ -80,15 +72,13 @@ function Show-Game {
   [SimpleTuneDev.Window]::ShowWindowAsync($window, $showWithoutFocus) | Out-Null
   for ($try = 0; $try -lt 40 -and [SimpleTuneDev.Window]::IsIconic($window); $try++) { Start-Sleep -Milliseconds 25 }
   [SimpleTuneDev.Window]::SetWindowPos($window, $bottom, 0, 0, 0, 0, $noMoveNoSizeNoActivate) | Out-Null
-  Restore-Focus $window $inUse
-  Start-Sleep -Milliseconds 400 # a few frames, so that a picture is not an old or empty one
+  # Time for a few frames, so that a picture is not an old or empty one.
+  for ($try = 0; $try -lt 16; $try++) { Restore-Focus $window $inUse; Start-Sleep -Milliseconds 25 }
   return $true
 }
 
 function Hide-Game([bool]$wasMinimized) {
-  if (-not $wasMinimized) { return }
-  Set-GameSound $true
-  Set-Minimized (Get-GameWindow)
+  if ($wasMinimized) { Set-Minimized (Get-GameWindow) }
 }
 
 function Test-OnTestScreen([IntPtr]$window) {

@@ -7,8 +7,8 @@
 # Usage, from PowerShell:  & tools\game.ps1 <command> [argument]
 # (Called with "powershell -File", quotes inside an argument get lost: use the form above.)
 #   start [WxH]      start the game with the MCP server on, wait until it answers and minimize it. While
-#                    it starts, its window (default 1600x900) is on the second monitor for some seconds,
-#                    muted. After that the sound is on, but a minimized game is not heard
+#                    it starts, its window (default 1600x900) is on the second monitor for some
+#                    seconds. The game's sound is on, but muted in Windows' volume mixer
 #   stop             switch the MCP server off again, close the game and put the player's own
 #                    display, graphics and volume settings back (also after a game that has crashed)
 #   off              switch the MCP server off, leave the game running
@@ -27,7 +27,7 @@
 #   logs [pattern]   SimpleTune's log lines since the last call, or those that match a pattern ("\|E\|" = errors)
 #   level [name]     start freeroam on a level (default smallgrid), wait for the car
 #   shot             picture of the game window with the SimpleTune window, print the file path. The
-#                    minimized game is shown for a moment, muted and behind the other windows
+#                    minimized game is shown for a moment behind the other windows
 #   window [WxH]     put the game in a window of this size (default 1600x900)
 #   borderless, fullscreen   the other two window forms, also on the second monitor. Windows gives
 #                    real exclusive fullscreen only to the program in use, so it fills the screen without it.
@@ -54,6 +54,7 @@ $gameExe = "D:\SteamLibrary\steamapps\common\BeamNG.drive\Bin64\BeamNG.drive.x64
 $url = "http://127.0.0.1:$Port/mcp"
 $script:requestId = 0
 . (Join-Path $PSScriptRoot "gameWindow.ps1")
+. (Join-Path $PSScriptRoot "gameSound.ps1")
 
 function Send-Rpc([string]$method, $params) {
   $script:requestId++
@@ -261,7 +262,8 @@ switch ($Command) {
       Set-GameDisplay "Window" $width $height
       # The game's own UI stands still in a minimized game, so it gets the time to start.
       if (-not (Wait-Lua "extensions.ui_router.getState().currentRoute ~= nil" 60)) { throw "The game's UI did not start within 60 seconds." }
-      Hide-Game $true
+      Set-Minimized (Get-GameWindow)
+      Start-SilentSound
       # Nobody plays the test game, so it need not slow down while another window is in use.
       Invoke-Lua "settings.setState({fpsLimitBackgroundEnabled = false})" | Out-Null
     }
@@ -272,6 +274,7 @@ switch ($Command) {
     Write-Host "MCP server is off and will stay off until the next start."
   }
   "stop" {
+    Stop-SilentSound
     Disable-Server
     $game = Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }
     if (-not $game) { Restore-PlayerDisplay; Write-Host "The game is not running."; break }
@@ -354,6 +357,9 @@ return jsonEncode({
     $inLevel = "getCurrentLevelIdentifier() == '$name' and not core_gamestate.loading() and simpleTune_bridge.getState().info ~= nil"
     if (-not (Wait-Lua $inLevel 180)) { throw "Level $name did not load within 180 seconds." }
     Invoke-Tool "set_ui_state" @{ route = "play" } | Out-Null # leaves the main menu, which would hide the SimpleTune window
+    $wasMinimized = Show-Game
+    if ($wasMinimized) { Start-Sleep -Seconds 3 } # the UI takes its loading screen away, or it would be on the first picture
+    Hide-Game $wasMinimized
     Write-Host "Freeroam on $name."
   }
   "snow" {

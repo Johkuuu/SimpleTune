@@ -66,6 +66,7 @@ Two Lua worlds that share nothing but messages:
 - `tools/gameWindow.ps1`: loaded by `game.ps1`. Keeps the test game minimized, shows it on the
   second monitor while a picture is taken, changes its window form, and restores the player's own
   settings on `stop`.
+- `tools/gameSound.ps1`: loaded by `game.ps1`. Mutes the test game in Windows' volume mixer.
 
 ## GE / vehicle boundary
 
@@ -114,9 +115,9 @@ Ctrl+L reloads GE Lua and Ctrl+R the car; the log is `<user folder>/beamng.log`.
 Tests run without snow: `start` switches the mod Snow Anywhere off and `stop` puts the player's
 setting back. Test a new feature once with `snow on`, to see that the two mods get along.
 
-The test game always runs minimized, because the PC is in use while tests run. Its sound is on, but
-a minimized game is not heard. `start`, `shot`, `test` and `views` show it for some seconds on the
-second monitor, muted and behind the other windows. Start it only with `game.ps1 start`, never by
+The test game always runs minimized, because the PC is in use while tests run. Its sound is on,
+but muted in Windows' volume mixer. `start`, `level`, `shot`, `test` and `views` show it for some
+seconds on the second monitor, behind the other windows. Start it only with `game.ps1 start`, never by
 hand, and always end with `stop`, also after a crash, because `stop` puts the player's display,
 graphics and volume settings back.
 In every test round open the page that was changed and run `views`: it shows the game in

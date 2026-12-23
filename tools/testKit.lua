@@ -26,6 +26,7 @@ local mouse -- {x, y} while the test holds the mouse, otherwise nil
 local clipboard = "" -- the player's own clipboard is left alone
 local widgetFunctions = {"Button", "InvisibleButton", "Selectable1", "InputText", "SliderFloat", "BeginCombo", "Checkbox"}
 local harmlessLog = "quite slow"
+local maxDistance = 300 -- meters from the middle of the map
 local testMark = "simpleTuneTest begins: " -- a log line per test, so that trouble in the log can be told to belong to one
 
 local function state() return simpleTune_bridge.getState() end
@@ -120,8 +121,18 @@ function t.rebuild(what, action)
   return state().info
 end
 
+-- A new car appears where the last one was. After hours of driving that can be past the edge of
+-- the map, where it falls forever.
+local function returnToStart()
+  local vehicle, start = getPlayerVehicle(0), scenetree.findObject("spawn_default")
+  if not vehicle or not start then return end
+  local place = start:getPosition()
+  if vehicle:getPosition():distance(place) > maxDistance then spawn.safeTeleport(vehicle, place, quat(0, 0, 0, 1)) end
+end
+
 -- config: the name of a .pc file of the model, without the ending.
 function t.spawn(model, config)
+  returnToStart()
   return t.rebuild(model .. " " .. config, function()
     core_vehicles.replaceVehicle(model, {config = "vehicles/" .. model .. "/" .. config .. ".pc"})
   end)

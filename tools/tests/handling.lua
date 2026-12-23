@@ -1,0 +1,98 @@
+-- SimpleTune: the settings of one thing leave the others alone, whether the car itself or
+-- another mod has changed them. About a minute.
+
+-- Counts how often the car's dampers and sway bars are written to, until stopCounting.
+local startCounting = [[
+  local real = obj
+  simpleTuneTestCounts = {real = real, dampers = 0, bars = 0}
+  local counted = {setBoundedBeamDamp = "dampers", setTorsionbarSpringDamp = "bars"}
+  local calls = {}
+  obj = setmetatable({}, {__index = function(_, name)
+    calls[name] = calls[name] or function(_, ...)
+      if counted[name] then simpleTuneTestCounts[counted[name]] = simpleTuneTestCounts[counted[name]] + 1 end
+      return real[name](real, ...)
+    end
+    return calls[name]
+  end})]]
+local stopCounting = [[
+  local counts = simpleTuneTestCounts
+  obj, simpleTuneTestCounts = counts.real, nil
+  return {dampers = counts.dampers, bars = counts.bars}]]
+
+local function countWrites(t, action)
+  t.car(startCounting)
+  local ok, err = pcall(action)
+  t.sleep(3) -- the settings are applied a second time once the car has settled
+  local counts = t.car(stopCounting)
+  if not ok then error(err, 0) end
+  return counts
+end
+
+local readPressure = [[
+  local group = v.data.pressureGroups[v.data.wheels[0].pressureGroup]
+  return (obj:getGroupPressure(group) - 101325) / 6894.757]]
+
+return {
+  {name = "Handling: adaptive dampers and sway bars keep the drive mode's setting", run = function(t)
+    t.spawn("etkc", "kc8x_ttsport_plus_DCT")
+    t.sleep(3)
+    local counts = countWrites(t, function() simpleTune_chassisTuner.change({brakeForce = 1.2}) end)
+    t.equal("the brakes write to no damper", counts.dampers, 0)
+    t.equal("and to no sway bar", counts.bars, 0)
+    counts = countWrites(t, function() simpleTune_chassisTuner.change({dampingFront = 1.3}) end)
+    t.check("the damping does", counts.dampers > 0)
+    t.equal("but to no sway bar", counts.bars, 0)
+    counts = countWrites(t, function() simpleTune_chassisTuner.reset() end)
+    t.check("going back to stock does as well", counts.dampers > 0)
+  end},
+  {name = "Handling: grip leaves the tire pressure alone", run = function(t)
+    t.spawn("starlander", "limo_base")
+    t.sleep(2)
+    local stock = t.car(readPressure)
+    t.car([[
+      for _, wheel in pairs(v.data.wheels) do
+        obj:setGroupPressure(v.data.pressureGroups[wheel.pressureGroup], 12 * 6894.757 + 101325)
+      end]])
+    t.sleep(1)
+    local low = t.car(readPressure)
+    t.note(string.format("stock %.1f PSI, let down to %.1f PSI", stock, low))
+    simpleTune_tireTuner.change({gripFront = 1.2, gripRear = 1.2})
+    t.sleep(1.5)
+    t.near("after the grip was changed", t.car(readPressure), low, 0.1)
+    simpleTune_tireTuner.change({pressureFront = 40, pressureRear = 40})
+    t.sleep(1.5)
+    t.check("the pressure setting still works", t.car(readPressure) > stock * 1.1, t.car(readPressure))
+    simpleTune_tireTuner.reset()
+    t.sleep(1.5)
+    t.near("and goes back to stock", t.car(readPressure), stock, 0.1)
+  end},
+  {name = "Handling: a setting that failed is tried again after a reset", run = function(t)
+    t.spawn("covet", "15zxi_M")
+    local getMass = "local mass = 0 for _, node in pairs(v.data.nodes) do mass = mass + obj:getNodeMass(node.cid) end return mass"
+    local own = t.car(getMass)
+    t.expectLog("Module 'weight' failed in apply")
+    t.car([[local weight = require("simpleTune/weight") weight.real = weight.apply weight.apply = function() error("made to fail by a test") end]])
+    simpleTune_bodyTuner.change({weight = 1.2})
+    t.sleep(2.5)
+    t.near("it failed", t.car(getMass), own, 0.01)
+    t.car([[local weight = require("simpleTune/weight") weight.apply = weight.real obj:requestReset(RESET_PHYSICS)]])
+    t.sleep(4)
+    t.check("the reset brings it", t.car(getMass) > own * 1.1, t.car(getMass))
+    simpleTune_bodyTuner.reset()
+  end},
+  {name = "Handling: the loud turbo gets along with a mod that wraps it", run = function(t)
+    t.spawn("covet", "turbo")
+    t.tune({exhaust = "straight"})
+    t.car([[
+      local turbo = powertrain.getDevice("mainEngine").turbocharger
+      local before = turbo.updateSounds
+      turbo.updateSounds = function(...) simpleTuneTestCalls = (simpleTuneTestCalls or 0) + 1 before(...) end]])
+    t.tune({exhaust = "straight", power = 1.2})
+    t.sleep(0.5)
+    local first = t.car("return simpleTuneTestCalls or 0")
+    t.sleep(0.5)
+    local calls = t.car("return simpleTuneTestCalls or 0") - first
+    t.check("it is called once per frame", calls > 0 and calls < 2000, calls)
+    t.tune(nil)
+  end}
+}

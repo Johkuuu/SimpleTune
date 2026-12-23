@@ -307,7 +307,8 @@ function t.setClipboard(text) clipboard = text end
 function t.getClipboard() return clipboard end
 
 -- A helper file in the folder of this one, for example "carRobot.lua". Returns what the file returns.
-function t.include(name)
+-- For the top of a test file: simpleTuneTest.include.
+function M.include(name)
   local path = M.folder .. name
   return assert(loadstring(readFile(path) or "error('no such file: " .. name .. "')", "@" .. path))()
 end
@@ -397,7 +398,10 @@ function M.start(files)
       local path = file.path
       local chunk, err = loadstring(readFile(path) or "error('no such file')", "@" .. path)
       local ok, tests = pcall(chunk or function() error(err, 0) end)
-      if not ok then tests = {{name = path, run = function() error(tests, 0) end}} end
+      if not ok then
+        local message = tests
+        tests = {{name = path .. " " .. file.filter, run = function() error(message, 0) end}}
+      end
       for _, test in ipairs(tests) do
         if test.name:find(file.filter, 1, true) then runTest(test) end
       end

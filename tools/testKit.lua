@@ -16,11 +16,17 @@ local job -- the running job, see core_jobsystem
 local current -- the result of the running test
 local replies, lastReply = {}, 0
 local originals = {} -- ImGui functions replaced while testing
-local items = {} -- widget label -> {left, top, right, bottom, frame}
+-- widget label -> {left, top, right, bottom, frame, label, kind = the ImGui function, isVisible, combo = the
+-- list it is in, and for a slider value, min, max}
+local items = {}
+local openCombo -- label of the list that is being drawn
+local isPageOpen = false -- the page of the window is being drawn
+local pageArea -- {left, top, right, bottom} of the page
 local mouse -- {x, y} while the test holds the mouse, otherwise nil
 local clipboard = "" -- the player's own clipboard is left alone
 local widgetFunctions = {"Button", "InvisibleButton", "Selectable1", "InputText", "SliderFloat", "BeginCombo", "Checkbox"}
 local harmlessLog = "quite slow"
+local testMark = "simpleTuneTest begins: " -- a log line per test, so that trouble in the log can be told to belong to one
 
 local function state() return simpleTune_bridge.getState() end
 
@@ -190,13 +196,33 @@ local function watchWidgets()
           local a, b, c = original(label, ...)
           if type(label) == "string" then
             local from, to = im.GetItemRectMin(), im.GetItemRectMax()
-            items[label] = {from.x, from.y, to.x, to.y, frame}
+            local item = {from.x, from.y, to.x, to.y, frame, label = label, kind = name, isVisible = im.IsItemVisible(), combo = openCombo, isOnPage = isPageOpen}
+            if name == "SliderFloat" then
+              local value, min, max = ...
+              item.value, item.min, item.max = value[0], min, max
+            elseif name == "BeginCombo" and a then
+              openCombo = label
+            end
+            items[label] = item
           end
           return a, b, c
         end
       end)
     end
   end
+  replace("BeginChild1", function(original)
+    return function(name, ...)
+      local isShown = original(name, ...)
+      if name == "simpleTuneTab" then
+        isPageOpen = true
+        local position, size = im.GetWindowPos(), im.GetWindowSize()
+        pageArea = {position.x, position.y, position.x + size.x, position.y + size.y}
+      end
+      return isShown
+    end
+  end)
+  replace("EndChild", function(original) return function() isPageOpen = false original() end end)
+  replace("EndCombo", function(original) return function() openCombo = nil original() end end)
   replace("SetClipboardText", function() return function(text) clipboard = text end end)
   replace("GetClipboardText", function() return function() return clipboard end end)
 end
@@ -208,6 +234,20 @@ function t.find(label)
       if item[5] >= frame - 1 and (name == label or name:match("^(.-)##") == label) then return item end
     end
   end, 3)
+end
+
+-- Every widget that was drawn on the last frame, from top to bottom. kind: the ImGui function, nil for all.
+function t.items(kind)
+  local list = {}
+  for _, item in pairs(items) do
+    if item[5] >= frame - 1 and (not kind or item.kind == kind) then table.insert(list, item) end
+  end
+  table.sort(list, function(a, b)
+    if a[2] ~= b[2] then return a[2] < b[2] end
+    if a[1] ~= b[1] then return a[1] < b[1] end
+    return a.label < b.label
+  end)
+  return list
 end
 
 local function moveTo(item, share)
@@ -242,6 +282,34 @@ function t.scroll(label, notches)
   moveTo(t.find(label), 0.5)
   im.ImGuiIO_AddMouseWheelEvent(im.GetIO(), 0, notches)
   t.frames(10)
+end
+
+-- Where the page is on the screen: {left, top, right, bottom}.
+function t.pageArea() return pageArea end
+
+-- Turns the wheel once in the middle of an area.
+function t.wheel(area, notches)
+  mouse = mouse or {}
+  mouse.x, mouse.y = area[1] + (area[3] - area[1]) * 0.985, (area[2] + area[4]) / 2
+  t.frames(1)
+  im.ImGuiIO_AddMouseWheelEvent(im.GetIO(), 0, notches)
+  t.frames(3)
+end
+
+-- Types into the text field that was clicked last.
+function t.type(text)
+  im.ImGuiIO_AddInputCharactersUTF8(im.GetIO(), text)
+  t.frames(3)
+end
+
+-- What the mod reads when a build code is pasted, and where it puts one that is copied.
+function t.setClipboard(text) clipboard = text end
+function t.getClipboard() return clipboard end
+
+-- A helper file in the folder of this one, for example "carRobot.lua". Returns what the file returns.
+function t.include(name)
+  local path = M.folder .. name
+  return assert(loadstring(readFile(path) or "error('no such file: " .. name .. "')", "@" .. path))()
 end
 
 -- Takes the mouse off every widget.
@@ -296,9 +364,10 @@ end
 -- The trouble in the log since the run began. The game writes its log with a delay.
 local function findLogTrouble(position)
   job.sleep(1.5)
-  local lines = {}
+  local lines, test = {}, ""
   for line in readLog(position):gmatch("[^\r\n]+") do
-    if isTrouble(line) and not isExpected(line) then table.insert(lines, line:sub(1, 300)) end
+    test = line:match(testMark .. "(.*)") or test
+    if isTrouble(line) and not isExpected(line) then table.insert(lines, "[" .. test .. "] " .. line:sub(1, 300)) end
   end
   return lines
 end
@@ -306,6 +375,7 @@ end
 local function runTest(test)
   current = {name = test.name, checks = 0, failed = {}, notes = {}}
   M.running = test.name
+  log("I", "test", testMark .. test.name)
   local clock = hptimer()
   local ok, err = xpcall(function() test.run(t) end, function(message) return tostring(message) end)
   if not ok then fail(tostring(err)) end
@@ -317,6 +387,7 @@ end
 -- files: {path inside the user folder, filter = only the tests with this text in their name}.
 function M.start(files)
   M.expected = {}
+  M.folder = files[1].path:match("^(.*/)tests/")
   extensions.core_jobsystem.create(holdMouse, 1)
   extensions.core_jobsystem.create(function(newJob)
     job = newJob

@@ -33,7 +33,7 @@ local fillSize = im.ImVec2(0, 0) -- the rest of the window
 local windowOpen = im.BoolPtr(false)
 local tabErrors = {} -- tab id -> error message, so a broken tab is logged once
 local partErrors = {} -- frame part name -> last error message, so it is logged once
-local activeTabId
+local activeTabId = "quickTune" -- the page the window opens with, until the player goes to another one
 local shownTabs = {} -- reused every frame
 local lastPages = {} -- category id -> id of the page last looked at
 
@@ -222,7 +222,7 @@ end
 
 local function onDeserialized(data)
   if not data then return end
-  activeTabId = data.tab
+  activeTabId = data.tab or activeTabId
   if data.open then setOpen(true) end
 end
 

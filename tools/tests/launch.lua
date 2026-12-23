@@ -85,6 +85,7 @@ end
 return {
   {name = "Launch: the page", run = function(t)
     t.spawn("covet", "turbo")
+    simpleTune_tuner.resetLaunch() -- the last run may have left something
     t.tab("launch")
     t.shot("launch stock")
     t.click("Launch control")

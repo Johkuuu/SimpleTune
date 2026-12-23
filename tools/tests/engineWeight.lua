@@ -138,7 +138,7 @@ return {
   end},
   checkCar("covet", "turbo", {v10, small, diesel, truck}),
   checkCar("etk800", "844_250_A", {small, v10, truck}),
-  checkCar("autobello", "110a", {covet, v10, diesel}),
+  checkCar("autobello", "110a_m", {covet, v10, diesel}),
   checkCar("bolide", "350", {small, diesel, truck}),
   checkCar("pickup", "d15_4wd_A", {small, truck}),
   checkCar("us_semi", "tc83_longhaul", {small, v10})

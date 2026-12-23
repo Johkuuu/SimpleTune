@@ -253,13 +253,14 @@ switch ($Command) {
         # The game makes its window before it reads the settings, so it is watched from the start.
         $window = Get-GameWindow
         if ($window -ne [IntPtr]::Zero -and -not [SimpleTuneDev.Window]::IsIconic($window)) {
-          # The game shows itself and may take the focus. It is too busy to be minimized yet.
-          if ([SimpleTuneDev.Window]::GetForegroundWindow() -eq $window) { [SimpleTuneDev.Window]::SetForegroundWindow($inUse) | Out-Null }
+          Restore-Focus $window $inUse # the game shows itself, and is too busy to be minimized yet
           if (-not (Test-OnTestScreen $window)) { Move-ToTestScreen $window }
         }
         Start-Sleep -Milliseconds 100
       }
       Set-GameDisplay "Window" $width $height
+      # The game's own UI stands still in a minimized game, so it gets the time to start.
+      if (-not (Wait-Lua "extensions.ui_router.getState().currentRoute ~= nil" 60)) { throw "The game's UI did not start within 60 seconds." }
       Set-Minimized (Get-GameWindow)
       Set-GameSound $true
       # Nobody plays the test game, so it need not slow down while another window is in use.

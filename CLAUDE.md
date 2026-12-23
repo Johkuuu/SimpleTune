@@ -64,7 +64,8 @@ Two Lua worlds that share nothing but messages:
 - `tools/check.sh`: checks syntax, lint, English-only characters and the version lines
   without the game (needs `luajit` and `luacheck`).
 - `tools/gameWindow.ps1`: loaded by `game.ps1`. Keeps the test game minimized, shows it on the
-  second monitor while a picture is taken, changes its window form, and restores the player's own settings on `stop`.
+  second monitor while a picture is taken, changes its window form, and restores the player's own
+  settings on `stop`.
 
 ## GE / vehicle boundary
 
@@ -114,9 +115,10 @@ Tests run without snow: `start` switches the mod Snow Anywhere off and `stop` pu
 setting back. Test a new feature once with `snow on`, to see that the two mods get along.
 
 The test game always runs minimized, because the PC is in use while tests run. Its sound is on, but
-a minimized game is not heard. `shot`, `test` and `views` show it for a moment on the second monitor,
-muted, behind the other windows and without taking the focus. Start it only with `game.ps1 start`, never by hand, and always end with `stop`,
-also after a crash, because `stop` puts the player's display, graphics and volume settings back.
+a minimized game is not heard. `start`, `shot`, `test` and `views` show it for some seconds on the
+second monitor, muted and behind the other windows. Start it only with `game.ps1 start`, never by
+hand, and always end with `stop`, also after a crash, because `stop` puts the player's display,
+graphics and volume settings back.
 In every test round open the page that was changed and run `views`: it shows the game in
 several window sizes, borderless, fullscreen and with several quality presets, and takes
 a `shot` of each. Look at all of them.

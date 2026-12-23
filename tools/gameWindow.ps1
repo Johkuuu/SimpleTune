@@ -53,6 +53,11 @@ function Set-GameSound([bool]$isOn) {
   Invoke-Lua "settings.setState({AudioMasterVol = $(if ($isOn) { $own } else { 0 })})" | Out-Null
 }
 
+# The game sometimes takes the focus when its window appears. This gives it back to the window in use.
+function Restore-Focus([IntPtr]$window, [IntPtr]$inUse) {
+  if ([SimpleTuneDev.Window]::GetForegroundWindow() -eq $window) { [SimpleTuneDev.Window]::SetForegroundWindow($inUse) | Out-Null }
+}
+
 function Set-Minimized([IntPtr]$window) {
   # 6 hands the focus to the window used before the game, 7 leaves the focus where it is.
   $command = if ([SimpleTuneDev.Window]::GetForegroundWindow() -eq $window) { 6 } else { 7 }
@@ -67,12 +72,14 @@ function Show-Game {
   if ($window -eq [IntPtr]::Zero) { throw "The game window was not found." }
   if (-not [SimpleTuneDev.Window]::IsIconic($window)) { return $false }
   Set-GameSound $false
+  $inUse = [SimpleTuneDev.Window]::GetForegroundWindow()
   $showWithoutFocus = 4
   $bottom = [IntPtr]1
   $noMoveNoSizeNoActivate = 0x0002 -bor 0x0001 -bor 0x0010
   [SimpleTuneDev.Window]::ShowWindowAsync($window, $showWithoutFocus) | Out-Null
   for ($try = 0; $try -lt 40 -and [SimpleTuneDev.Window]::IsIconic($window); $try++) { Start-Sleep -Milliseconds 25 }
   [SimpleTuneDev.Window]::SetWindowPos($window, $bottom, 0, 0, 0, 0, $noMoveNoSizeNoActivate) | Out-Null
+  Restore-Focus $window $inUse
   Start-Sleep -Milliseconds 400 # a few frames, so that a picture is not an old or empty one
   return $true
 }

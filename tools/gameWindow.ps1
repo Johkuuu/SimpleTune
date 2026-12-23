@@ -17,10 +17,6 @@ if (-not ("SimpleTuneDev.Window" -as [type])) {
 [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
 [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr window, int command);
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
-[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, IntPtr processId);
-[DllImport("user32.dll")] public static extern bool AttachThreadInput(uint thread, uint toThread, bool isAttached);
-[DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
 public struct RECT { public int Left, Top, Right, Bottom; }
 public struct POINT { public int X, Y; }
 "@
@@ -50,22 +46,21 @@ function Get-GameWindow {
   return [IntPtr]::Zero
 }
 
-# The game sometimes takes the focus when its window appears. This gives it back to the window in use.
-function Restore-Focus([IntPtr]$window, [IntPtr]$inUse) {
-  if ([SimpleTuneDev.Window]::GetForegroundWindow() -ne $window -or $inUse -eq $window) { return }
-  # Windows only lets the program that has the focus give it away, so this thread joins the game's.
-  $gameThread = [SimpleTuneDev.Window]::GetWindowThreadProcessId($window, [IntPtr]::Zero)
-  $thisThread = [SimpleTuneDev.Window]::GetCurrentThreadId()
-  [SimpleTuneDev.Window]::AttachThreadInput($thisThread, $gameThread, $true) | Out-Null
-  [SimpleTuneDev.Window]::SetForegroundWindow($inUse) | Out-Null
-  [SimpleTuneDev.Window]::AttachThreadInput($thisThread, $gameThread, $false) | Out-Null
-}
-
 function Set-Minimized([IntPtr]$window) {
   # 6 hands the focus to the window used before the game, 7 leaves the focus where it is.
   $command = if ([SimpleTuneDev.Window]::GetForegroundWindow() -eq $window) { 6 } else { 7 }
   [SimpleTuneDev.Window]::ShowWindowAsync($window, $command) | Out-Null
   for ($try = 0; $try -lt 40 -and -not [SimpleTuneDev.Window]::IsIconic($window); $try++) { Start-Sleep -Milliseconds 50 }
+}
+
+function Show-BehindOthers([IntPtr]$window) {
+  $showWithoutFocus = 4
+  $bottom = [IntPtr]1
+  $noMoveNoSizeNoActivate = 0x0002 -bor 0x0001 -bor 0x0010
+  [SimpleTuneDev.Window]::ShowWindowAsync($window, $showWithoutFocus) | Out-Null
+  for ($try = 0; $try -lt 40 -and [SimpleTuneDev.Window]::IsIconic($window); $try++) { Start-Sleep -Milliseconds 25 }
+  [SimpleTuneDev.Window]::SetWindowPos($window, $bottom, 0, 0, 0, 0, $noMoveNoSizeNoActivate) | Out-Null
+  Start-Sleep -Milliseconds 50
 }
 
 # Shows the minimized game behind the other windows, without focus. Returns true if it was minimized:
@@ -74,15 +69,14 @@ function Show-Game {
   $window = Get-GameWindow
   if ($window -eq [IntPtr]::Zero) { throw "The game window was not found." }
   if (-not [SimpleTuneDev.Window]::IsIconic($window)) { return $false }
-  $inUse = [SimpleTuneDev.Window]::GetForegroundWindow()
-  $showWithoutFocus = 4
-  $bottom = [IntPtr]1
-  $noMoveNoSizeNoActivate = 0x0002 -bor 0x0001 -bor 0x0010
-  [SimpleTuneDev.Window]::ShowWindowAsync($window, $showWithoutFocus) | Out-Null
-  for ($try = 0; $try -lt 40 -and [SimpleTuneDev.Window]::IsIconic($window); $try++) { Start-Sleep -Milliseconds 25 }
-  [SimpleTuneDev.Window]::SetWindowPos($window, $bottom, 0, 0, 0, 0, $noMoveNoSizeNoActivate) | Out-Null
-  # Time for a few frames, so that a picture is not an old or empty one.
-  for ($try = 0; $try -lt 16; $try++) { Restore-Focus $window $inUse; Start-Sleep -Milliseconds 25 }
+  Show-BehindOthers $window
+  # The first time after its start the game takes the focus. Minimizing gives it back, and the second
+  # time the game leaves it alone.
+  if ([SimpleTuneDev.Window]::GetForegroundWindow() -eq $window) {
+    Set-Minimized $window
+    Show-BehindOthers $window
+  }
+  Start-Sleep -Milliseconds 400 # a few frames, so that a picture is not an old or empty one
   return $true
 }
 

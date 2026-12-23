@@ -244,7 +244,6 @@ switch ($Command) {
       $width, $height = Read-Size $Argument
       Set-TestDisplay $width $height
       # Start-Process can't start a program minimized without giving it the focus.
-      $inUse = [SimpleTuneDev.Window]::GetForegroundWindow()
       $shell = New-Object -ComObject WScript.Shell
       $shell.CurrentDirectory = Split-Path (Split-Path $gameExe)
       $shell.Run("`"$gameExe`" -enablemcp", 7) | Out-Null # 7 = minimized without focus
@@ -253,9 +252,9 @@ switch ($Command) {
         if ((Get-Date) -gt $deadline) { throw "The game did not answer on $url within 120 seconds." }
         # The game makes its window before it reads the settings, so it is watched from the start.
         $window = Get-GameWindow
-        if ($window -ne [IntPtr]::Zero -and -not [SimpleTuneDev.Window]::IsIconic($window)) {
-          Restore-Focus $window $inUse # the game shows itself, and is too busy to be minimized yet
-          if (-not (Test-OnTestScreen $window)) { Move-ToTestScreen $window }
+        # It is too busy to be minimized before it answers.
+        if ($window -ne [IntPtr]::Zero -and -not [SimpleTuneDev.Window]::IsIconic($window) -and -not (Test-OnTestScreen $window)) {
+          Move-ToTestScreen $window
         }
         Start-Sleep -Milliseconds 100
       }

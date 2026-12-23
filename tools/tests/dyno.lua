@@ -1,91 +1,115 @@
 -- SimpleTune: the Dyno page and the curves behind it.
 
+local dynoCurves = require("simpleTune/dynoCurves")
+
+-- What the page shows: the curve of now, the faint one or nil, and whether that is the car as it came.
 local function getCurves(t)
-  local state = t.state()
-  return simpleTune_dyno.getNow(state), simpleTune_dyno.getUntuned(state), simpleTune_dyno.getOriginal(state)
+  return simpleTune_dyno.getNow(t.state()), simpleTune_dyno.getBefore(t.state())
 end
 
 -- The peaks of a curve are those the rest of the window shows.
-local function checkPeaks(t, what, curve, figures)
+local function checkNow(t, what)
+  local curve, figures = simpleTune_dyno.getNow(t.state()), t.state().result
   if not t.check(what .. ": a curve", curve) then return end
   t.near(what .. ": peak power", curve.peakPower, figures.power, 0.005)
   t.near(what .. ": peak torque", curve.peakTorque, figures.torque, 0.005)
   t.check(what .. ": enough points", curve.count > 20 and curve.count < 130, curve.count)
 end
 
-local function checkNow(t, what)
-  checkPeaks(t, what, getCurves(t), t.state().result)
-end
-
--- Drives, and compares the points of the run with the curve. lowest, highest: shares of the
--- curve's peak power the run has to reach.
-local function checkRun(t, what, seconds, lowest, highest)
-  t.drive(seconds)
-  local run, now = simpleTune_dyno.getRun(t.state()), getCurves(t)
-  if not t.check(what .. ": a run", run) then return end
-  local count = 0
-  for _ in pairs(run.torque) do count = count + 1 end
-  local share = run.peakPower / now.peakPower
-  t.note(string.format("%s: %d points, %.1f %% of the curve's power, %.1f %% of its torque", what, count, share * 100, run.peakTorque / now.peakTorque * 100))
-  t.check(what .. ": enough points", count > 15, count)
-  t.check(what .. ": reaches the curve", share >= lowest and share <= highest, share)
+-- Drives with gear changes and a lift, and notes on every frame the revs on the chart and the
+-- curves that are drawn. Nothing but the revs may move, and those without jumps.
+local function checkDrive(t, what)
+  local smoothRevs = require("simpleTune/ui/smoothRevs")
+  local original, now, before = smoothRevs.get, getCurves(t)
+  local frames, moves, longest, last, lastLive, longestSent, isCalm = 0, 0, 0, nil, nil, 0, true
+  smoothRevs.get = function(live)
+    local shown = original(live)
+    local newNow, newBefore = getCurves(t)
+    isCalm = isCalm and newNow == now and newBefore == before
+    if shown and last then
+      frames = frames + 1
+      if shown ~= last then moves = moves + 1 end
+      longest = math.max(longest, math.abs(shown - last))
+    end
+    if live and lastLive then longestSent = math.max(longestSent, math.abs(live.rpm - lastLive)) end
+    last, lastLive = shown, live and live.rpm
+    return shown
+  end
+  local ok, err = pcall(function()
+    t.drive(4)
+    t.drive(2)
+  end)
+  smoothRevs.get = original
+  if not ok then error(err, 0) end
+  t.note(string.format("%s: %d frames, the revs moved on %d of them, by %.0f RPM at most (the car sent steps of %.0f)", what, frames, moves, longest, longestSent))
+  t.check(what .. ": the curves stay as they are", isCalm)
+  t.check(what .. ": the revs move steadily", moves > frames * 0.5 and longest < longestSent * 0.6, longest)
 end
 
 return {
-  {name = "Dyno: the curves follow the sliders", run = function(t)
+  {name = "Dyno: the curve follows the sliders, the stock car stays", run = function(t)
     t.spawn("covet", "turbo")
-    simpleTune_dyno.onDeserialized({}) -- nothing kept from an earlier run
+    simpleTune_dyno.onDeserialized({}) -- nothing left of an earlier run
     t.rebuild("the same car again", function() core_vehicles.replaceVehicle("covet", {config = "vehicles/covet/turbo.pc"}) end)
     t.tab("dyno")
-    local now, untuned, original = getCurves(t)
+    local stock, before = getCurves(t)
     checkNow(t, "stock")
-    checkRun(t, "turbo", 8, 0.97, 1.03)
-    t.shot("dyno run with a turbo")
-    t.check("the car as it came is known", original)
-    t.near("stock equals untuned", now.peakPower, untuned.peakPower, 0.005)
+    t.check("nothing to compare with yet", before == nil)
+    t.shot("dyno stock car")
     t.tune({power = 1.5})
-    t.check("a change clears the run", not simpleTune_dyno.getRun(t.state()))
     checkNow(t, "power at 150 %")
-    now, untuned = getCurves(t)
-    t.near("150 % against no tune", now.peakPower, untuned.peakPower * 1.5, 0.01)
-    t.frames(2)
-    t.click("Keep curve")
-    t.near("the kept curve", simpleTune_dyno.getKept().peakPower, now.peakPower, 0.001)
-    t.tune({power = 2})
+    local now, isOriginal
+    now, before, isOriginal = getCurves(t)
+    t.check("the stock car is there to compare with", before and isOriginal)
+    t.near("it is the one from before", before.peakPower, stock.peakPower, 0.005)
+    t.near("150 % against stock", now.peakPower, before.peakPower * 1.5, 0.01)
     t.click("##simpleTuneDynoChart", 0.6)
-    t.shot("dyno kept curve")
+    t.shot("dyno tuned, mouse on the chart")
+    t.releaseMouse()
+    checkDrive(t, "turbo")
+    t.shot("dyno after driving")
+    t.car("input.event('brake', 0, 2) obj:requestReset(RESET_PHYSICS)")
+    t.sleep(1)
+    now, before = getCurves(t)
+    t.near("the same curve after a reset", now.peakPower, stock.peakPower * 1.5, 0.01)
+    t.check("the stock car after a reset", before)
+    t.tune({revLimit = 6500, power = 1})
+    now, before = getCurves(t)
+    t.check("a rev limit is a change too", before and now.rpm[now.count] < before.rpm[before.count])
+    t.tune(nil)
+    t.check("back at stock there is nothing to compare", select(2, getCurves(t)) == nil)
   end},
   {name = "Dyno: before and after an engine swap", run = function(t)
-    local vehicleId = t.state().vehicleId
-    local _, _, original = getCurves(t)
-    t.tune(nil)
+    local vehicleId, stock = t.state().vehicleId, getCurves(t)
     local engine = t.pickEngine()
     if not t.check("an engine to swap in", engine) then return end
     t.tab("dyno")
     t.rebuild("the swap", function() simpleTune_swapper.swap(vehicleId, engine) end)
-    local now, _, after = getCurves(t)
+    local now, before, isOriginal = getCurves(t)
     checkNow(t, "swapped")
-    t.check("still the same car as it came", after == original)
-    t.check("a stronger curve", now.peakPower > original.peakPower)
-    checkRun(t, "engine without boost", 6, 0.99, 1.005)
-    t.click("##simpleTuneSegmentAs it came")
-    t.click("##simpleTuneDynoChart", 0.5)
+    t.check("still the same stock car", before and isOriginal and dynoCurves.isSame(before, stock))
+    t.check("a stronger curve", now.peakPower > stock.peakPower)
     t.shot("dyno swap")
+    simpleTune_dyno.onDeserialized({}) -- as if the car had come with this engine
+    t.check("nothing to compare a car with that came swapped", select(2, getCurves(t)) == nil)
+    t.tune({power = 1.2})
+    now, before, isOriginal = getCurves(t)
+    t.check("then it is the engine without a tune", before and isOriginal == false)
+    t.near("120 % against no tune", now.peakPower, before.peakPower * 1.2, 0.01)
+    t.shot("dyno without tune")
+    t.tune(nil)
     t.rebuild("the own engine", function() simpleTune_swapper.restore(vehicleId) end)
-    t.near("the own curve again", getCurves(t).peakPower, original.peakPower, 0.01)
-    t.releaseMouse()
-    t.shot("dyno restored")
+    t.near("the own curve again", getCurves(t).peakPower, stock.peakPower, 0.01)
   end},
   {name = "Dyno: electric motors, another car and no engine", run = function(t)
     t.spawn("vivace", "vivace_E")
     t.tab("dyno")
-    local _, _, original = getCurves(t)
     checkNow(t, "electric")
-    t.check("the kept curve is still there", simpleTune_dyno.getKept())
-    t.check("the car as it came is this one", original and original.name == t.state().info.displayName, original and original.name)
-    checkRun(t, "electric", 6, 0.95, 1.02)
-    t.click("##simpleTuneDynoChart", 0.3)
+    t.check("the last car is forgotten", select(2, getCurves(t)) == nil)
+    t.tune({power = 1.3})
+    checkDrive(t, "electric")
     t.shot("dyno electric")
+    t.tune(nil)
     t.spawn("tsfb", "unloaded")
     t.tab("dyno")
     t.check("no curve for a trailer", not getCurves(t))
@@ -102,9 +126,9 @@ return {
     end
     t.rebuild("the turbo kit", function() simpleTune_boostKits.pick(kit, kit.options[#kit.options]) end)
     t.tab("dyno")
-    local now, _, original = getCurves(t)
+    local now, before = getCurves(t)
     checkNow(t, "with the kit")
-    t.check("the kit adds power", original and now.peakPower > original.peakPower * 1.05)
+    t.check("the kit adds power", before and now.peakPower > before.peakPower * 1.05)
     t.shot("dyno turbo kit")
   end},
   {name = "A gauge pinned a second time stands before the window", run = function(t)

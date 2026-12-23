@@ -55,7 +55,7 @@ local function drawBoostSlider(label, key, settings, range, info)
   local unit = simpleTune_units.get("pressure")
   local factor = unit.factor
   local value = widgets.rangeSlider(label, settings[key], range, factor, unit.format, info)
-  if value then simpleTune_tuner.change({[key] = value / factor}) end
+  if value then simpleTune_tuner.change({[key] = simpleTune_units.fromSlider("pressure", value, range)}) end
 end
 
 -- psi: nil while the car has not sent its boost.

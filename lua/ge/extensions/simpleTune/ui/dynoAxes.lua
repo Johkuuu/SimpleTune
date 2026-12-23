@@ -6,6 +6,7 @@ local M = {}
 
 M.rows = 5 -- both side axes have the same number of steps, so that they share the lines of the grid
 local mostColumns = 9
+local rpmRounding = 100 -- the axis ends at such a number, so that the rev limit itself is on it
 
 local roundSteps = {1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10}
 local rpmSteps = {1, 2, 2.5, 5, 10}
@@ -29,7 +30,6 @@ local function makeSide(kind, highest)
   local step = roundUp(highest * unit.factor * 1.04 / M.rows, roundSteps) -- a little room above the curve
   local side = {factor = unit.factor / (step * M.rows), labels = {}}
   for row = 0, M.rows do side.labels[row] = string.format("%.6g", row * step) end
-  side.title = (kind == "power" and "Power, " or "Torque, ") .. unit.label
   return side
 end
 
@@ -40,12 +40,13 @@ local function makeColumns(lastRPM)
 end
 
 -- before: the curve to compare with, or nil. Returns {power, torque, lastRPM, columns}.
--- power and torque: {title, labels (0 is the lowest), factor}, where factor turns bhp or Nm
+-- power and torque: {labels (0 is the lowest), factor}, where factor turns bhp or Nm
 -- into a share of the axis. columns: list of {share, label}.
 function M.get(now, before)
   local revision = simpleTune_units.revision()
   if axes.now ~= now or axes.before ~= before or axes.revision ~= revision then
     local lastRPM = math.max(now.rpm[now.count], before and before.rpm[before.count] or 0)
+    lastRPM = math.ceil(lastRPM / rpmRounding) * rpmRounding
     axes = {now = now, before = before, revision = revision, lastRPM = lastRPM, columns = makeColumns(lastRPM),
       power = makeSide("power", getHighest(now, before, "peakPower")),
       torque = makeSide("torque", getHighest(now, before, "peakTorque"))}

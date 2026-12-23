@@ -4,7 +4,7 @@
 local M = {}
 
 local im = ui_imgui
-local alignment = require("simpleTune/steering/alignment")
+local alignmentDisplay = require("simpleTune/ui/alignmentDisplay")
 local slotTable = require("simpleTune/ui/slotTable")
 local infoTexts = require("simpleTune/ui/infoTexts")
 local partInfo = require("simpleTune/ui/partInfo").steering
@@ -20,27 +20,16 @@ local texts, common = infoTexts.steering, infoTexts.common
 
 local columnGap = 28 -- between the two columns
 local narrowestSlider = 90
-local displays = {} -- unit -> number format
-
-local function getDisplay(unit)
-  if not displays[unit] then
-    displays[unit] = unit == "%" and "%+.0f %%" or "%.3f " .. unit:gsub("%%", "%%%%")
-  end
-  return displays[unit]
-end
 
 local sliderLabels = setmetatable({}, {__mode = "k"}) -- setting -> slider label, made once
 
 local function drawSlider(setting, width)
   local steering = simpleTune_steering
-  local shown = alignment.toShown(setting, steering.getValue(setting))
+  local shown, minShown, maxShown, format = alignmentDisplay.get(setting, steering.getValue(setting))
   im.SetNextItemWidth(width)
   sliderLabels[setting] = sliderLabels[setting] or setting.label .. "##" .. setting.name
-  local value = widgets.slider(sliderLabels[setting], shown, setting.minShown, setting.maxShown,
-    getDisplay(setting.unit), texts[setting.kind] or texts.other)
-  if not value then return end
-  if setting.unit == "%" then value = math.floor(value + 0.5) end
-  steering.setValue(setting, alignment.fromShown(setting, value))
+  local value = widgets.slider(sliderLabels[setting], shown, minShown, maxShown, format, texts[setting.kind] or texts.other)
+  if value then steering.setValue(setting, alignmentDisplay.fromShown(setting, value)) end
 end
 
 -- Front settings go on the left and rear ones on the right, the same kind side by side.

@@ -61,20 +61,28 @@ local function findUnit(kind, id)
   end
 end
 
+-- Returns nil if the game's setting can't be read or names a unit that is not known here.
 local function readGameUnit(kind)
   local ok, id = pcall(settings.getValue, kind.gameSetting)
   if not ok then log("W", "simpleTune", "Could not read the game's unit setting " .. kind.gameSetting .. ": " .. tostring(id)) end
-  return ok and findUnit(kind, id) or kind.units[1]
+  return ok and findUnit(kind, id) or nil
 end
 
--- Works out every kind's unit. A kind without a saved choice follows the game.
+-- Works out every kind's unit. A kind without a saved choice follows the game. So does one
+-- whose saved choice is the game's unit: when the game's options then change, the choice is
+-- dropped. Only a change seen here counts, never what the game has at the start: its own default
+-- units can be others after its Lua is reloaded, because it reads the computer's language then.
 local function refresh()
   for _, kind in ipairs(kinds) do
-    local saved = userSettings.get(settingPrefix .. kind.id)
-    local savedUnit = saved and findUnit(kind, saved)
-    kind.gameUnit = readGameUnit(kind)
-    kind.followsGame = not savedUnit
+    local key = settingPrefix .. kind.id
+    local gameUnit, savedUnit = readGameUnit(kind), findUnit(kind, userSettings.get(key))
+    if savedUnit and gameUnit and savedUnit ~= gameUnit and savedUnit == kind.gameUnit then
+      userSettings.set(key, nil)
+      savedUnit = nil
+    end
+    kind.gameUnit = gameUnit or kind.units[1]
     kind.unit = savedUnit or kind.gameUnit
+    kind.followsGame = kind.unit == kind.gameUnit
     kind.choice = kind.unit.id
     if not kind.options then
       kind.options = {}
@@ -112,17 +120,46 @@ function M.fromShown(kindId, shown)
   return (math.floor(shown / unit.step + 0.5) * unit.step - unit.offset) / unit.factor
 end
 
+-- What a slider was dragged to, in the mod's own unit. Where it shows the same number as the
+-- stock value or an end of its range, it is exactly that value: those rarely are round
+-- numbers in every unit. range: {min, max, stock} in the mod's own unit.
+function M.fromSlider(kindId, shown, range)
+  local value, text = M.fromShown(kindId, shown), M.text(kindId, M.fromShown(kindId, shown))
+  for _, name in ipairs({"stock", "min", "max"}) do
+    local exact = range[name]
+    if type(exact) == "number" and M.text(kindId, exact) == text then return exact end
+  end
+  return value
+end
+
+-- string.format for a number, without the sign of a zero ("-0 cm").
+function M.format(format, value)
+  return (string.format(format, value):gsub("^[%+%-]([0%.]+)%f[^%d%.]", "%1"))
+end
+
 -- A value in the mod's own unit as text with its unit. Makes a new text, so callers
 -- that draw every frame keep it until the value or the revision changes.
 function M.text(kindId, value, signed)
   local unit = getKind(kindId).unit
-  return string.format(signed and unit.signedFormat or unit.format, value * unit.factor + unit.offset)
+  return M.format(signed and unit.signedFormat or unit.format, value * unit.factor + unit.offset)
 end
 
 -- A speed in m/s as a number and its unit.
 function M.speed(metersPerSecond)
   local unit = getKind("length").unit
   return metersPerSecond * unit.speedFactor, unit.speedLabel
+end
+
+local function fillPlace(kindId, value)
+  value = tonumber(value)
+  if kindId == "speed" then return string.format("%.0f %s", M.speed(value)) end
+  return M.text(kindId, value)
+end
+
+-- A text for the player with values in it: "{length:0.02} lower" becomes "2 cm lower" or
+-- "0.8 in lower". The value is in the mod's own unit, the kind one of those above or "speed".
+function M.fillIn(text)
+  return (text:gsub("{(%a+):([%d%.%-]+)}", fillPlace))
 end
 
 -- For the Settings page: the list of kinds, each with title, options, choice (the id of

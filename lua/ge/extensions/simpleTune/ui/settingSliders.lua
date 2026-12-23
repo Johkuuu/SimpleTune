@@ -21,7 +21,7 @@ local function drawSlider(tuner, slider, range, width)
     local kind, unit = display.unit, units.get(display.unit)
     local value = widgets.slider(slider.label, current * unit.factor, range.min * unit.factor, range.max * unit.factor,
       display.signed and unit.signedFormat or unit.format, slider.info)
-    if value then tuner.change({[slider.name] = units.fromShown(kind, value)}) end
+    if value then tuner.change({[slider.name] = units.fromSlider(kind, value, range)}) end
     return
   end
   local scale = slider.scale or 1

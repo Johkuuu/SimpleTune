@@ -17,7 +17,7 @@ local function getShown(label, value, display)
   if not shown then shown = {} shownValues[label] = shown end
   if shown.value ~= value or shown.display ~= display then
     shown.value, shown.display = value, display
-    local text = string.format(display, value)
+    local text = simpleTune_units.format(display, value)
     local number, unit = text:match("^([%+%-]?[%d%.,]+)%s*(.*)$")
     shown.number, shown.unit = number or text, unit or ""
   end

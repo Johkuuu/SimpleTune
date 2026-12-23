@@ -5,7 +5,6 @@
 
 local M = {}
 
-local dynoRun = require("simpleTune/dynoRun")
 local launchControl = require("simpleTune/launchControl")
 
 local hpPerWatt = 1 / 745.7 -- mechanical horsepower (bhp), as the rest of the mod uses
@@ -40,7 +39,6 @@ function M.init(device)
   else
     engine = device
   end
-  dynoRun.init(engine, motors)
 end
 
 local function readEngine()
@@ -86,7 +84,6 @@ function M.read(isBroken)
   elseif #motors > 0 then
     readMotors()
   end
-  data.run = dynoRun.get() -- see dynoRun.lua
   return data
 end
 

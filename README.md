@@ -212,7 +212,7 @@ AI model chose, and they are stated here so nobody mistakes them for data.
 
 ## Code layout
 
-About 10,500 lines of Lua in small files, one job each.
+About 14,600 lines of Lua in small files, one job each.
 
 - `lua/ge/extensions/simpleTune.lua` and `simpleTune/`: the game-side code. Scanning
   and caching parts (`index/`), engine swaps (`swap/`), part lists (`parts/`), one

@@ -5,26 +5,29 @@
 
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
-if (-not ("SimpleTuneDev.Win32" -as [type])) {
-  Add-Type -Namespace SimpleTuneDev -Name Win32 -MemberDefinition @"
+if (-not ("SimpleTuneDev.Window" -as [type])) {
+  Add-Type -Namespace SimpleTuneDev -Name Window -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr window, out RECT rect);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out RECT rect);
 [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr window, ref POINT point);
 [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int cx, int cy, uint flags);
-[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr target, uint flags);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 public struct RECT { public int Left, Top, Right, Bottom; }
 public struct POINT { public int X, Y; }
 "@
 }
-[SimpleTuneDev.Win32]::SetProcessDPIAware() | Out-Null
+[SimpleTuneDev.Window]::SetProcessDPIAware() | Out-Null
 
 $userFolder = Join-Path $env:LOCALAPPDATA "BeamNG\BeamNG.drive\current"
 $settingsFile = Join-Path $userFolder "settings\settings.json"
 $enginePrefsFile = Join-Path $userFolder "settings\game-settings.json"
+$modFolder = Join-Path $userFolder "mods\unpacked\simple_tune"
+$modSettings = Join-Path $userFolder "settings\simpleTune" # the player's saved builds, units and pinned gauges
+$testSettings = Join-Path $userFolder "st_dev\lastTest" # what the last test made of them
 $savedFolder = Join-Path $userFolder "st_dev\playerDisplay" # exists only while the test settings are in use
 # Every setting that a test session, a window form or a quality preset changes. One line each in settings.json.
-$displaySetting = '^\s*"(Graphic\w*|PostFX\w*|WindowPlacement|AudioMasterVol|enableMcp|SkipGenerateLicencePlate|vehicleShadowEnabled|lastSplitCastersEnabled)"\s*:'
+$displaySetting = '^\s*"(Graphic\w*|PostFX\w*|WindowPlacement|AudioMasterVol|enableMcp|fpsLimitBackgroundEnabled|SkipGenerateLicencePlate|vehicleShadowEnabled|lastSplitCastersEnabled)"\s*:'
 
 function Get-TestScreen {
   $screen = [System.Windows.Forms.Screen]::AllScreens | Where-Object { -not $_.Primary } | Select-Object -First 1
@@ -39,8 +42,8 @@ function Get-GameWindow {
 }
 
 function Test-OnTestScreen([IntPtr]$window) {
-  $rect = New-Object SimpleTuneDev.Win32+RECT
-  [SimpleTuneDev.Win32]::GetWindowRect($window, [ref]$rect) | Out-Null
+  $rect = New-Object SimpleTuneDev.Window+RECT
+  [SimpleTuneDev.Window]::GetWindowRect($window, [ref]$rect) | Out-Null
   $center = New-Object System.Drawing.Point ([int](($rect.Left + $rect.Right) / 2)), ([int](($rect.Top + $rect.Bottom) / 2))
   return (Get-TestScreen).Bounds.Contains($center)
 }
@@ -49,10 +52,10 @@ function Test-OnTestScreen([IntPtr]$window) {
 # With no size only the position changes.
 function Move-ToTestScreen([IntPtr]$window, [int]$width = 0, [int]$height = 0) {
   $area = (Get-TestScreen).WorkingArea
-  $outer = New-Object SimpleTuneDev.Win32+RECT
-  $inner = New-Object SimpleTuneDev.Win32+RECT
-  [SimpleTuneDev.Win32]::GetWindowRect($window, [ref]$outer) | Out-Null
-  [SimpleTuneDev.Win32]::GetClientRect($window, [ref]$inner) | Out-Null
+  $outer = New-Object SimpleTuneDev.Window+RECT
+  $inner = New-Object SimpleTuneDev.Window+RECT
+  [SimpleTuneDev.Window]::GetWindowRect($window, [ref]$outer) | Out-Null
+  [SimpleTuneDev.Window]::GetClientRect($window, [ref]$inner) | Out-Null
   $outerWidth = $outer.Right - $outer.Left
   $outerHeight = $outer.Bottom - $outer.Top
   if ($width -gt 0) {
@@ -62,7 +65,7 @@ function Move-ToTestScreen([IntPtr]$window, [int]$width = 0, [int]$height = 0) {
   $x = $area.X + [Math]::Max(0, [int](($area.Width - $outerWidth) / 2))
   $y = $area.Y + [Math]::Max(0, [int](($area.Height - $outerHeight) / 2))
   $noZOrderNoActivate = 0x0004 -bor 0x0010
-  [SimpleTuneDev.Win32]::SetWindowPos($window, [IntPtr]::Zero, $x, $y, $outerWidth, $outerHeight, $noZOrderNoActivate) | Out-Null
+  [SimpleTuneDev.Window]::SetWindowPos($window, [IntPtr]::Zero, $x, $y, $outerWidth, $outerHeight, $noZOrderNoActivate) | Out-Null
 }
 
 function Write-Text([string]$path, [string]$text) {
@@ -88,12 +91,16 @@ function Set-TestDisplay([int]$width, [int]$height) {
     Copy-Item $settingsFile, $enginePrefsFile "$savedFolder.new"
     Move-Item "$savedFolder.new" $savedFolder
   }
+  # Copied anew each time, also after a test that was cut short: the player may have saved builds since.
+  $savedMod = Join-Path $savedFolder "simpleTune"
+  if (Test-Path $savedMod) { Remove-Item $savedMod -Recurse }
+  if (Test-Path $modSettings) { Copy-Item $modSettings $savedMod -Recurse }
   $driver = $screen.DeviceName.Replace("\", "/")
   $left = $screen.WorkingArea.X + 40
   $top = $screen.WorkingArea.Y + 20
   $placement = "0 1 -1 -1 -1 -1 $left $top $($top + $height + 39) $($left + $width + 16)" # left top bottom right
   $kept = [System.IO.File]::ReadAllLines((Join-Path $savedFolder "settings.json")) |
-    Where-Object { $_ -match $displaySetting -and $_ -notmatch '"(GraphicDisplay\w+|WindowPlacement|AudioMasterVol|enableMcp)"' }
+    Where-Object { $_ -match $displaySetting -and $_ -notmatch '"(GraphicDisplay\w+|WindowPlacement|AudioMasterVol|enableMcp|fpsLimitBackgroundEnabled)"' }
   Set-DisplayLines (@($kept) + @(
     "  `"GraphicDisplayDriver`":`"$driver`"", '  "GraphicDisplayModes":"Window"', '  "AudioMasterVol":0',
     "  `"GraphicDisplayResolutions`":`"$width $height`"", "  `"WindowPlacement`":`"$placement`""))
@@ -112,8 +119,14 @@ function Restore-PlayerDisplay {
   $saved = Join-Path $savedFolder "settings.json"
   Set-DisplayLines ([System.IO.File]::ReadAllLines($saved) | Where-Object { $_ -match $displaySetting })
   Copy-Item (Join-Path $savedFolder "game-settings.json") $enginePrefsFile -Force
+  $savedMod = Join-Path $savedFolder "simpleTune"
+  if (Test-Path $savedMod) {
+    if (Test-Path $testSettings) { Remove-Item $testSettings -Recurse }
+    if (Test-Path $modSettings) { Move-Item $modSettings $testSettings }
+    Copy-Item $savedMod $modSettings -Recurse
+  }
   Remove-Item $savedFolder -Recurse
-  Write-Host "Your own display, graphics and volume settings are back."
+  Write-Host "Your own display, graphics, volume and SimpleTune settings are back."
 }
 
 # mode: Window, Borderless or Fullscreen. A size is used for a window only.
@@ -139,37 +152,61 @@ function Set-GameDisplay([string]$mode, [int]$width, [int]$height) {
 }
 
 function Get-DisplayText {
-  $rect = New-Object SimpleTuneDev.Win32+RECT
-  [SimpleTuneDev.Win32]::GetClientRect((Get-GameWindow), [ref]$rect) | Out-Null
+  $rect = New-Object SimpleTuneDev.Window+RECT
+  [SimpleTuneDev.Window]::GetClientRect((Get-GameWindow), [ref]$rect) | Out-Null
   $state = Invoke-Lua "return settings.getValue('GraphicDisplayModes') .. ', quality ' .. settings.getValue('GraphicOverallQuality')"
   return "$($rect.Right)x$($rect.Bottom), $state"
 }
 
-# Copies the game window from the screen, because the game's own screenshot leaves ImGui windows
-# out. It is held on top of other windows for a moment, without taking focus.
+# Asks Windows for a picture of the game's window, the SimpleTune window included. It works while
+# other windows cover the game, and changes neither the focus nor the order of the windows.
 function Save-WindowShot {
   $window = Get-GameWindow
   if ($window -eq [IntPtr]::Zero) { throw "The game window was not found." }
-  $rect = New-Object SimpleTuneDev.Win32+RECT
-  $origin = New-Object SimpleTuneDev.Win32+POINT
-  [SimpleTuneDev.Win32]::GetClientRect($window, [ref]$rect) | Out-Null
-  [SimpleTuneDev.Win32]::ClientToScreen($window, [ref]$origin) | Out-Null
+  $rect = New-Object SimpleTuneDev.Window+RECT
+  [SimpleTuneDev.Window]::GetClientRect($window, [ref]$rect) | Out-Null
   if ($rect.Right -le 0 -or $rect.Bottom -le 0) { throw "The game window is minimized." }
-  $noMoveNoSizeNoActivate = 0x0001 -bor 0x0002 -bor 0x0010
-  $folder = Join-Path $userFolder "screenshots\mcp"
-  if (-not (Test-Path $folder)) { New-Item -ItemType Directory -Path $folder | Out-Null }
-  $path = Join-Path $folder ("window_" + (Get-Date -Format "yyyyMMdd_HHmmss_fff") + ".png")
   $bitmap = New-Object System.Drawing.Bitmap $rect.Right, $rect.Bottom
   $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-  try {
-    [SimpleTuneDev.Win32]::SetWindowPos($window, [IntPtr](-1), 0, 0, 0, 0, $noMoveNoSizeNoActivate) | Out-Null # topmost
-    Start-Sleep -Milliseconds 400
-    $graphics.CopyFromScreen($origin.X, $origin.Y, 0, 0, $bitmap.Size)
-  } finally {
-    [SimpleTuneDev.Win32]::SetWindowPos($window, [IntPtr](-2), 0, 0, 0, 0, $noMoveNoSizeNoActivate) | Out-Null # not topmost
-    $graphics.Dispose()
-  }
+  $target = $graphics.GetHdc()
+  $clientOnlyFullContent = 0x1 -bor 0x2
+  $isCopied = [SimpleTuneDev.Window]::PrintWindow($window, $target, $clientOnlyFullContent)
+  $graphics.ReleaseHdc($target)
+  $graphics.Dispose()
+  if (-not $isCopied) { $bitmap.Dispose(); throw "Windows gave no picture of the game window." }
+  $path = Get-ShotPath "window" "png"
   $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
   $bitmap.Dispose()
+  return $path
+}
+
+function Get-ShotPath([string]$name, [string]$ending) {
+  $folder = Join-Path $userFolder "screenshots\mcp"
+  if (-not (Test-Path $folder)) { New-Item -ItemType Directory -Path $folder | Out-Null }
+  return Join-Path $folder ($name + "_" + (Get-Date -Format "yyyyMMdd_HHmmss_fff") + "." + $ending)
+}
+
+# Puts pictures side by side on one sheet, each with its label, so that one look is enough.
+# shots: a list of @{Path; Label}.
+function Save-Sheet($shots) {
+  $columns = if ($shots.Count -le 4) { 2 } else { 3 }
+  $cellWidth, $cellHeight, $labelHeight = 800, 500, 26
+  $rows = [Math]::Ceiling($shots.Count / $columns)
+  $sheet = New-Object System.Drawing.Bitmap ($columns * $cellWidth), ([int]$rows * ($cellHeight + $labelHeight))
+  $graphics = [System.Drawing.Graphics]::FromImage($sheet)
+  $graphics.InterpolationMode = "HighQualityBicubic"
+  $font = New-Object System.Drawing.Font "Segoe UI", 12
+  for ($i = 0; $i -lt $shots.Count; $i++) {
+    $left = ($i % $columns) * $cellWidth
+    $top = [Math]::Floor($i / $columns) * ($cellHeight + $labelHeight)
+    $picture = [System.Drawing.Image]::FromFile($shots[$i].Path)
+    $scale = [Math]::Min(($cellWidth - 8) / $picture.Width, $cellHeight / $picture.Height)
+    $graphics.DrawString($shots[$i].Label, $font, [System.Drawing.Brushes]::White, $left, $top)
+    $graphics.DrawImage($picture, [int]$left, [int]($top + $labelHeight), [int]($picture.Width * $scale), [int]($picture.Height * $scale))
+    $picture.Dispose()
+  }
+  $path = Get-ShotPath "sheet" "png"
+  $sheet.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+  $font.Dispose(); $graphics.Dispose(); $sheet.Dispose()
   return $path
 }

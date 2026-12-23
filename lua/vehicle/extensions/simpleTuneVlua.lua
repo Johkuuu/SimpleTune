@@ -8,6 +8,7 @@ local logTag = "simpleTune"
 local body = require("simpleTune/body")
 local chassis = require("simpleTune/chassis")
 local driveDevices = require("simpleTune/driveDevices")
+local dynoRun = require("simpleTune/dynoRun")
 local liveData = require("simpleTune/liveData")
 local tires = require("simpleTune/tires")
 local combustionTuning = require("simpleTune/tuning")
@@ -147,6 +148,7 @@ local function updateGFX(dt)
   end
   if not liveEnabled then return end
 
+  pcall(dynoRun.sample) -- without it the live data still works
   liveTimer = liveTimer + dt
   if liveTimer < liveInterval then return end
   liveTimer = 0
@@ -160,6 +162,7 @@ local function updateGFX(dt)
     log("W", logTag, "Could not read the live data: " .. liveError)
     sendToGE("onSimpleTuneLive", {}) -- so that no old values stay on show
   end
+  dynoRun.clear()
 end
 
 local function onExtensionLoaded()

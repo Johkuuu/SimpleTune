@@ -286,6 +286,27 @@ M.liveData = {
     note = "Pinned gauges, their places and sizes are kept for the next time you play. They hide while a game menu is open."}
 }
 
+M.dyno = {
+  chart = {title = "Power and torque",
+    text = "What the engine makes at full throttle over its revs, before losses in the gearbox and axles. The curves follow every slider and part right away.",
+    points = {
+      {"Orange:", "Power, on the left axis."},
+      {"White:", "Torque, on the right axis."},
+      {"Faint:", "The same two for what you compare with."},
+      {"Dots:", "What the engine really made while you drove at full throttle with this page open. A new run draws over them, a change to the engine clears them."},
+      {"Grey line:", "The engine's revs right now."}},
+    note = "The curves are calculated from the game's own engine data with full boost and without nitrous. The dots lie below them while a turbo builds its boost and in thin mountain air, and above them with nitrous. There are none while traction control holds the throttle back. Several electric motors are added up at the same motor speed."},
+  compare = {title = "Before",
+    text = "Chooses the faint curves, the ones to compare with.",
+    points = {
+      {"As it came:", "The car's engine before SimpleTune changed any part. Missing if the car was already changed when you got it."},
+      {"Without tune:", "The parts fitted now, with every slider at stock. Shows what the sliders do."},
+      {"Kept curve:", "The one you kept with the button."}}},
+  keep = {title = "Keep curve",
+    text = "Remembers the bright curves as they are now, to compare the next change with. They stay when you change parts or get another car.",
+    note = "One curve is kept at a time, until you close the game."}
+}
+
 M.settings = {
   units = {title = "Units",
     text = "The units SimpleTune shows its numbers in. \"Game\" marks the unit set in the game's own options. Until you choose another one, SimpleTune uses that and changes with the game's options.",

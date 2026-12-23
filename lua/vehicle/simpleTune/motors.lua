@@ -5,6 +5,7 @@
 local M = {}
 
 local driveline = require("simpleTune/driveline")
+local dynoCurve = require("simpleTune/dynoCurve")
 
 local max = math.max
 local rpmToAV = math.pi / 30
@@ -104,13 +105,19 @@ function M.protect(enabled)
   end
 end
 
--- Peak figures of all motors together: {power, torque, highestRPM}.
+-- Peak figures of all motors together: {power, torque, highestRPM, curve}.
 function M.measure()
-  local result = {power = 0, torque = 0, highestRPM = 0}
+  local result, dataList = {power = 0, torque = 0, highestRPM = 0}, {}
   for _, motor in ipairs(motors) do
     local data = motor.device.torqueData
+    table.insert(dataList, data)
     result.power, result.torque = result.power + data.maxPower, result.torque + data.maxTorque
     result.highestRPM = max(result.highestRPM, motor.device.maxRPM or 0)
+  end
+  local hasCurve, curve = pcall(dynoCurve.fromMotors, dataList) -- the peaks count more than the curve
+  if hasCurve and curve then
+    -- Different motors have their peaks at different speeds, so the sum of the peaks is never reached.
+    result.curve, result.power, result.torque = curve, dynoCurve.getPeaks(curve)
   end
   return result
 end

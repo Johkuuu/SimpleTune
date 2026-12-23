@@ -6,7 +6,7 @@
 local M = {}
 
 M.dependencies = {"ui_imgui", "simpleTune_bridge", "simpleTune_catalog", "simpleTune_parts", "simpleTune_drivetrain", "simpleTune_tires", "simpleTune_suspension", "simpleTune_steering", "simpleTune_body",
-  "simpleTune_tuner", "simpleTune_tireTuner", "simpleTune_chassisTuner", "simpleTune_bodyTuner", "simpleTune_setups", "simpleTune_builds", "simpleTune_boostKits", "simpleTune_units", "simpleTune_ui_pinnedGauges"}
+  "simpleTune_tuner", "simpleTune_tireTuner", "simpleTune_chassisTuner", "simpleTune_bodyTuner", "simpleTune_setups", "simpleTune_builds", "simpleTune_boostKits", "simpleTune_units", "simpleTune_dyno", "simpleTune_ui_pinnedGauges"}
 
 local im = ui_imgui
 local closeKey = require("simpleTune/ui/closeKey")

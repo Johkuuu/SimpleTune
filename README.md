@@ -4,18 +4,21 @@
 
 A BeamNG.drive mod for engine swaps and simple tuning, in one in-game window (F4).
 
-**Version 1.1.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
+**Version 1.2.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
 
 ## Read this first: how this mod was made
 
 SimpleTune is **vibe coded**. Every line of code, every comment and every text in
 this repository, including this README, was written by an AI model:
-**Claude Fable 5.2** (`claude-fable-5-2`) by Anthropic, working in Claude Code.
+**Claude Fable 5.2** (`claude-fable-5-2`) by Anthropic, working in Claude Code. The Dyno
+page and the test tools of version 1.2.0 were written by its sibling **Claude Opus 5.6**
+(`claude-opus-5-6`).
 
 - The human author ([@Johkuuu](https://github.com/Johkuuu)) directed the work in plain
   language: what to build, what to change, what felt wrong. The author did not write
   the code and has not reviewed it line by line.
-- No human has done a code review. There are no automated tests.
+- No human has done a code review. A few automated tests
+  (`tools/tests`) drive the running game through the main features; they cover a handful of cars.
 - Testing was done in two ways. The same AI model tested inside the running game:
   clicking through the window, reading values back from the game and reading the
   game's log. That covers whether a feature does what it was built to do. The author
@@ -47,6 +50,7 @@ Aero. Drivetrain, Live Data, Presets and Settings are one page each.
 | Steering | The game's own wheel alignment settings (toe, camber, caster and so on) within the game's limits, and the car's own steering parts. |
 | Weight & Aero | Body weight, weight balance, downforce, air resistance, and the car's own body parts that matter for them. |
 | Quick Tune | Power, rev limit, limiter drop, boost and an Indestructible engine option. Electric cars get their own set (power, motor braking). |
+| Dyno | The engine's power and torque over its revs, now and before: the car as it came, the same parts without a tune, or a curve you kept. Calculated from the game's own engine data at full throttle and full boost, before losses in the gearbox and axles. Nitrous is not included. Drive at full throttle with the page open, and dots show what the engine really made: turbo lag and nitrous show there. |
 | Live Data | Round gauges with what the engine does right now: revs, power, torque, boost, throttle, engine load, coolant, oil and exhaust temperature, and fuel. Electric cars show revs, power, torque, throttle and battery. The values are the game's own simulation; power is torque times revs at the engine, not at the wheels. The game does not simulate the air-fuel ratio, so there is no gauge for it. Click a gauge to pin it to the screen: it stays while driving, also with the window closed, and can be moved and resized. |
 | Presets | Save and load complete builds: engine, parts and all settings. "Share" turns a saved build into a short text code (about 500 to 1000 characters) to share in a chat or on a forum, and "Paste build code" adds a build somebody else has shared. |
 | Settings | Units for pressure (psi, bar, kPa, inHg), power (hp, bhp, kW), torque (Nm, lb-ft), weight (kg, lb), temperature (°C, °F, K) and length and speed (metric, imperial). Each one follows the game's own unit options, marked "Game" under the unit, unless you pick another. Saved in `settings/simpleTune/settings.json`. |

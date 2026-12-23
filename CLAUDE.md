@@ -33,12 +33,16 @@ Two Lua worlds that share nothing but messages:
   - `simpleTune/share/`: a saved build as a text code and back (`buildCode.lua`). The packing
     (`textModel.lua`, `textCodec.lua`, `primer.lua`) is frozen: any change to it breaks every
     code players have already shared, unless `codeVersion` is raised.
+  - `simpleTune/dyno.lua`: the curves of the Dyno page: now, without a tune, the car as it
+    came, and the one the player kept. The chart is `ui/dynoChart.lua` + `ui/dynoAxes.lua`.
   - `simpleTune/ui/`: the window. `*Tab.lua` files are found by `ui/tabRegistry.lua`
     by file name, so nothing requires them.
 - **Vehicle Lua**: `lua/vehicle/`. One VM per car, recreated on every respawn or part change.
   - `extensions/simpleTuneVlua.lua`: entry point, loaded by the bridge.
   - `simpleTune/*.lua`: one module per effect (torque curve, rev limiter, boost,
-    exhaust, tires, chassis, body...).
+    exhaust, tires, chassis, body...). `dynoCurve.lua` picks the points of the torque curve that
+    are sent with the peaks, `dynoRun.lua` notes the real torque at full throttle (sent with the
+    live data).
 - `lua/ge/extensions/core/input/actions/simple_tune.json` and
   `settings/inputmaps/keyboard_simple_tune.json`: the F4 and Esc actions and their default
   keys. Esc has its own action map, active only while the window is on show (`ui/closeKey.lua`).
@@ -51,6 +55,10 @@ Two Lua worlds that share nothing but messages:
 - `tools/game.ps1`: developer tool that drives a running game from PowerShell through
   the game's own MCP server (local only): run GE or car Lua, reload, read the log, take
   screenshots. Not shipped. Its commands are listed at the top of the file.
+- `tools/testKit.lua` + `tools/tests/`: tests that run inside the game (`game.ps1 test`). The
+  commands a test can use are the functions of `t` in `testKit.lua`. Not shipped.
+- `tools/check.sh`: checks syntax, lint, English-only characters and the version lines
+  without the game (needs `luajit` and `luacheck`).
 - `tools/gameWindow.ps1`: loaded by `game.ps1`. Keeps the test game muted and on the second
   monitor, changes its window form, and restores the player's own settings on `stop`.
 
@@ -84,14 +92,19 @@ Two Lua worlds that share nothing but messages:
 
 ## Testing
 
-There is no Lua interpreter outside the game. Load changes in the game: Ctrl+L
-reloads GE Lua, Ctrl+R reloads the car. Then check
-`<user folder>/beamng.log` for lines containing `simpleTune` with `|E|` or `|W|`.
+1. Without the game: `tools/check.sh`. It finds syntax errors, unknown globals and forgotten
+   version lines, but runs none of the mod's code.
+2. Push, then on the PC `& tools\game.ps1 start` and `deploy <branch>`: puts the pushed commit
+   in the mod folder and reloads what has changed.
+3. `test` runs `tools/tests/smoke.lua` in the game, `test smoke,dyno` the files named. A test also
+   fails when SimpleTune logs an error or a warning. Add a test for a new feature, and a new
+   page to the list in `smoke.lua`.
+4. Look at the pictures: `shot`, and the sheets that `test` and `views` put together.
+5. `stop`.
 
-Without the keyboard: `& tools\game.ps1 start`, then `level`, `reload`, `reloadcar`,
-`lua`, `vlua`, `tab`, `shot` and `logs`. End with `stop`, which also switches the
-game's MCP server off again. ImGui widgets cannot be clicked this way: call the module
-functions the widgets call, and use `shot` to look at the window.
+`level`, `reload`, `reloadcar`, `lua`, `vlua`, `tab` and `logs` are there for everything else.
+Tests can click and drag widgets by their label (`t.click`, `t.drag`). By hand in the game,
+Ctrl+L reloads GE Lua and Ctrl+R the car; the log is `<user folder>/beamng.log`.
 
 The test game always runs muted and on the second monitor: the first one is in use while
 tests run. Start it only with `game.ps1 start`, never by hand, and always end with `stop`,

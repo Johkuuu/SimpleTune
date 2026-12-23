@@ -183,7 +183,8 @@ function M.getStockInfo()
   local physicalRPM, torqueRating = engine.maxPhysicalAV * 30 / math.pi, engine.maxTorqueRating
   if usable.durability then physicalRPM, torqueRating = durability.getLimits() end
   return {
-    power = stockPeaks.power, torque = stockPeaks.torque, nitrousPower = stockPeaks.nitrousPower, revLimit = revLimiter.getStockLimit(),
+    power = stockPeaks.power, torque = stockPeaks.torque, nitrousPower = stockPeaks.nitrousPower, curve = stockPeaks.curve,
+    revLimit = revLimiter.getStockLimit(),
     revDrop = revLimiter.getStockDrop(),
     physicalRPM = physicalRPM, torqueRating = torqueRating, boost = usable.boost and boost.getRanges() or {},
     driveline = drivelineInfo, rearPower = powerSplit.getStock(),

@@ -18,14 +18,20 @@
 #   vfile <path>     the same, the code read from a file (a real path on this PC)
 #   reload           reload GE Lua (Ctrl+L), wait until SimpleTune is back
 #   reloadcar        reload the player's car (Ctrl+R), wait until its engine is reported
-#   logs             log lines since the last call that are errors, warnings or SimpleTune's
+#   deploy [branch]  bring the mod folder to the newest pushed commit of a branch (default main) and
+#                    reload what changed, if the game is up. Changes made by hand are kept aside first
+#   test [names]     run test files from tools/tests in the game (default: smoke), print what passed
+#                    and failed and put the pictures the tests asked for on one sheet
+#   logs [pattern]   SimpleTune's log lines since the last call, or those that match a pattern ("\|E\|" = errors)
 #   level [name]     start freeroam on a level (default smallgrid), wait for the car
-#   shot             copy the game window from the screen (shows the SimpleTune window), print the file path
+#   shot             picture of the game window with the SimpleTune window, print the file path. Works
+#                    while other windows cover the game, and never brings it to the front
 #   window [WxH]     show the game in a window of this size (default 1600x900)
 #   borderless, fullscreen   the other two window forms, also on the second monitor. Windows gives
 #                    real exclusive fullscreen only to the program in use, so it fills the screen without it
 #   quality <name>   Lowest, Low, Normal, High, Ultra, or "own" for the player's own settings
 #   views            every window form, several window sizes and quality presets in turn, a "shot" of each
+#                    and all of them on one sheet
 #   gameshot         the game's own screenshot (no ImGui windows, works while the game is covered)
 #   tab <id>         open the SimpleTune window on the page with this tab id ("close" closes it)
 #   tools            list every tool the game offers
@@ -79,7 +85,7 @@ function Wait-Lua([string]$condition, [int]$seconds) {
   $deadline = (Get-Date).AddSeconds($seconds)
   while ((Get-Date) -lt $deadline) {
     try { if ((Invoke-Lua "return tostring($condition)") -eq "true") { return $true } } catch { }
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Milliseconds 150
   }
   return $false
 }
@@ -89,8 +95,8 @@ function Invoke-VehicleLua([string]$code) {
   Invoke-Lua "require('mcp/shared').asyncResults.vehLua = nil" | Out-Null
   Invoke-Tool "run_lua_vehicle" @{ code = $code } | Out-Null
   $read = "local r = require('mcp/shared').asyncResults.vehLua return r and next(r) and jsonEncode(r) or ''"
-  for ($try = 0; $try -lt 40; $try++) {
-    Start-Sleep -Milliseconds 250
+  for ($try = 0; $try -lt 200; $try++) {
+    Start-Sleep -Milliseconds 50
     $text = Invoke-Lua $read
     if ($text -ne "") { return $text }
   }
@@ -132,6 +138,96 @@ settings.setState(own)
   Start-Sleep -Seconds 2
 }
 
+# The folder this script is in, as the game sees it: relative to the user folder.
+function Get-GamePath([string]$path) {
+  $full = [System.IO.Path]::GetFullPath($path)
+  if (-not $full.StartsWith($userFolder, "OrdinalIgnoreCase")) { throw "$full is not inside the game's user folder." }
+  return $full.Substring($userFolder.Length).Replace("\", "/")
+}
+
+# Runs test files in the game (see testKit.lua) and takes the pictures they ask for.
+function Invoke-Tests([string[]]$names) {
+  $files = foreach ($name in $names) {
+    $file = Join-Path $PSScriptRoot "tests\$name.lua"
+    if (-not (Test-Path $file)) { throw "No test file $file." }
+    "'" + (Get-GamePath $file) + "'"
+  }
+  $kit = Get-GamePath (Join-Path $PSScriptRoot "testKit.lua")
+  Invoke-Lua "assert(loadstring(readFile('$kit'), '@testKit.lua'))().start({$($files -join ', ')})" | Out-Null
+  $shots = @()
+  $quiet = 0
+  $printed = 0
+  while ($true) {
+    $state = Invoke-Lua "return simpleTuneTest.report()" | ConvertFrom-Json
+    if ($state.shot) {
+      $shots += @{ Path = Save-WindowShot; Label = $state.shot }
+      Invoke-Lua "simpleTuneTest.shot = nil" | Out-Null
+    }
+    $results = @($state.results | Where-Object { $_ })
+    for (; $printed -lt $results.Count; $printed++) {
+      $result = $results[$printed]
+      $failures = @($result.failed | Where-Object { $_ })
+      $mark = if ($failures.Count) { "FAIL" } else { "ok  " }
+      Write-Host ("{0} {1,5:n1} s  {2} ({3} checks)" -f $mark, $result.seconds, $result.name, $result.checks)
+      $failures | ForEach-Object { Write-Host "       - $_" }
+      $result.notes | Where-Object { $_ } | ForEach-Object { Write-Host "       . $_" }
+    }
+    if ($state.done) { break }
+    $quiet = if ($quiet -and $lastRunning -eq $state.running) { $quiet + 1 } else { 1 }
+    $lastRunning = $state.running
+    if ($quiet -gt 1200) { throw "The test '$lastRunning' has been running for more than 4 minutes." }
+    Start-Sleep -Milliseconds 200
+  }
+  $trouble = @($state.log | Where-Object { $_ })
+  $trouble | ForEach-Object { Write-Host "LOG  $_" }
+  if ($shots.Count) { Write-Host "Pictures: $(Save-Sheet $shots)" }
+  $failedCount = @($results | Where-Object { @($_.failed | Where-Object { $_ }).Count }).Count
+  if ($failedCount -or $trouble.Count) { throw "$failedCount of $($results.Count) tests failed, $($trouble.Count) lines in the log." }
+  Write-Host "All $($results.Count) tests passed, nothing in the log."
+}
+
+function Restart-GELua {
+  Invoke-Tool "reload_lua" | Out-Null
+  Start-Sleep -Milliseconds 700
+  if (-not (Wait-Lua "simpleTune ~= nil and simpleTune_bridge ~= nil" 90)) { throw "SimpleTune did not come back within 90 seconds." }
+  Write-Host ("GE Lua reloaded, SimpleTune " + (Invoke-Lua "return simpleTune.version"))
+}
+
+function Restart-Car {
+  # The bridge makes a new info table for the rebuilt car, so a changed table means it is ready.
+  Invoke-Lua "rawset(_G, 'simpleTuneDevOldInfo', simpleTune_bridge.getState().info) core_vehicle_manager.reloadVehicle(0)" | Out-Null
+  $rebuilt = "(function() local i = simpleTune_bridge.getState().info return i ~= nil and i ~= rawget(_G, 'simpleTuneDevOldInfo') end)()"
+  if (-not (Wait-Lua $rebuilt 60)) { throw "The car did not report its engine within 60 seconds." }
+  Write-Host "Car reloaded."
+}
+
+# Runs git in the mod folder. Its progress text on the error stream is not an error.
+function Invoke-Git {
+  $ErrorActionPreference = "Continue"
+  $output = & git -C $modFolder @args 2>&1 | ForEach-Object { "$_" }
+  if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') failed: $output" }
+  return $output
+}
+
+# What is in the mod folder but in no commit of the branch is copied aside, never thrown away.
+function Update-ModFolder([string]$branch) {
+  Invoke-Git fetch -q origin $branch | Out-Null
+  Invoke-Git add -A | Out-Null
+  $before = Invoke-Git write-tree
+  $known = Invoke-Git log -200 --format=%T FETCH_HEAD HEAD
+  if ($known -notcontains $before) {
+    $aside = Join-Path $userFolder ("st_dev\modFolder_" + (Get-Date -Format "yyyyMMdd_HHmmss") + ".patch")
+    Invoke-Git diff --cached --binary "--output=$aside" HEAD | Out-Null
+    Write-Host "The mod folder had changes of its own. They are kept in $aside"
+  }
+  Invoke-Git reset -q --hard FETCH_HEAD | Out-Null
+  $changed = @(Invoke-Git diff --name-only $before "HEAD^{tree}" | Where-Object { $_ })
+  Write-Host "Mod folder: $(Invoke-Git log -1 --format='%h %s'), $($changed.Count) files changed"
+  if (-not (Test-Server)) { return }
+  if ($changed -match '^(lua/ge|settings|scripts)/') { Restart-GELua }
+  if ($changed -match '^lua/vehicle/') { Restart-Car }
+}
+
 switch ($Command) {
   "start" {
     if (-not (Test-Server)) {
@@ -150,6 +246,8 @@ switch ($Command) {
         Start-Sleep -Milliseconds 250
       }
       Set-GameDisplay "Window" $width $height
+      # Nobody plays the test game, so it need not slow down while another window is in use.
+      Invoke-Lua "settings.setState({fpsLimitBackgroundEnabled = false})" | Out-Null
     }
     Write-Host "Game is up on $url, $(Get-DisplayText)"
   }
@@ -183,21 +281,12 @@ return jsonEncode({
   "file" { Invoke-Tool "load_file" @{ path = $Argument } }
   "vlua" { Invoke-VehicleLua $Argument }
   "vfile" { Invoke-VehicleLua (Get-Content -Raw $Argument) }
-  "reload" {
-    Invoke-Tool "reload_lua" | Out-Null
-    Start-Sleep -Seconds 2
-    if (-not (Wait-Lua "simpleTune ~= nil and simpleTune_bridge ~= nil" 90)) { throw "SimpleTune did not come back within 90 seconds." }
-    Write-Host ("GE Lua reloaded, SimpleTune " + (Invoke-Lua "return simpleTune.version"))
-  }
-  "reloadcar" {
-    # The bridge makes a new info table for the rebuilt car, so a changed table means it is ready.
-    Invoke-Lua "rawset(_G, 'simpleTuneDevOldInfo', simpleTune_bridge.getState().info) core_vehicle_manager.reloadVehicle(0)" | Out-Null
-    $rebuilt = "(function() local i = simpleTune_bridge.getState().info return i ~= nil and i ~= rawget(_G, 'simpleTuneDevOldInfo') end)()"
-    if (-not (Wait-Lua $rebuilt 60)) { throw "The car did not report its engine within 60 seconds." }
-    Write-Host "Car reloaded."
-  }
+  "reload" { Restart-GELua }
+  "reloadcar" { Restart-Car }
+  "deploy" { Update-ModFolder $(if ($Argument) { $Argument } else { "main" }) }
+  "test" { Invoke-Tests $(if ($Argument) { $Argument -split "[ ,]+" } else { "smoke" }) }
   "logs" {
-    $pattern = if ($Argument) { $Argument } else { "\|E\||\|W\||simpleTune" }
+    $pattern = if ($Argument) { $Argument } else { "simpleTune" } # the game and other mods log hundreds of lines
     (Invoke-Tool "get_logs" @{ lines = 400 }) -split "`r?`n" | Where-Object { $_ -match $pattern }
   }
   "shot" { Write-Host (Save-WindowShot) }
@@ -210,25 +299,28 @@ return jsonEncode({
   "fullscreen" { Set-GameDisplay "Fullscreen"; Get-DisplayText }
   "quality" { Set-Quality $Argument; Get-DisplayText }
   "views" {
+    $shots = @()
     try {
       foreach ($size in "1280x720", "800x600", "1024x768", "900x960", "1900x700") {
         $width, $height = Read-Size $size
         Set-GameDisplay "Window" $width $height
-        Write-Host "$(Get-DisplayText): $(Save-WindowShot)"
+        $shots += @{ Path = Save-WindowShot; Label = Get-DisplayText }
       }
       foreach ($mode in "Borderless", "Fullscreen") {
         Set-GameDisplay $mode
-        Write-Host "$(Get-DisplayText): $(Save-WindowShot)"
+        $shots += @{ Path = Save-WindowShot; Label = Get-DisplayText }
       }
       Set-GameDisplay "Window" 1600 900
-      foreach ($quality in "Lowest", "Normal", "Ultra") {
+      foreach ($quality in "Lowest", "Ultra") {
         Set-Quality $quality
-        Write-Host "$(Get-DisplayText): $(Save-WindowShot)"
+        $shots += @{ Path = Save-WindowShot; Label = Get-DisplayText }
       }
     } finally {
       Set-GameDisplay "Window" 1600 900
       Set-Quality "own"
     }
+    $shots | ForEach-Object { Write-Host "$($_.Label): $($_.Path)" }
+    Write-Host "All on one sheet: $(Save-Sheet $shots)"
   }
   "gameshot" {
     $path = Invoke-Tool "screenshot" @{ jpg = $true }

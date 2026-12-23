@@ -17,6 +17,7 @@ local liveGauge = require("simpleTune/ui/liveGauge")
 local liveGauges = require("simpleTune/ui/liveGauges")
 local shapes = require("simpleTune/ui/shapes")
 local theme = require("simpleTune/ui/theme")
+local windowOrder = require("simpleTune/ui/windowOrder")
 local userSettings = require("simpleTune/userSettings")
 
 local settingPrefix = "pin_"
@@ -27,7 +28,7 @@ local flags = bit.bor(im.WindowFlags_NoTitleBar, im.WindowFlags_NoCollapse, im.W
   im.WindowFlags_NoScrollWithMouse, im.WindowFlags_NoSavedSettings, im.WindowFlags_NoFocusOnAppearing)
 local background = im.ImVec4(18 / 255, 19 / 255, 22 / 255, 0.7)
 
-local pins -- gauge key -> {x, y, width, height, windowId, closeId, needsPlacing, grabbed}
+local pins -- gauge key -> {x, y, width, height, windowId, closeId, needsPlacing, needsRaise, grabbed}
 local screen = {} -- {x, y, width, height, scale}: the game window and UI scale the pins were last placed for
 local open = im.BoolPtr(true) -- the windows have no close button, so this stays true
 local position, windowSize, sizeMin, sizeMax = im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(0, 0)
@@ -81,6 +82,7 @@ function M.toggle(key)
   local x = viewport.Size.x / 2 - size / 2 + count * step
   local y = viewport.Size.y / 3 + count * step
   pins[key] = newPin(key, math.floor(x), math.floor(y), size, size)
+  pins[key].needsRaise = true
   save(key, pins[key])
 end
 
@@ -171,6 +173,11 @@ local function drawPin(key, pin, state, viewport)
   if pin.needsPlacing then place(pin, viewport, scale) end
   local ok, err = true, nil
   if im.Begin(pin.windowId, open, flags) then
+    if pin.needsRaise then
+      -- ImGui remembers where a gauge that was pinned before stood: behind the SimpleTune window.
+      windowOrder.raise(pin.windowId)
+      pin.needsRaise = false
+    end
     ok, err = pcall(drawPinContent, key, pin, gauge, state, scale, viewport)
   end
   im.End() -- also after an error, so that ImGui's window stack stays in step

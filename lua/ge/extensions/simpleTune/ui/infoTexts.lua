@@ -154,11 +154,11 @@ M.suspension = {
     text = "One click sets stiffness, damping, sway bars and height for both axles. Only Drift also changes a brake setting.",
     points = {
       {"Comfort:", "Soft and quiet, leans more in corners."},
-      {"Sport:", "Firmer and about 2 cm lower."},
-      {"Track:", "Hard and about 4 cm lower. Only for smooth roads."},
-      {"Drift:", "A stiff, flat front and a softer rear with a weak sway bar, about 3 cm lower, and a handbrake at 250 % to "
+      {"Sport:", "Firmer and about {length:0.02} lower."},
+      {"Track:", "Hard and about {length:0.04} lower. Only for smooth roads."},
+      {"Drift:", "A stiff, flat front and a softer rear with a weak sway bar, about {length:0.03} lower, and a handbrake at 250 % to "
         .. "kick the rear out. Meant for rear-wheel drive."},
-      {"Off-road:", "About 6 cm higher, and the wheels move more freely."},
+      {"Off-road:", "About {length:0.06} higher, and the wheels move more freely."},
       {"Stock:", "Resets all sliders of this section, also the brakes."}}},
   stiffness = {title = "Spring stiffness", tag = "live",
     text = "How hard the springs of this axle are, from 50 to 250 %. Hardly changes the height.",
@@ -175,7 +175,7 @@ M.suspension = {
       {"Stiffer front:", "More stable, the car runs wide earlier."}},
     note = "0 % works like no sway bar at all."},
   height = {title = "Ride height", tag = "live",
-    text = "Lowers this axle by up to 6 cm or lifts it by up to 10 cm.",
+    text = "Lowers this axle by up to {length:0.06} or lifts it by up to {length:0.1}.",
     points = {
       {"Lower:", "Less lean and a better hold on smooth roads, but the car touches down sooner."},
       {"Higher:", "More room for bumps and off-road driving."}},
@@ -264,11 +264,11 @@ M.body = {
       {"To the rear:", "Rear-wheel drive grips better, and the car turns in more easily."}},
     note = "How far it goes depends on the car. A lightened body has less weight left to move."},
   downforceFront = {title = "Front downforce", tag = "live",
-    text = "Air pushes the front wheels onto the road, with the force of this weight at 160 km/h (100 mph).",
+    text = "Air pushes the front wheels onto the road, with the force of this weight at {speed:44.44}.",
     points = {{"More:", "The front grips better in fast corners."}},
     note = "It grows quickly with speed and adds some air resistance. Nothing happens at a standstill."},
   downforceRear = {title = "Rear downforce", tag = "live",
-    text = "Air pushes the rear wheels onto the road, with the force of this weight at 160 km/h (100 mph).",
+    text = "Air pushes the rear wheels onto the road, with the force of this weight at {speed:44.44}.",
     points = {{"More:", "Keeps the rear stable in fast corners and under power."}},
     note = "It grows quickly with speed and adds some air resistance. Nothing happens at a standstill."},
   drag = {title = "Air resistance", tag = "live",
@@ -297,8 +297,8 @@ M.liveData = {
   heat = {title = "Temperatures and fuel",
     text = "The engine's temperatures as the game simulates them, and the fuel left in the tank.",
     points = {
-      {"Coolant:", "Turns yellow above 120 °C, where the game starts to damage the engine. Air-cooled engines have none."},
-      {"Oil:", "Turns yellow above 150 °C, where the oil starts to damage the engine."},
+      {"Coolant:", "Turns yellow above {temperature:120}, where the game starts to damage the engine. Air-cooled engines have none."},
+      {"Oil:", "Turns yellow above {temperature:150}, where the oil starts to damage the engine."},
       {"Exhaust:", "The temperature of the exhaust gas. It rises under load and falls when the engine idles."}},
     note = "The game does not simulate the air-fuel ratio, so there is no gauge for it."},
   battery = {title = "Battery",
@@ -314,28 +314,19 @@ M.liveData = {
 
 M.dyno = {
   chart = {title = "Power and torque",
-    text = "What the engine makes at full throttle over its revs, before losses in the gearbox and axles. The curves follow every slider and part right away.",
+    text = "What the engine makes at full throttle over its revs, before losses in the gearbox and axles. The curves follow every slider and part right away. Rest the mouse on them to read the numbers.",
     points = {
       {"Orange:", "Power, on the left axis."},
       {"White:", "Torque, on the right axis."},
-      {"Faint:", "The same two for what you compare with."},
-      {"Dots:", "What the engine really made while you drove at full throttle with this page open. A new run draws over them, a change to the engine clears them."},
+      {"Stock car:", "The faint lines, the car as it was before SimpleTune changed it."},
+      {"Without tune:", "Shown instead when the car was already changed when you got it: the parts it has now, with every slider at stock."},
       {"Grey line:", "The engine's revs right now."}},
-    note = "The curves are calculated from the game's own engine data with full boost and without nitrous. The dots lie below them while a turbo builds its boost and in thin mountain air, and above them with nitrous. There are none while traction control holds the throttle back. Several electric motors are added up at the same motor speed."},
-  compare = {title = "Before",
-    text = "Chooses the faint curves, the ones to compare with.",
-    points = {
-      {"As it came:", "The car's engine before SimpleTune changed any part. Missing if the car was already changed when you got it."},
-      {"Without tune:", "The parts fitted now, with every slider at stock. Shows what the sliders do."},
-      {"Kept curve:", "The one you kept with the button."}}},
-  keep = {title = "Keep curve",
-    text = "Remembers the bright curves as they are now, to compare the next change with. They stay when you change parts or get another car.",
-    note = "One curve is kept at a time, until you close the game."}
+    note = "Calculated from the game's own engine data with full boost and without nitrous. On the road a turbo first has to build its boost, so the engine makes less for a moment after every gear change."}
 }
 
 M.settings = {
   units = {title = "Units",
-    text = "The units SimpleTune shows its numbers in. \"Game\" marks the unit set in the game's own options. Until you choose another one, SimpleTune uses that and changes with the game's options.",
+    text = "The units SimpleTune shows its numbers in. \"Game\" marks the unit set in the game's own options. Until you choose another one, SimpleTune uses that and changes with the game's options. A unit you chose stays until the game uses the same one.",
     points = {
       {"Pressure:", "Boost and tire pressure. 1 bar is about 14.5 psi."},
       {"Power:", "bhp is what the game's engine simulation uses. Metric hp is about 1.4 % more, kW about 25 % less."},

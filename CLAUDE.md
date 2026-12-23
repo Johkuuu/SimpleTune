@@ -38,16 +38,19 @@ Two Lua worlds that share nothing but messages:
   - `simpleTune/share/`: a saved build as a text code and back (`buildCode.lua`). The packing
     (`textModel.lua`, `textCodec.lua`, `primer.lua`) is frozen: any change to it breaks every
     code players have already shared, unless `codeVersion` is raised.
-  - `simpleTune/dyno.lua`: the curves of the Dyno page: now, without a tune, the car as it
-    came, and the one the player kept. The chart is `ui/dynoChart.lua` + `ui/dynoAxes.lua`.
+  - `simpleTune/dyno.lua` + `dynoCurves.lua`: the two curves of the Dyno page: now, and the car
+    as it came. The page is `ui/dynoPeaks.lua` above `ui/dynoChart.lua` + `ui/dynoAxes.lua`.
+    Keep it this simple: no choices and no buttons.
+  - `simpleTune/units.lua`: the only place that knows units. Every number with a unit goes through
+    it, also in info texts: write `{length:0.02}` there, never "2 cm". A slider in a unit stores
+    `units.fromSlider`. `test units` reads every page in several sets of units.
   - `simpleTune/ui/`: the window. `*Tab.lua` files are found by `ui/tabRegistry.lua`
     by file name, so nothing requires them.
 - **Vehicle Lua**: `lua/vehicle/`. One VM per car, recreated on every respawn or part change.
   - `extensions/simpleTuneVlua.lua`: entry point, loaded by the bridge.
   - `simpleTune/*.lua`: one module per effect (torque curve, rev limiter, boost,
     exhaust, tires, chassis, body...). `dynoCurve.lua` picks the points of the torque curve that
-    are sent with the peaks, `dynoRun.lua` notes the real torque at full throttle (sent with the
-    live data).
+    are sent with the peaks.
 - `lua/ge/extensions/core/input/actions/simple_tune.json` and
   `settings/inputmaps/keyboard_simple_tune.json`: the F4 and Esc actions and their default
   keys. Esc has its own action map, active only while the window is on show (`ui/closeKey.lua`).

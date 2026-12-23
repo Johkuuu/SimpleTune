@@ -4,10 +4,12 @@ local M = {}
 
 local widgets = require("simpleTune/ui/widgets")
 
+-- Returns true if there was something to say.
 function M.drawBroken(state)
-  if not state.live or not state.live.isBroken then return end
+  if not state.live or not state.live.isBroken then return false end
   local isElectric = state.info and state.info.deviceType == "electricMotor"
   widgets.status("error", isElectric and "A motor is broken." or "The engine is broken.", "Reset the vehicle to repair it.")
+  return true
 end
 
 local function isProtected()

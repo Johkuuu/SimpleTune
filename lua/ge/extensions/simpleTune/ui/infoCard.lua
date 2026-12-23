@@ -2,7 +2,8 @@
 -- Responsibility: draw the icon, and fade the card in next to it without ever leaving
 -- the SimpleTune window. The card takes no mouse input, so it can't get in the way.
 --
--- info: {title, text, points = {{label, text}, ...}, note, tag}, see infoTexts.lua.
+-- info: {title, text, points = {{label, text}, ...}, note, tag}, see infoTexts.lua. A value
+-- with a unit stands in the texts as "{length:0.02}" (see units.fillIn).
 -- tag "live" marks a setting that works while driving, "rebuild" one that rebuilds the car.
 
 local M = {}
@@ -61,6 +62,15 @@ function M.icon(info, title)
   end
 end
 
+local filled, filledRevision = {}, nil -- text -> the same with its values in the units on show
+
+local function fillIn(text)
+  local revision = simpleTune_units.revision()
+  if revision ~= filledRevision then filled, filledRevision = {}, revision end
+  filled[text] = filled[text] or simpleTune_units.fillIn(text)
+  return filled[text]
+end
+
 local function coloredText(text, color)
   im.PushStyleColor2(im.Col_Text, theme.colors[color])
   im.TextUnformatted(text)
@@ -84,18 +94,18 @@ local function drawText(info, title)
   local tag = tags[info.tag]
   if tag then drawTag(tag) end
   im.Spacing()
-  coloredText(info.text, "muted")
+  coloredText(fillIn(info.text), "muted")
   if info.points then
     im.Spacing()
     for _, point in ipairs(info.points) do
       im.TextUnformatted(point[1])
       im.SameLine()
-      coloredText(point[2], "muted") -- wraps under its own first letter
+      coloredText(fillIn(point[2]), "muted") -- wraps under its own first letter
     end
   end
   if info.note then
     im.Spacing()
-    coloredText(info.note, "muted")
+    coloredText(fillIn(info.note), "muted")
   end
   im.PopTextWrapPos()
 end

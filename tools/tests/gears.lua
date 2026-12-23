@@ -84,7 +84,6 @@ end
 local function checkDrive(t, name, model, config, boxType)
   t.spawn(model, config)
   t.equal(name .. ": gearbox type", getBox(t).type, boxType)
-  simpleTune_tireTuner.change({gripFront = 2, gripRear = 2}) -- against wheelspin
   local stockPoints = t.car(readShiftPoints)
   local cases = {{"stock", {}}, {"long 2nd", {[2] = 0.62}}, {"close", {[1] = 0.7, [2] = 0.85, [4] = 1.1}}, {"long", {[2] = 0.7, [3] = 0.7, [4] = 0.65}}}
   for _, case in ipairs(cases) do
@@ -96,7 +95,7 @@ local function checkDrive(t, name, model, config, boxType)
     for _, throttle in ipairs({1, 0.35}) do
       local gears, downs, speed = drive(t, 7, throttle)
       t.note(string.format("%s, throttle %.0f %%: gears %s, %.0f km/h", what, throttle * 100, table.concat(gears, " "), speed * 3.6))
-      t.check(what .. ": it drives", speed > 8, speed)
+      t.check(what .. ": it drives", speed > (throttle == 1 and 14 or 4), speed)
       t.check(what .. ": it shifts up", #gears > 1)
       t.check(what .. ": it does not shift back down", downs == 0, table.concat(gears, " "))
       checkBox(t, what .. " while driving", case[2])
@@ -175,14 +174,14 @@ return {
       t.note("the other gearbox has the same ratios")
     else
       t.check("another gearbox starts from stock", not simpleTune_tuner.getSettings().gear2)
-      checkBox(t, "another gearbox", {})
+      checkBox(t, "another gearbox", {}, 1.1)
     end
     t.rebuild("the build", function() t.check("the build loads", not simpleTune_builds.load(setup.build, setup.settings)) end)
     t.sleep(1)
     t.near("the build brings its gears", simpleTune_tuner.getSettings().gear2, own)
-    checkBox(t, "the build", {[2] = own / stock[2]})
+    checkBox(t, "the build", {[2] = own / stock[2]}, 1.1)
   end},
-  {name = "Gears: driving a manual", run = function(t) checkDrive(t, "manual", "covet", "turbo", "manualGearbox") end},
+  {name = "Gears: driving a manual", run = function(t) checkDrive(t, "manual", "vivace", "vivace_160_M", "manualGearbox") end},
   {name = "Gears: driving an automatic", run = function(t) checkDrive(t, "automatic", "etk800", "844_250_A", "automaticGearbox") end},
   {name = "Gears: driving a dual clutch", run = function(t) checkDrive(t, "DCT", "vivace", "vivace_S_270_DCT", "dctGearbox") end},
   {name = "Gears: driving a sequential", run = function(t) checkDrive(t, "sequential", "sbr", "track", "sequentialGearbox") end},

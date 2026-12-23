@@ -178,24 +178,29 @@ return {
   end},
   {name = "Boost per gear: driving", run = function(t)
     t.spawn("covet", "turbo")
+    local settling = 0.6 -- seconds
     local function drive(what)
       restart(t)
       press(t, {throttle = 1})
-      local clock, boost, text = hptimer(), {}, {}
+      local clock, boost, text, second = hptimer(), {}, {}, {}
+      local lastGear, inGear = 0, hptimer()
       while clock:stop() / 1000 < 24 do
         local car = read(t)
-        if car.gear > 0 and car.clutch >= 1 then boost[car.gear] = math.max(boost[car.gear] or 0, car.boost) end
+        if car.gear ~= lastGear or car.clutch < 1 then lastGear, inGear = car.gear, hptimer() end
+        local time = inGear:stop() / 1000
+        if car.gear == 2 and time >= #second * 0.2 then table.insert(second, string.format("%.1f", car.boost)) end
+        -- A turbo that is still spinning from the gear before slows down in its own time.
+        if car.gear > 0 and time > settling then boost[car.gear] = math.max(boost[car.gear] or 0, car.boost) end
       end
       press(t, {brake = 1})
       for gear = 1, 5 do text[gear] = string.format("%.1f", boost[gear] or -1) end
-      t.note(what .. ", highest psi in each gear: " .. table.concat(text, " "))
+      t.note(what .. ", highest psi in each gear: " .. table.concat(text, " ") .. "; 2nd gear every 0.2 s: " .. table.concat(second, " "))
       return boost
     end
     local full = simpleTune_tuner.getRanges().turboPSI.stock
     local stock = drive("stock")
     t.tune({boostGear2 = 0.5, boostGear3 = 0.7})
     local set = drive("2nd at 50 %, 3rd at 70 %")
-    -- A turbo that is still spinning from the gear before slows down in its own time.
     t.check("2nd gear is held down", set[2] < full * 0.62, set[2])
     t.check("3rd gear is held down", set[3] < full * 0.82 and set[3] > full * 0.55, set[3])
     t.near("4th gear gets all of it", set[4], stock[4], 0.08)

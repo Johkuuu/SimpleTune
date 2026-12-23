@@ -14,7 +14,7 @@ local sets = {
   {name = "inches of mercury", pressure = "inHg", power = "kw", torque = "imperial", weight = "lb", temperature = "k", length = "imperial",
     labels = {"inHg", "kW", "lb-ft", "lb", "K", "in", "mph"}}
 }
-local labels = {"psi", "bar", "kPa", "inHg", "hp", "bhp", "kW", "Nm", "lb-ft", "kg", "lb", "°C", "°F", "K", "cm", "in", "km/h", "mph"}
+local labels = {"psi", "bar", "kPa", "inHg", "hp", "bhp", "kW", "Nm", "lb-ft", "kg", "lb", "°C", "°F", "K", "cm", "in", "m", "km/h", "mph"}
 local gameSettings = {pressure = "uiUnitPressure", power = "uiUnitPower", torque = "uiUnitTorque", weight = "uiUnitWeight",
   temperature = "uiUnitTemperature", length = "uiUnitLength"}
 local pages = {"parts", "quickTune", "launch", "dyno", "drivetrain", "gearbox", "tires", "suspension", "steering", "body", "liveData", "presets", "engine"}
@@ -93,11 +93,11 @@ local function withUnits(run)
   end
 end
 
-local function checkPages(t, what)
+local function checkPages(t, what, onlyPages)
   local stopWatching = watchTexts()
   local ok, err = pcall(function()
     local count = 0
-    for _, page in ipairs(pages) do
+    for _, page in ipairs(onlyPages or pages) do
       if page ~= "engine" and page ~= "parts" or t.state().info.deviceType ~= "electricMotor" then
         t.tab(page)
         for _, set in ipairs(sets) do count = count + readPage(t, page, set) end
@@ -124,6 +124,33 @@ return {
   {name = "Units: every page of an electric car", run = withUnits(function(t)
     t.spawn("vivace", "vivace_E")
     checkPages(t, "vivace")
+  end)},
+  {name = "Units: an axle that is moved in metres", run = withUnits(function(t)
+    local display = require("simpleTune/ui/alignmentDisplay")
+    t.spawn("hopper", "drag")
+    checkPages(t, "hopper", {"steering", "suspension"})
+    local function getTrackBar()
+      for _, setting in ipairs(simpleTune_steering.getAlignment()) do
+        if setting.name == "$trackbar_R2" then return setting end
+      end
+      error("the car has no rear track bar setting")
+    end
+    simpleTune_units.setChoice("length", "imperial")
+    local setting = getTrackBar()
+    local shown, minimum, _, format = display.get(setting, setting.value)
+    t.equal("the stock value in inches", simpleTune_units.format(format, shown), "-0.39 in")
+    t.near("the left end in inches", minimum, -1.181, 0.001)
+    t.equal("back to stock", display.fromShown(setting, -0.3912), setting.stock)
+    simpleTune_units.setChoice("length", "metric")
+    t.tab("steering")
+    t.rebuild("a drag of the track bar", function() t.drag("##simpleTuneSliderRear track bar##$trackbar_R2", 0.5, 0.2) end)
+    local value = getTrackBar().value
+    t.near("it moved to about the place of the mouse", value, -0.022, 0.002)
+    t.near("it stops at whole millimetres", value * 1000, math.floor(value * 1000 + 0.5), 1e-6)
+    t.releaseMouse()
+    t.shot("track bar in cm")
+    t.rebuild("back to stock", function() t.click("Stock alignment") end)
+    t.equal("the stock value is back", getTrackBar().value, setting.stock)
   end)},
   {name = "Units: the info cards", run = withUnits(function(t)
     for _, set in ipairs(sets) do

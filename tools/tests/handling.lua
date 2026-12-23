@@ -15,7 +15,7 @@ local startCounting = [==[
   local env = setmetatable({obj = standIn}, {__index = _G})
   local changed = {applyAxle, find(applyAxle, "applyDamper")}
   for _, func in ipairs(changed) do setfenv(func, env) end
-  simpleTuneTestCounts = {counts = counts, changed = changed}]==]
+  rawset(_G, "simpleTuneTestCounts", {counts = counts, changed = changed})]==] -- the game warns about globals made any other way
 local stopCounting = [[
   local counting = simpleTuneTestCounts
   for _, func in ipairs(counting.changed) do setfenv(func, _G) end
@@ -105,7 +105,7 @@ return {
     t.car([[
       local turbo = powertrain.getDevice("mainEngine").turbocharger
       local before = turbo.updateSounds
-      rawset(_G, "simpleTuneTestCalls", 0) -- the game warns about globals made any other way
+      rawset(_G, "simpleTuneTestCalls", 0)
       turbo.updateSounds = function(...) simpleTuneTestCalls = simpleTuneTestCalls + 1 before(...) end]])
     t.tune({exhaust = "straight", power = 1.2})
     t.sleep(0.5)

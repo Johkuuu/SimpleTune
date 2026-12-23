@@ -59,7 +59,7 @@ return {
   {name = "Swaps: the clutch counts the boost the wastegate lets through", run = function(t)
     local own = {mainEngine = newEngine({torque = curve(200, 6000), turbocharger = "turbo"}), turbo = {wastegateStart = 10, wastegateLimit = 10, pressurePSI = {{0, 0}, {100000, 20}, {200000, 40}}}}
     local before = engineStats.measure(own)
-    t.near("200 Nm and 10 PSI", before.torque, 320, 0.02)
+    t.near("200 Nm less 15 Nm of friction, and 10 PSI", before.torque, 296, 0.02)
     local new = {mainEngine = newEngine({torque = curve(600, 6000)}), clutch = {lockTorque = 400}}
     drivetrainMatch.applyTorque(new, before)
     t.check("the clutch holds 600 Nm", new.clutch.lockTorque >= 600, new.clutch.lockTorque)

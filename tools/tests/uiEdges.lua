@@ -15,18 +15,27 @@ local function removeBuilds()
 end
 
 local function findBuild(name)
-  for i, setup in ipairs(simpleTune_setups.getAll()) do
-    if setup.name == name then return setup, i end
+  for _, setup in ipairs(simpleTune_setups.getAll()) do
+    if setup.name == name then return setup end
   end
 end
 
--- The widget of a saved build's row: label "Delete###delete" is the same in each, so the row counts.
-local function findInRow(t, label, name)
-  local row
+-- Runs action while the Presets page shows no other build than one, so that a click can't
+-- reach a build of the player.
+local function showOnly(name, action)
+  local setups, list = rawget(_G, "simpleTune_setups"), {findBuild(name)}
+  local getAll = setups.getAll
+  setups.getAll = function() return list end
+  local ok, err = pcall(action)
+  setups.getAll = getAll
+  if not ok then error(err, 0) end
+end
+
+local function hasButton(t, label)
   for _, item in ipairs(t.items("Button")) do
-    if item.label == label then row = item end
+    if item.label == label then return true end
   end
-  return row or error("no button " .. label .. " for " .. name, 0)
+  return false
 end
 
 -- The tooltip texts that are drawn while action runs.
@@ -49,13 +58,11 @@ return {
     local slider, info = robot.reach(t, label), t.state().info
     local target = math.floor((slider.min + (slider.max - slider.min) * 0.75) * 100) / 100
     t.note(string.format("%s: typing %.2f, range %.2f to %.2f", label, target, slider.min, slider.max))
-    t.key(im.Mod_Ctrl, true)
-    t.click(label)
-    t.key(im.Mod_Ctrl, false)
+    t.ctrlClick(label)
     t.type(string.format("%.2f", target))
     t.sleep(1)
     t.check("the car waits while the number is typed", t.state().info == info)
-    t.rebuild("the number is taken", function() t.key(im.Key_Enter, true) t.key(im.Key_Enter, false) end)
+    t.rebuild("the number is taken", function() t.key(im.Key_Enter) end)
     t.near("and it is the whole number", t.find(label).value, target, 0.03)
     t.check("a setting has changed", simpleTune_steering.hasAlignmentChanges(), setting and setting.name)
     t.rebuild("stock again", function() simpleTune_steering.resetAlignment() end)
@@ -79,17 +86,18 @@ return {
     local settings = simpleTune_tuner.getSettings()
     t.near("Tune only takes the power", settings.power, 1.2)
     t.check("and leaves the rest", settings.launch and settings.launchRPM == 4000 and settings.exhaust == "straight" and settings.gearing == 1.2, jsonEncode(settings))
-    -- Delete, look at another page, come back.
-    local list = simpleTune_setups.getAll()
-    t.click("Delete###delete")
-    t.check("Delete asks first", #simpleTune_setups.getAll() == #list and findInRow(t, "Confirm###delete", names[1]))
-    t.tab("tires")
-    t.tab("presets")
-    t.check("the question is forgotten on another page", not pcall(findInRow, t, "Confirm###delete", names[1]))
+    showOnly(names[1], function()
+      t.frames(3)
+      t.click("Delete###delete")
+      t.check("Delete asks first", findBuild(names[1]) and hasButton(t, "Confirm###delete"))
+      t.tab("tires")
+      t.tab("presets")
+      t.check("the question is forgotten on another page", hasButton(t, "Delete###delete") and not hasButton(t, "Confirm###delete"))
+    end)
     -- A list edited by hand can hold two names that differ in capital letters only.
     local twin = deepcopy(findBuild(names[1]))
     twin.name = names[2]
-    table.insert(list, twin)
+    table.insert(simpleTune_setups.getAll(), twin)
     simpleTune_setups.remove(twin)
     t.check("the one that was meant is deleted", findBuild(names[1]) and not findBuild(names[2]))
     removeBuilds()
@@ -98,24 +106,20 @@ return {
     t.loadCatalog()
     t.spawn("covet", "turbo")
     removeBuilds()
-    local kept = simpleTune_setups.getAll()
-    if #kept > 0 then t.note("the player has " .. #kept .. " builds of their own") end
     local build = simpleTune_builds.getCurrent()
     build.isElectric = true
     simpleTune_setups.save(names[3], "Motor", {power = 1}, build)
     t.tab("presets")
-    robot.scrollThrough(t)
-    local _, row = findBuild(names[3])
-    local loads = {}
-    for _, item in ipairs(t.items("Button")) do if item.label == "Load" then table.insert(loads, item) end end
-    t.note("row " .. tostring(row) .. ", Load buttons kept by the test kit: " .. #loads)
-    local texts = readTooltips(function()
+    showOnly(names[3], function()
+      t.frames(3)
       local item = t.find("Load")
-      t.mouse((item[1] + item[3]) / 2, (item[2] + item[4]) / 2)
-      t.frames(5)
+      local texts = readTooltips(function()
+        t.mouse((item[1] + item[3]) / 2, (item[2] + item[4]) / 2)
+        t.frames(5)
+      end)
+      t.check("the tooltip says why", texts[1] and texts[1]:find("electric", 1, true), texts[1])
+      t.shot("edges grey load")
     end)
-    t.check("the tooltip says why", texts[1] and texts[1]:find("electric", 1, true), texts[1])
-    t.shot("edges grey load")
     removeBuilds()
   end},
   {name = "UI edges: the window stops growing at the end of the screen", run = function(t)

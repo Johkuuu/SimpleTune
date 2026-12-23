@@ -266,6 +266,7 @@ function t.click(label, share)
   moveTo(t.find(label), share or 0.5)
   press(true)
   press(false)
+  t.frames() -- what the click changes is drawn on the next frame
 end
 
 -- Presses at one place of a widget and lets go at another, for sliders.
@@ -302,10 +303,21 @@ function t.type(text)
   t.frames(3)
 end
 
--- Holds a key of ImGui down or lets it go, for example im.Mod_Ctrl.
-function t.key(key, isDown)
-  im.ImGuiIO_AddKeyEvent(im.GetIO(), key, isDown)
-  t.frames(2)
+-- Presses a key of ImGui and lets it go, for example im.Key_Enter.
+function t.key(key)
+  for _, isDown in ipairs({true, false}) do
+    im.ImGuiIO_AddKeyEvent(im.GetIO(), key, isDown)
+    t.frames(3)
+  end
+end
+
+-- A click with Ctrl held down, which turns a slider into a text field. The game sets Ctrl to what
+-- the real keyboard says on every frame, so it goes down in the very frame of the click.
+function t.ctrlClick(label)
+  moveTo(t.find(label), 0.5)
+  im.ImGuiIO_AddKeyEvent(im.GetIO(), im.Mod_Ctrl, true)
+  press(true)
+  press(false)
 end
 
 -- Holds the mouse button down at any place of the screen or lets it go there, for the window itself.

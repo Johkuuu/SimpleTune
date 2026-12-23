@@ -11,6 +11,10 @@ local function loadFresh(name)
   return assert(loadstring(readFile(sourceFolder .. name .. ".lua"), "@" .. name))()
 end
 
+local function findCopies()
+  return FS:findFiles("/settings/simpleTune/", "setups_backup_*.json", 0, false, false)
+end
+
 -- Puts the file back whatever happens.
 local function withFile(path, action)
   local original = readFile(path)
@@ -21,7 +25,8 @@ end
 
 return {
   {name = "Bad files: damaged files of the mod", run = function(t)
-    t.expectLog("saved setups") t.expectLog("saved setup that") t.expectLog("damaged build") t.expectLog("Could not read the settings") t.expectLog("parts cache") t.expectLog("list of saved")
+    t.expectLog("saved setups") t.expectLog("saved setup that") t.expectLog("damaged build") t.expectLog("Could not read the settings") t.expectLog("parts cache") t.expectLog("list of saved") t.expectLog("unable to decode JSON")
+    local playersCopies = findCopies()
     local texts = {"", "{", "null", "5", "[]", "{}", '"text"', "{\"setups\": 5}", '{"setups":[1,"a",{},{"name":""},{"name":5,"settings":{}},{"name":"a","settings":5},{"name":"ok","settings":{"power":1.2},"build":7}]}',
       '{"schemaVersion":"x","setups":{"a":{"name":"b","settings":{}}}}', ("["):rep(3000), "\0\1\2\255", '{"values":{"a":5,"b":"' .. ("x"):rep(5000) .. '"}}'}
     withFile(setupsFile, function()
@@ -51,7 +56,9 @@ return {
       end
     end)
     local count = 0
-    for _, path in ipairs(FS:findFiles("/settings/simpleTune/", "setups_backup_*.json", 0, false, false)) do count = count + 1 FS:removeFile(path) end
+    for _, path in ipairs(findCopies()) do
+      if not tableContains(playersCopies, path) then count = count + 1 FS:removeFile(path) end
+    end
     t.check("the damaged files were copied aside", count > 0, count)
   end},
   {name = "Bad files: part files of a broken mod", run = function(t)
@@ -59,9 +66,10 @@ return {
     t.expectLog("Skipping") t.expectLog("Could not estimate") t.expectLog("Could not swap to") t.expectLog("Could not fit") t.expectLog("simpletune_test")
     local folder, count = "/vehicles/simpletune_test/", #simpleTune_catalog.getEngines()
     local engine = [=["%s":{"information":{"name":%s},"slotType":"x","powertrain":[["type","name"],["combustionEngine","mainEngine"]],"mainEngine":{%s}}]=]
+    -- No part that is only a number: the game's own core/vehicles.lua stops at that in every spawn.
     local texts = {
       cut = '{"mainEngine":{', text = '"mainEngine"', list = '["mainEngine",["mainEngine"]]',
-      types = '{"a_mainEngine":5,"b":{"information":5,"slotType":{},"mainEngine":1},"c":{"information":{},"slotType":[1,{}],"mainEngine":{"torque":5}}}',
+      types = '{"b":{"information":5,"slotType":{},"mainEngine":1},"c":{"information":{},"slotType":[1,{}],"mainEngine":{"torque":5}}}',
       engines = "{" .. table.concat({
         engine:format("st_noTorque", '"No torque"', '"maxRPM":6000'), engine:format("st_noIdle", '"No idle"', '"maxRPM":6000,"torque":[["rpm","torque"],[0,0],[1000,200],[6000,200]]'),
         engine:format("st_words", '{"a":1}', '"maxRPM":"fast","torque":[["rpm","torque"],["a","b"]]'), engine:format("st_deep", '"%s %n ##"', '"maxRPM":1e30,"idleRPM":-5,"friction":1,"torque":[["rpm","torque"],[0,0],[1e30,1e30]]'),

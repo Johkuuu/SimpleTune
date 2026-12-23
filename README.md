@@ -37,8 +37,8 @@ built like the game's. The mod ships no models, sounds or vehicle files. It read
 vehicle files of the game and of your active mods to find engines and parts.
 
 The menu has six categories. Engine holds the pages Engine Swap, Parts & Boost,
-Quick Tune, Launch & Boost and Dyno. Drivetrain holds Drivetrain and Gearbox Swap. Handling holds Tires & Grip,
-Suspension & Brakes, Steering and Weight & Aero. Live Data, Presets and Settings are one
+Quick Tune, Launch & Boost and Dyno. Drivetrain holds Drivetrain and Gearbox Swap. Handling
+holds Tires & Grip, Suspension & Brakes, Steering and Weight & Aero. Live Data, Presets and Settings are one
 page each.
 
 | Page | What you can do |
@@ -230,7 +230,7 @@ AI model chose, and they are stated here so nobody mistakes them for data.
 
 ## Code layout
 
-About 15,000 lines of Lua in small files, one job each.
+About 15,300 lines of Lua in small files, one job each.
 
 - `lua/ge/extensions/simpleTune.lua` and `simpleTune/`: the game-side code. Scanning
   and caching parts (`index/`), engine swaps (`swap/`), part lists (`parts/`), one

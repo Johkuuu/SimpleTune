@@ -72,6 +72,9 @@ function M.commit()
   local current = getView() -- drops what was set for another car
   local values = pending
   pending = {} -- before anything can fail, so that a failure is not tried again on every frame
+  for _, setting in ipairs(current.settings) do -- a slider can end where it started
+    if alignment.isSameValue(values[setting.name], setting.value) then values[setting.name] = nil end
+  end
   if not current.vehicleId or not next(values) then return end
   log("I", logTag, "Changing the wheel alignment")
   local originals = current.originals or getCurrentValues()

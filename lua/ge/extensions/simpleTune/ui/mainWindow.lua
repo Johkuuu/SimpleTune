@@ -163,9 +163,10 @@ end
 -- The car is rebuilt once, when the player lets go of an alignment slider, not on every
 -- step of a drag. That is watched here and not on the Steering page, because the page or
 -- the whole window can go away in the middle of a drag (Esc, F4, a game menu), and what
--- was set would then wait until the page is opened again or get lost.
+-- was set would then wait until the page is opened again or get lost. A number can also be
+-- typed into a slider (Ctrl and a click): it counts when the player is done with the text.
 local function commitAlignment()
-  if not im.IsMouseDown(0) then simpleTune_steering.commit() end
+  if not im.IsMouseDown(0) and not im.IsAnyItemActive() then simpleTune_steering.commit() end
 end
 
 local function onUpdate()

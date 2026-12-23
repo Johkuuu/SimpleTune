@@ -48,7 +48,7 @@ function M.draw(label, value, minimum, maximum, display, info)
   end
 
   local position, range = im.GetCursorScreenPos(), maximum - minimum
-  local fraction = range > 0 and math.min(math.max((value - minimum) / range, 0), 1) or 0
+  local fraction = range ~= 0 and math.min(math.max((value - minimum) / range, 0), 1) or 0
   local height = im.GetFrameHeight()
   im.PushStyleColor2(im.Col_FrameBg, theme.colors.clear)
   im.PushStyleColor2(im.Col_FrameBgHovered, theme.colors.clear)

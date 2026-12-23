@@ -6,6 +6,7 @@
 local M = {}
 
 local driveline = require("simpleTune/driveline")
+local upvalues = require("simpleTune/upvalues")
 
 -- The ratios a gearbox uses right now, and the field with the gear each belongs to. It
 -- only reads its gear table again on a shift.
@@ -14,15 +15,25 @@ local limitFields = {"minGearRatio", "maxGearRatio"}
 local minOwn, maxOwn = 0.5, 2 -- an own ratio as a share of the stock one; the GE side has the real, narrower range
 
 local gearbox
-local stock      -- {limits = {field = ratio}, gears = {gear = ratio}}
+local stock      -- {limits = {field = ratio}, gears = {gear = ratio}, steps = {ratio, ...}}
+local steps      -- the fixed ratios a stepless gearbox uses in its sport mode, the game's own list; nil if it has none
 local overall    -- factor for all gears: 1 is stock, lower is longer
 local ownFactors -- gear -> factor of a gear with a ratio of its own
+
+local function findSteps(device)
+  if device.type ~= "cvtGearbox" or not controller.mainController then return nil end
+  local logic = upvalues.find(controller.mainController.sendTorqueData, "controlLogicModule")
+  local handling = type(logic) == "table" and upvalues.find(logic.init, "cvtHandling")
+  local ratios = type(handling) == "table" and handling.fixedGearRatios
+  return type(ratios) == "table" and ratios or nil
+end
 
 function M.init()
   gearbox, overall, ownFactors = nil, 1, {}
   local device = driveline.getGearbox()
   if not device then return end
-  stock = {limits = {}, gears = shallowcopy(device.gearRatios or {})}
+  steps = findSteps(device)
+  stock = {limits = {}, gears = shallowcopy(device.gearRatios or {}), steps = shallowcopy(steps or {})}
   for _, field in ipairs(limitFields) do stock.limits[field] = device[field] end
   gearbox = device
 end
@@ -85,6 +96,7 @@ function M.apply(settings)
   overall, ownFactors = newOverall, newFactors
   setGears(gearbox.gearRatios)
   setGears(gearbox.initialGearRatios) -- manual gearboxes go back to these on a reset
+  for i, ratio in ipairs(stock.steps) do steps[i] = ratio * overall end
   setLimits()
   powertrain.calculateTreeInertia()
 end

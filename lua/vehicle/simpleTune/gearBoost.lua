@@ -36,7 +36,7 @@ local function readShare(value)
 end
 
 -- settings.boostGear1 and so on: 1 or nil is all of the boost. offsetPSI: how far the boost of
--- all gears has been moved from stock (see boost.lua), which the game adds to every gear.
+-- all gears has been moved from stock (see getTurboOffset in boost.lua), which the game adds to every gear.
 function M.apply(settings, offsetPSI)
   if not starts then return end
   local offset = offsetPSI * pascalPerPSI

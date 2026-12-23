@@ -10,13 +10,14 @@ local logTag = "simpleTune"
 local shortestSettleTime = 1.5 -- seconds
 local settleMargin = 0.2
 
--- The game tightens each spring over its own time after a spawn or reset.
+-- The game tightens each spring and torsion bar over its own time after a spawn or reset.
 local function findSettleTime()
   local longest = 0
-  for _, beam in pairs(v.data.beams or {}) do
-    local time = beam.beamPrecompressionTime
-    if type(time) == "number" and time > longest then longest = time end
+  local function add(time)
+    if type(time) == "number" and time > longest and time < math.huge then longest = time end
   end
+  for _, beam in pairs(v.data.beams or {}) do add(beam.beamPrecompressionTime) end
+  for _, bar in pairs(v.data.torsionbars or {}) do add(bar.precompressionTime) end
   return math.max(shortestSettleTime, longest + settleMargin)
 end
 

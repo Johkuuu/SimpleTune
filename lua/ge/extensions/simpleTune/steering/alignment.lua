@@ -59,11 +59,13 @@ local function describe(variable, usedLabels)
   local label = (axleNames[axle] or "") .. (kind.label or title:gsub(" [Aa]djust$", ""):lower())
   if usedLabels[label] then label = (axleNames[axle] or "") .. title:gsub(" [Aa]djust$", ""):lower() end
   usedLabels[label] = true
+  local minShown, maxShown = variable.minDis, variable.maxDis
+  if type(minShown) ~= "number" or type(maxShown) ~= "number" or minShown == maxShown then minShown, maxShown = -100, 100 end
   local stock = type(variable.default) == "number" and variable.default or variable.min
   return {
     name = variable.name, label = label, kind = kind.id, axle = axle, order = order * 10 + (axleOrder[axle] or 3),
     min = variable.min, max = variable.max, stock = stock, value = tonumber(variable.val) or stock,
-    minShown = variable.minDis or -100, maxShown = variable.maxDis or 100, unit = variable.unit or "%"
+    minShown = minShown, maxShown = maxShown, unit = type(variable.unit) == "string" and variable.unit or "%"
   }
 end
 
@@ -99,16 +101,18 @@ function M.fromShown(setting, shown)
   return math.min(math.max(value, math.min(setting.min, setting.max)), math.max(setting.min, setting.max))
 end
 
--- Are two sets of config variables the same for the car? The game stores a number with
--- ten digits when it rebuilds a car, so a value that went through a rebuild can differ a
--- little from the one that was asked for.
+-- Are two values the same for the car? The game stores a number with ten digits when it
+-- rebuilds a car, so a value that went through a rebuild can differ a little from the one
+-- that was asked for.
+function M.isSameValue(a, b)
+  if type(a) ~= "number" or type(b) ~= "number" then return a == b end
+  return math.abs(a - b) <= storedPrecision * math.max(1, math.abs(a), math.abs(b))
+end
+
+-- The same for two sets of config variables.
 function M.isSameVars(a, b)
-  local function isSame(x, y)
-    if type(x) ~= "number" or type(y) ~= "number" then return x == y end
-    return math.abs(x - y) <= storedPrecision * math.max(1, math.abs(x), math.abs(y))
-  end
   for name, value in pairs(a) do
-    if not isSame(value, b[name]) then return false end
+    if not M.isSameValue(value, b[name]) then return false end
   end
   for name in pairs(b) do
     if a[name] == nil then return false end

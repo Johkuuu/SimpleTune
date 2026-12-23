@@ -13,8 +13,8 @@ local logTag = "simpleTune"
 local superchargerRange = 0.5 -- adjustable from 50% to 150% of the stock pressure
 
 local engine
-local turbo        -- {stock, min, max, value, halfRange, isOffset, curves, data, engineRPM, maxTurboRPM, getTorqueCoefs}, nil if not fitted
-local supercharger -- {stock, min, max, factor, lossPerRPM, clutch, getTorqueCoefs}, nil if not fitted
+local turbo        -- {stock, min, max, value, halfRange, modeOffset, setOffset, curves, data, engineRPM, maxTurboRPM, getTorqueCoefs}, nil if not fitted
+local supercharger -- {stock, min, max, factor, ratio, lossPerRPM, clutch, engineRPM, curve, lastPressure, getTorqueCoefs}, nil if not fitted
 
 local function getData(kind)
   local name = (v.data[engine.name] or {})[kind]
@@ -55,11 +55,20 @@ local function getClutchShare(rpm)
   return min(engaged, 1 - released)
 end
 
+-- The game's list of pressures ends at the stock redline. While driving it goes on with the last
+-- one, but here it counts with none at all. Returns that pressure where the list has ended.
+local function getMissingPressure(blowerRPM)
+  if not supercharger.curve or supercharger.curve[floor(blowerRPM)] then return 0 end
+  return supercharger.lastPressure
+end
+
 -- Same for the supercharger: only the pressure part changes, not what it costs to drive it.
 local function getSuperchargerCoefs()
   local coefs = supercharger.getTorqueCoefs()
   for key, coef in pairs(coefs) do
-    local gain = coef - 1 + supercharger.lossPerRPM * (key - 1) * getClutchShare(key - 1)
+    local geared = (key - 1) * getClutchShare(key - 1)
+    coef = coef + powerPerPSI * getMissingPressure(geared * supercharger.ratio)
+    local gain = coef - 1 + supercharger.lossPerRPM * geared
     if coef ~= 1 then coefs[key] = coef + gain * (supercharger.factor - 1) end
   end
   return coefs
@@ -77,6 +86,19 @@ local function findCurves(device)
   if isWhole then return curves end
   log("W", logTag, "The turbo's curves were not found, so its boost can end at the stock rev limit")
   return nil
+end
+
+-- The car's drive modes move the boost with the same function as this mod, and each call
+-- replaces the one before. So the two are kept apart here and passed on as one sum.
+local function shareOffset(device, onModeChange)
+  local unit = device.turbocharger
+  local pascal = upvalues.find(unit.setWastegateOffset, "wastegateOffset")
+  turbo.modeOffset, turbo.setOffset = type(pascal) == "number" and pascal / pascalPerPSI or 0, unit.setWastegateOffset
+  unit.setWastegateOffset = function(offset)
+    turbo.modeOffset = tonumber(offset) or 0
+    turbo.setOffset(turbo.modeOffset + turbo.value - turbo.stock)
+    onModeChange()
+  end
 end
 
 local function initTurbo(device)
@@ -109,10 +131,13 @@ local function initSupercharger(device)
   local data = getData("supercharger")
   local target = electrics.values.superchargerBoostMax or 0
   if target <= 0 then return nil end
+  local update = device.supercharger.updateGFX
+  local curve, lastPressure = upvalues.find(update, "pressureCurve"), upvalues.find(update, "lastDefinedPressure")
+  if type(curve) ~= "table" or type(lastPressure) ~= "number" then curve, lastPressure = nil, nil end
   return {
     stock = target, min = target * (1 - superchargerRange), max = target * (1 + superchargerRange), factor = 1,
-    lossPerRPM = (data.crankLossPer1kRPM or 5) * 0.001 * (data.gearRatio or 1),
-    clutch = readClutch(data, device.maxRPM),
+    ratio = data.gearRatio or 1, lossPerRPM = (data.crankLossPer1kRPM or 5) * 0.001 * (data.gearRatio or 1),
+    clutch = readClutch(data, device.maxRPM), engineRPM = device.maxRPM, curve = curve, lastPressure = lastPressure,
     getTorqueCoefs = device.supercharger.getTorqueCoefs
   }
 end
@@ -140,9 +165,11 @@ local function applySuperchargerDamage(amount)
   unit.setPartCondition(0, {damagePressureCoef = health * supercharger.factor})
 end
 
-function M.init(device)
+-- onModeChange() is called when a drive mode of the car has moved the turbo's boost.
+function M.init(device, onModeChange)
   engine = device
   turbo = device.turbocharger.isExisting and initTurbo(device) or nil
+  if turbo then shareOffset(device, onModeChange) end
   supercharger = device.supercharger.isExisting and initSupercharger(device) or nil
   local handler = device.supercharger.applyDeformGroupDamage
   if supercharger and type(handler) == "function" and handler ~= applySuperchargerDamage then
@@ -170,11 +197,7 @@ end
 
 local function applyTurbo(pressure, limitRPM)
   turbo.value = pressure and min(max(pressure, turbo.min), turbo.max) or turbo.stock
-  -- Drive modes use the same offset, so it is only touched when the boost is tuned.
-  if turbo.value ~= turbo.stock or turbo.isOffset then
-    engine.turbocharger.setWastegateOffset(turbo.value - turbo.stock)
-    turbo.isOffset = turbo.value ~= turbo.stock
-  end
+  turbo.setOffset(turbo.modeOffset + turbo.value - turbo.stock)
   electrics.values.turboBoostMax = turbo.value
   if not turbo.curves then return end
   extendTurboCurves(limitRPM)
@@ -186,19 +209,20 @@ end
 -- Existing damage is kept. Odometer 0 changes no wear: the game never sets the
 -- supercharger's wear (its call is commented out in combustionEngine.lua), so it is
 -- always new.
-local function applySupercharger(pressure)
+local function applySupercharger(pressure, limitRPM)
   local health = getHealth()
   local value = pressure and min(max(pressure, supercharger.min), supercharger.max) or supercharger.stock
   supercharger.factor = value / supercharger.stock
   engine.supercharger.setPartCondition(0, {damagePressureCoef = health * supercharger.factor})
-  engine.supercharger.getTorqueCoefs = supercharger.factor == 1 and supercharger.getTorqueCoefs or getSuperchargerCoefs
+  local isStock = supercharger.factor == 1 and limitRPM <= supercharger.engineRPM
+  engine.supercharger.getTorqueCoefs = isStock and supercharger.getTorqueCoefs or getSuperchargerCoefs
   electrics.values.superchargerBoostMax = value
 end
 
 -- Pressures are in PSI, nil means stock.
 function M.apply(turboPSI, superchargerPSI, limitRPM)
   if turbo then applyTurbo(turboPSI, limitRPM) end
-  if supercharger then applySupercharger(superchargerPSI) end
+  if supercharger then applySupercharger(superchargerPSI, limitRPM) end
 end
 
 -- A vehicle reset puts the supercharger's factor back to 1.
@@ -206,9 +230,9 @@ function M.onReset()
   if supercharger then supercharger.factor = 1 end
 end
 
--- How far the turbo's boost has been moved from stock, in PSI.
+-- How far the turbo's boost has been moved from stock, by the tune and the drive mode, in PSI.
 function M.getTurboOffset()
-  return turbo and turbo.value - turbo.stock or 0
+  return turbo and turbo.modeOffset + turbo.value - turbo.stock or 0
 end
 
 local function describe(source)

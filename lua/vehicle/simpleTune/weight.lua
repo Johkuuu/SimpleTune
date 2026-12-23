@@ -24,6 +24,7 @@ local center        -- y of the body's center of mass
 local spread        -- sum of mass * (distance to the center)^2
 local wheelbase     -- y of the front axle minus y of the rear axle, nil with one axle
 local frontShare    -- share of the stock weight that rests on the front wheels
+local info          -- what getInfo returns
 
 local function readBody(bodyNodeList)
   nodes = bodyNodeList
@@ -85,15 +86,6 @@ end
 
 local shape = {} -- {weight, balance, scale, slope}: the last search and its result
 
--- Must run before anything is changed.
-function M.init()
-  shape.weight = nil
-  wheelMass = bodyNodes.readWheelMass()
-  readBody(bodyNodes.readNodes())
-  fixedMass = wheelMass
-  startTime, isChanged = os.clock(), false
-end
-
 -- How far the weight can move at stock weight with the given slope, as a share of the
 -- car's weight. Somewhat less than calculated, as some nodes turn out to be managed by the game.
 local function getReach(slope)
@@ -101,19 +93,32 @@ local function getReach(slope)
   return (moment - bodyMass * center) / ((fixedMass + bodyMass) * wheelbase) * reachMargin
 end
 
+local function readInfo()
+  if bodyMass <= 0 then return nil end
+  local weight = {body = bodyMass, wheels = wheelMass, minWeight = getMass(lightestScale, 0) / bodyMass}
+  if wheelbase and spread > 0 then
+    local reachA, reachB = getReach(-steepestSlope), getReach(steepestSlope)
+    weight.frontShare = frontShare
+    weight.balanceMin, weight.balanceMax = math.min(reachA, reachB, 0), math.max(reachA, reachB, 0)
+  end
+  return {weight = weight}
+end
+
+-- Must run before anything is changed.
+function M.init()
+  shape.weight = nil
+  wheelMass = bodyNodes.readWheelMass()
+  readBody(bodyNodes.readNodes())
+  fixedMass = wheelMass
+  info = readInfo()
+  startTime, isChanged = os.clock(), false
+end
+
 -- Returns {weight = {body, wheels, frontShare, minWeight, balanceMin, balanceMax}}: kg,
 -- kg, 0 to 1 (nil if it can't be moved), how light the body can get (1 = stock), and
 -- how much of the weight can move to the front wheels (negative: to the rear).
-function M.getInfo()
-  if not bodyMass or bodyMass <= 0 then return nil end
-  local info = {body = bodyMass, wheels = wheelMass, minWeight = getMass(lightestScale, 0) / bodyMass}
-  if wheelbase and spread > 0 then
-    local reachA, reachB = getReach(-steepestSlope), getReach(steepestSlope)
-    info.frontShare = frontShare
-    info.balanceMin, info.balanceMax = math.min(reachA, reachB, 0), math.max(reachA, reachB, 0)
-  end
-  return {weight = info}
-end
+-- The same each time, also once the first change has left out the nodes the game manages.
+function M.getInfo() return info end
 
 -- settings: see simpleTune/bodyTuner.lua on the GE side
 function M.apply(settings)

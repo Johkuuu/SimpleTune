@@ -125,7 +125,9 @@ local function swapAndShare(t, random, model)
       robot.compareConfigs(t, "the build from the code has the same parts", swapped, robot.readConfig(t))
       if output then t.near("the build from the code has the same power", t.state().result.power, output.power, 0.01) end
     end
-    simpleTune_setups.remove(name)
+    for _, saved in ipairs(simpleTune_setups.getAll()) do
+      if saved.name == name then simpleTune_setups.remove(saved) break end
+    end
   end
 
   -- And everything back.

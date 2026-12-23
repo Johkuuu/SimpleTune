@@ -88,12 +88,14 @@ function M.update(dt)
   local front = getDownforce(zones.front, current.downforceFront, speedFactor)
   local rear = getDownforce(zones.rear, current.downforceRear, speedFactor)
 
-  local nodeCount = (zones.front and #zones.front or 0) + (zones.rear and #zones.rear or 0)
-  local extraDrag = ((current.drag or 1) - 1) * 0.5 * airDensity * obj:getRelativeAirDensity() * dragArea * speed * speed
+  -- The airflow includes the wind, but the direction it comes from is not known. So what holds
+  -- the car back goes by its speed over the ground, and a standing car is not pushed around.
   up:set(obj:getDirectionVectorUpXYZ())
   back:set(obj:getVelocityXYZ())
-  back:normalize()
-  back:setScaled(-1)
+  local groundSpeed = back:length()
+  back:setScaled(groundSpeed >= minSpeed and -1 / groundSpeed or 0)
+  local nodeCount = (zones.front and #zones.front or 0) + (zones.rear and #zones.rear or 0)
+  local extraDrag = ((current.drag or 1) - 1) * 0.5 * airDensity * obj:getRelativeAirDensity() * dragArea * groundSpeed * groundSpeed
   pushZone(zones.front, front, extraDrag / nodeCount, dt)
   pushZone(zones.rear, rear, extraDrag / nodeCount, dt)
 end

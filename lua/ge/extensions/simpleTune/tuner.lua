@@ -130,13 +130,21 @@ local function setEngine(settings)
   setAll(result)
 end
 
--- The exhaust belongs to the parts and launch control to its own page, so they stay.
-local function resetEngine()
-  local settings = newSettings()
-  for name, value in pairs(getSettings() or {}) do
-    if name == "exhaust" or launchSettings.isOne(name) then settings[name] = value end
+-- Takes over the settings of the Quick Tune page only. The exhaust belongs to the parts and
+-- launch control to its own page, so they stay.
+local function setQuickTune(settings)
+  local result = {}
+  for name, value in pairs(settings) do
+    if name ~= "exhaust" and not launchSettings.isOne(name) then result[name] = value end
   end
-  setEngine(settings)
+  for name, value in pairs(getSettings() or {}) do
+    if name == "exhaust" or launchSettings.isOne(name) then result[name] = value end
+  end
+  setEngine(result)
+end
+
+local function resetEngine()
+  setQuickTune(newSettings())
 end
 
 local function resetLaunch()
@@ -204,19 +212,23 @@ local function onUpdate(dt)
   if settings then simpleTune_bridge.applyTune(settings) end
 end
 
-local function onVehicleDestroyed(vehicleId)
+-- Also when the player picks another car in its place. That one gets the same ID, and it is
+-- stock even if it is the same configuration again.
+local function onVehicleGone(vehicleId)
   tunes[vehicleId] = nil
 end
 
 M.onSimpleTuneEngineReady = onSimpleTuneEngineReady
 M.onUpdate = onUpdate
-M.onVehicleDestroyed = onVehicleDestroyed
+M.onVehicleReplaced = onVehicleGone
+M.onVehicleDestroyed = onVehicleGone
 
 M.getSettings = getSettings
 M.getRanges = getRanges
 M.setAll = setAll
 M.change = change
 M.setEngine = setEngine
+M.setQuickTune = setQuickTune
 M.resetEngine = resetEngine
 M.resetLaunch = resetLaunch
 M.resetDrivetrain = resetDrivetrain

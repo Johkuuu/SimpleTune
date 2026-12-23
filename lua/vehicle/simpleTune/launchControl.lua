@@ -10,7 +10,7 @@
 
 local M = {}
 
-local max, floor, ceil, abs = math.max, math.floor, math.ceil, math.abs
+local min, max, floor, ceil, abs = math.min, math.max, math.floor, math.ceil, math.abs
 local rpmToAV = math.pi / 30
 
 local suggestedShare = 0.5 -- of the rev limit
@@ -27,12 +27,14 @@ local launchRPM -- nil while launch control is off
 local isHolding = false
 local isBraking = false -- brakeOverride is ours
 local gearTimer = 0 -- seconds spent waiting for a forward gear
-local stockLimiter -- the engine's own function, only kept while ours is in its place
+local isReplaced -- the engine's own limiter can't be used for this: it has none, or a soft one
+local ownLimiter -- the engine's own function
 
 function M.init(device)
-  engine, launchRPM, isHolding, isBraking, stockLimiter = nil, nil, false, false, nil
+  engine, launchRPM, isHolding, isBraking = nil, nil, false, false
   if not device.setTempRevLimiter or not device.resetTempRevLimiter then return end
-  engine = device
+  engine, ownLimiter = device, device.applyRevLimiter
+  isReplaced = not device.hasRevLimiter or device.revLimiterType == "soft"
   lowestRPM = ceil((device.idleRPM or 800) * lowestAboveIdle / step) * step
   suggestedRPM = max(floor(device.maxRPM * suggestedShare / step + 0.5) * step, lowestRPM)
 end
@@ -42,7 +44,8 @@ function M.getInfo()
   return engine and {min = lowestRPM, stock = suggestedRPM} or nil
 end
 
--- For an engine without a rev limiter of its own.
+-- For an engine without a rev limiter of its own. Also for one with a soft limiter: while it
+-- holds the revs, the game's one sends the exhaust sound anew in each of its 2000 steps per second.
 local function limitRevs(device, engineAV, throttle)
   device.revLimiterActive = engineAV > device.tempRevLimiterAV
   if not device.revLimiterActive then return throttle end
@@ -67,20 +70,22 @@ local function release()
   gearTimer = 0
   if not isHolding then return end
   isHolding = false
-  if stockLimiter then
-    engine.applyRevLimiter, stockLimiter = stockLimiter, nil
+  if engine.applyRevLimiter == limitRevs then
+    engine.applyRevLimiter = ownLimiter
     engine.revLimiterActive = false
   end
   engine:resetTempRevLimiter()
 end
 
 local function hold()
+  local heldRPM = min(launchRPM, engine.maxRPM) -- the rev limit that is set now can be lower
   if not isHolding then
     isHolding = true
-    if not engine.hasRevLimiter then engine.applyRevLimiter, stockLimiter = limitRevs, engine.applyRevLimiter end
-    guihooks.message(string.format("Launch control: %.0f RPM", launchRPM), 2, "vehicle.simpleTune.launch")
+    -- The limiter of revLimiter.lua knows both limits, so it can stay.
+    if isReplaced and engine.applyRevLimiter == ownLimiter then engine.applyRevLimiter = limitRevs end
+    guihooks.message(string.format("Launch control: %.0f RPM", heldRPM), 2, "vehicle.simpleTune.launch")
   end
-  engine:setTempRevLimiter(launchRPM * rpmToAV) -- on every frame, as the car's stability control takes it back
+  engine:setTempRevLimiter(heldRPM * rpmToAV) -- on every frame, as the car's stability control takes it back
 end
 
 -- What the driver holds the car back with: "brake", "handbrake", "clutch" or nil.

@@ -19,7 +19,8 @@ local logTag = "simpleTune"
 
 local ioCtxError -- the last error reading the car's parts
 local shown -- {slots = the list it was made from, devices, list, hiddenLabels}
--- Set when the player fits a part: {vehicleId, time, rounds, noDrive, known, done}, the last three slot path -> true.
+-- Set when the player fits a part: {vehicleId, time, rounds, noDrive, known, done, fits}, the three before the last
+-- slot path -> true. fits: what to change in the rebuilt car, see partGroup.lua; nil until it is known.
 local pending
 
 local pendingSeconds = 30 -- a rebuild that takes longer has failed
@@ -144,21 +145,32 @@ function M.onSimpleTuneEngineReady(vehicleId)
   if not ok then
     log("E", logTag, "Could not match the drivetrain parts: " .. tostring(fits))
   elseif #fits > 0 then
-    before.rounds = before.rounds + 1
-    before.time = os.time()
-    if before.rounds < maxRounds then pending = before end -- a fitted part can bring new slots
-    group.fitAll("Matching the drivetrain parts to the new one", fits)
+    before.fits, pending = fits, before
   end
 end
 
--- The follow-ups belong to the car the part was fitted to.
-function M.onVehicleSwitched()
-  pending = nil
+-- One frame later: a rebuild in the middle of onSimpleTuneEngineReady would leave the
+-- modules that come after this one with the report of a car that is gone.
+function M.onUpdate()
+  if not pending or not pending.fits then return end
+  local before, fits = pending, pending.fits
+  before.fits, before.rounds, before.time = nil, before.rounds + 1, os.time()
+  if before.rounds >= maxRounds then pending = nil end -- a fitted part can bring new slots
+  group.fitAll("Matching the drivetrain parts to the new one", fits)
 end
 
-function M.onVehicleDestroyed(vehicleId)
+-- The follow-ups belong to the car the part was fitted to. The game also raises this when it
+-- has rebuilt the car the player is in.
+function M.onVehicleSwitched(_, newVehicleId)
+  if pending and newVehicleId ~= pending.vehicleId then pending = nil end
+end
+
+local function onVehicleGone(vehicleId)
   if pending and pending.vehicleId == vehicleId then pending = nil end
 end
+
+M.onVehicleReplaced = onVehicleGone
+M.onVehicleDestroyed = onVehicleGone
 
 -- Every drivetrain slot, for saved builds. Nil if they could not be read.
 M.getSlots = group.getSlots

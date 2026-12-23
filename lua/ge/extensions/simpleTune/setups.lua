@@ -109,10 +109,15 @@ local function getAll()
   return setups
 end
 
+-- Two names that differ only in capital letters are the same one. A list edited by hand can
+-- still hold both, and then the one spelled exactly like that counts.
 local function find(name)
+  local found
   for i, setup in ipairs(getAll()) do
-    if setup.name:lower() == name:lower() then return i end
+    if setup.name == name then return i end
+    if setup.name:lower() == name:lower() then found = found or i end
   end
+  return found
 end
 
 -- build can be nil. Replaces a setup with the same name. Returns false if the file can't be written.
@@ -124,9 +129,9 @@ local function save(name, engineName, settings, build)
   return store(newSetups)
 end
 
--- Returns false if the file can't be written.
-local function remove(name)
-  local index = find(name)
+-- setup: an entry of getAll(). Returns false if the file can't be written.
+local function remove(setup)
+  local index = arrayFindValueIndex(getAll(), setup)
   if not index then return true end
   local newSetups = shallowcopy(setups)
   table.remove(newSetups, index)

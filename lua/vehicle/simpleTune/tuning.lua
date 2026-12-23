@@ -55,6 +55,11 @@ local function stop(name, err)
   isPending = isPending or settings ~= nil
 end
 
+-- For a module that finds that the car itself has changed something.
+local function applyAgain()
+  isPending = isPending or settings ~= nil
+end
+
 -- Must run before anything is changed, because the modules remember the stock values.
 function M.init(device)
   if not device or device.type ~= "combustionEngine" then return end
@@ -62,7 +67,7 @@ function M.init(device)
   usable, stopped = {}, {}
   for _, module in pairs(coreModules) do module.init(device) end
   for name, module in pairs(extraModules) do
-    local ok, err = pcall(module.init, device)
+    local ok, err = pcall(module.init, device, applyAgain)
     usable[name] = ok
     if not ok then disable(name, "init", err) end
   end

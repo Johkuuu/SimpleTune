@@ -106,7 +106,9 @@ function M.new(options)
     if settings then options.send(settings) end
   end
 
-  function tuner.onVehicleDestroyed(vehicleId) tunes[vehicleId] = nil end
+  -- A car the player picks in its place gets the same ID, but not its settings.
+  function tuner.onVehicleReplaced(vehicleId) tunes[vehicleId] = nil end
+  tuner.onVehicleDestroyed = tuner.onVehicleReplaced
 
   return tuner
 end

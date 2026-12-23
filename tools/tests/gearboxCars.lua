@@ -6,7 +6,7 @@ local readBox = [[
   local g, e = powertrain.getDevice("gearbox"), powertrain.getDevice("mainEngine")
   return {type = g and g.type, engine = e and e.type, rpm = e and e.outputAV1 and e.outputAV1 * 30 / math.pi, idle = e and e.idleRPM}]]
 
-local kinds = {Car = true, Truck = true, Automation = true, Traffic = true}
+local kinds = {Car = true, Truck = true, Automation = true, Traffic = true, ["Heavy Machinery"] = true}
 
 local function checkSwap(t, model, config)
   t.loadCatalog()

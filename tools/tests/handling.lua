@@ -1,23 +1,26 @@
 -- SimpleTune: the settings of one thing leave the others alone, whether the car itself or
 -- another mod has changed them. About a minute.
 
--- Counts how often the car's dampers and sway bars are written to, until stopCounting.
+-- Counts how often the suspension module writes to dampers and sway bars, until stopCounting.
+-- Only its own functions see the stand-in for the game's vehicle object: the game's C++ code
+-- crashes if the real one is replaced for everybody.
 local startCounting = [==[
-  local real = obj
-  simpleTuneTestCounts = {real = real, dampers = 0, bars = 0}
-  local counted = {setBoundedBeamDamp = "dampers", setTorsionbarSpringDamp = "bars"}
-  local calls = {}
-  obj = setmetatable({}, {__index = function(_, name)
-    calls[name] = calls[name] or function(_, ...)
-      if counted[name] then simpleTuneTestCounts[counted[name]] = simpleTuneTestCounts[counted[name]] + 1 end
-      return real[name](real, ...)
-    end
-    return calls[name]
-  end})]==]
+  local find, suspension = require("simpleTune/upvalues").find, require("simpleTune/suspension")
+  local applyAxle = find(suspension.apply, "applyAxle")
+  local counts, standIn = {dampers = 0, bars = 0}, {}
+  function standIn:setBoundedBeamDamp(...) counts.dampers = counts.dampers + 1 obj:setBoundedBeamDamp(...) end
+  function standIn:setTorsionbarSpringDamp(...) counts.bars = counts.bars + 1 obj:setTorsionbarSpringDamp(...) end
+  function standIn:setBeamSpringDamp(...) obj:setBeamSpringDamp(...) end
+  function standIn:setBeamLength(...) obj:setBeamLength(...) end
+  local env = setmetatable({obj = standIn}, {__index = _G})
+  local changed = {applyAxle, find(applyAxle, "applyDamper")}
+  for _, func in ipairs(changed) do setfenv(func, env) end
+  simpleTuneTestCounts = {counts = counts, changed = changed}]==]
 local stopCounting = [[
-  local counts = simpleTuneTestCounts
-  obj, simpleTuneTestCounts = counts.real, nil
-  return {dampers = counts.dampers, bars = counts.bars}]]
+  local counting = simpleTuneTestCounts
+  for _, func in ipairs(counting.changed) do setfenv(func, _G) end
+  simpleTuneTestCounts = nil
+  return counting.counts]]
 
 local function countWrites(t, action)
   t.car(startCounting)

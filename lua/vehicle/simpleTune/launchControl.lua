@@ -18,8 +18,8 @@ local lowestAboveIdle = 1.3 -- times the idle speed
 local step = 50 -- RPM
 local pressed = 0.5 -- how far down a pedal counts as pressed; the game opens the clutch from here on
 local standing = 2 -- m/s, the same as in the game's gearbox logic
-local rolling = 5 -- m/s, the brakes did not hold the car
-local longestGearWait = 1 -- seconds
+local rolling = 5 -- m/s, the brakes did not hold the car, or it still rolls back in reverse
+local longestGearWait = 3 -- seconds, with the time to stop in
 
 local engine
 local lowestRPM, suggestedRPM
@@ -95,8 +95,9 @@ local function getHeldBy()
   if (input.clutch or 0) > pressed then return "clutch" end
 end
 
--- Whoever stops with the brake in the arcade shift mode is in reverse, and the game only picks
--- first gear once the brake is let go. So the brake is let go for the moment that takes.
+-- Whoever holds the brake in the arcade shift mode is in reverse and soon drives backwards. The
+-- game only stops the car and picks first gear once the brake is let go and the throttle is down,
+-- as the two pedals change places in reverse. So the brake is let go for the moment that takes.
 local function findForwardGear(dt)
   if electrics.values.gearboxMode ~= "arcade" or gearTimer > longestGearWait then
     setBrake(nil)
@@ -111,10 +112,12 @@ function M.update(dt)
   if not launchRPM then return end
   local values = electrics.values
   local heldBy = (input.throttle or 0) > pressed and getHeldBy()
-  local speed = max(abs(values.wheelspeed or 0), abs(values.airspeed or 0))
-  if not heldBy or speed > (isHolding and rolling or standing) or engine.isDisabled then
+  local isForward = (values.gearIndex or 0) >= 1
+  local speed = abs(values.airspeed or 0)
+  if isForward then speed = max(speed, abs(values.wheelspeed or 0)) end -- in reverse the wheels can spin
+  if not heldBy or speed > ((isHolding or not isForward) and rolling or standing) or engine.isDisabled then
     release()
-  elseif (values.gearIndex or 0) < 1 then
+  elseif not isForward then
     findForwardGear(dt)
   else
     setBrake(heldBy == "handbrake" and 1 or nil)

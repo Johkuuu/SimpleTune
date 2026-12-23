@@ -15,7 +15,7 @@ local function getStock(t) return t.state().info.stock.driveline.gears end
 local function setGears(t, shares, gearing)
   local stock, settings = getStock(t), {gearing = gearing or 1}
   for gear, share in pairs(shares) do settings["gear" .. gear] = stock[gear] * share end
-  simpleTune_tuner.resetGears()
+  simpleTune_tuner.resetDrivetrain()
   t.tune(settings)
 end
 
@@ -38,10 +38,34 @@ local function restart(t)
   t.sleep(1.5)
 end
 
--- Full throttle for some seconds. Returns the gears it went through and how often it went down.
-local function drive(t, seconds)
+local readShiftPoints = [[
+  local find = require("simpleTune/upvalues").find
+  local points, copy = find(find(controller.mainController.vehicleActivated, "sendShiftPointDebugData"), "shiftPoints"), {}
+  for gear, values in pairs(points) do
+    if gear > 0 then copy[gear] = {highUp = values.highShiftUpAV, lowUp = values.lowShiftUpAV, highDown = values.highShiftDownAV, lowDown = values.lowShiftDownAV} end
+  end
+  return copy]]
+
+-- After a shift up the revs must be above the point to shift back down, for each step that is
+-- bigger than the stock one.
+local function checkShiftPoints(t, what, shares)
+  local points, box = t.car(readShiftPoints), getBox(t)
+  for gear = 1, #box.ratios - 1 do
+    if (shares[gear + 1] or 1) < (shares[gear] or 1) then
+      local step = box.ratios[gear + 1] / box.ratios[gear]
+      for _, kind in ipairs({"high", "low"}) do
+        local after, down = points[gear][kind .. "Up"] * step, points[gear + 1][kind .. "Down"]
+        t.check(string.format("%s: gear %d stays in after a shift up (%s)", what, gear + 1, kind), after > down, after .. " " .. down)
+      end
+    end
+  end
+  return points
+end
+
+-- Throttle for some seconds. Returns the gears it went through and how often it went down.
+local function drive(t, seconds, throttle)
   t.drive(0)
-  t.car('input.event("brake", 0, 2) input.event("throttle", 1, 2)')
+  t.car('input.event("brake", 0, 2) input.event("throttle", ' .. throttle .. ', 2)')
   local clock, gears, downs, last = hptimer(), {}, 0, nil
   while clock:stop() / 1000 < seconds do
     local box = getBox(t)
@@ -60,18 +84,29 @@ end
 local function checkDrive(t, name, model, config, boxType)
   t.spawn(model, config)
   t.equal(name .. ": gearbox type", getBox(t).type, boxType)
+  simpleTune_tireTuner.change({gripFront = 2, gripRear = 2}) -- against wheelspin
+  local stockPoints = t.car(readShiftPoints)
   local cases = {{"stock", {}}, {"long 2nd", {[2] = 0.62}}, {"close", {[1] = 0.7, [2] = 0.85, [4] = 1.1}}, {"long", {[2] = 0.7, [3] = 0.7, [4] = 0.65}}}
   for _, case in ipairs(cases) do
     local what = name .. ", " .. case[1]
     setGears(t, case[2])
     restart(t)
     checkBox(t, what .. " after a reset", case[2])
-    local gears, downs, speed = drive(t, 9)
-    t.note(string.format("%s: gears %s, %.0f km/h", what, table.concat(gears, " "), speed * 3.6))
-    t.check(what .. ": it drives", speed > 8, speed)
-    t.check(what .. ": it shifts up", #gears > 1)
-    t.check(what .. ": it does not shift back down", downs == 0, table.concat(gears, " "))
-    checkBox(t, what .. " while driving", case[2])
+    checkShiftPoints(t, what, case[2])
+    for _, throttle in ipairs({1, 0.35}) do
+      local gears, downs, speed = drive(t, 7, throttle)
+      t.note(string.format("%s, throttle %.0f %%: gears %s, %.0f km/h", what, throttle * 100, table.concat(gears, " "), speed * 3.6))
+      t.check(what .. ": it drives", speed > 8, speed)
+      t.check(what .. ": it shifts up", #gears > 1)
+      t.check(what .. ": it does not shift back down", downs == 0, table.concat(gears, " "))
+      checkBox(t, what .. " while driving", case[2])
+      restart(t)
+    end
+  end
+  setGears(t, {})
+  local points = t.car(readShiftPoints)
+  for gear, values in pairs(stockPoints) do
+    for key, value in pairs(values) do t.equal(name .. ": stock shift points again", points[gear][key], value) end
   end
 end
 
@@ -107,7 +142,7 @@ return {
     checkBox(t, "dragged", {[2] = simpleTune_tuner.getSettings().gear2 / stock[2]})
     simpleTune_tuner.change({gear3 = stock[2] * 1.05})
     t.shot("gears wrong order")
-    t.click("Stock##gearRatios")
+    t.click("Stock##drivetrainSliders")
     t.sleep(0.3)
     t.check("nothing left", not simpleTune_tuner.getSettings().gear2 and not simpleTune_tuner.getSettings().gear3)
     checkBox(t, "after Stock", {})
@@ -116,8 +151,6 @@ return {
     local stock = getStock(t)
     local own = math.floor(stock[2] * 120) / 100
     t.tune({gear2 = own, gearing = 1.1, power = 1.2})
-    simpleTune_tuner.resetDrivetrain()
-    t.near("Stock of the gearing leaves the gears", simpleTune_tuner.getSettings().gear2, own)
     t.tune(nil)
     t.near("Stock of the engine leaves the gears", simpleTune_tuner.getSettings().gear2, own)
     simpleTune_tuner.setEngine({power = 1.3, gear2 = 1, gear3 = 1})
@@ -164,8 +197,8 @@ return {
     t.shot("gears cvt")
     t.spawn("us_semi", "tc83_longhaul")
     t.tab("drivetrain")
-    setGears(t, {[1] = 0.8, [10] = 0.9})
-    checkBox(t, "truck", {[1] = 0.8, [10] = 0.9})
+    setGears(t, {[1] = 0.8, [5] = 0.9})
+    checkBox(t, "truck", {[1] = 0.8, [5] = 0.9})
     t.shot("gears truck")
     t.spawn("vivace", "vivace_E")
     t.tab("drivetrain")

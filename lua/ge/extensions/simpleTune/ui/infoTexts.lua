@@ -82,15 +82,15 @@ M.drivetrain = {
     points = {
       {"Lower:", "Faster acceleration, less speed in each gear."},
       {"Higher:", "More top speed and lower revs when cruising, but slower acceleration."}}},
-  topSpeed = {title = "Top gear reaches",
-    text = "The speed in the highest gear at the engine's top revs, with the gearing set above.",
+  topSpeed = {title = "Reaches",
+    text = "The highest speed of the stepless gearbox at the engine's top revs, with the gearing set above.",
     note = "The car only gets there if the engine is strong enough to push it that fast."},
   gears = {title = "Gear ratios", tag = "live",
     text = "The ratio of each forward gear, from 60 to 160 % of stock, and the speed that gear reaches at the engine's top revs.",
     points = {
       {"Higher ratio:", "A shorter gear: pulls harder, but reaches less speed."},
       {"Lower ratio:", "A longer gear: more speed, but less pull."}},
-    note = "Reverse stays stock. Gearing above moves all gears on top of this. Another gearbox starts from its own ratios."},
+    note = "Reverse stays stock. The Gearing slider moves all gears on top of this. Another gearbox starts from its own ratios."},
   rearPower = {title = "Power to the rear", tag = "live",
     text = "The share of the power that goes to the rear wheels, from 10 to 90 %. The rest goes to the front.",
     points = {

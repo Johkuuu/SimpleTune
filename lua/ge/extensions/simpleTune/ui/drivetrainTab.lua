@@ -5,6 +5,7 @@ local M = {}
 
 local im = ui_imgui
 local readiness = require("simpleTune/ui/readiness")
+local gearRatios = require("simpleTune/gearRatios")
 local gearSliders = require("simpleTune/ui/gearSliders")
 local slotTable = require("simpleTune/ui/slotTable")
 local infoTexts = require("simpleTune/ui/infoTexts")
@@ -48,11 +49,10 @@ end
 
 local topSpeed = {} -- {speed, unit, rpm, text}, the last top speed shown
 
--- The text for the speed in top gear at the highest revs, "-" when the car did not send
--- one of the numbers it is counted from.
+-- The text for the speed of a stepless gearbox at the highest revs, "-" when the car did not
+-- send one of the numbers it is counted from.
 local function getTopSpeedText(state, settings)
-  local driveline = state.info.stock.driveline
-  local speed, unit, maxRPM = gearSliders.getSpeed(state, settings, type(driveline.gears) == "table" and #driveline.gears or nil)
+  local speed, unit, maxRPM = gearSliders.getSpeed(state, settings)
   if not speed then return widgets.unavailable end
   if speed ~= topSpeed.speed or unit ~= topSpeed.unit or maxRPM ~= topSpeed.rpm then -- the text only when it changes
     topSpeed.speed, topSpeed.unit, topSpeed.rpm = speed, unit, maxRPM
@@ -66,8 +66,8 @@ local function drawGearing(state, settings, ranges)
   local gearing = widgets.finite(settings.gearing) or 1
   local percent = widgets.rangeSlider("Gearing", gearing, ranges.gearing, 100, "%.0f %%", texts.gearing)
   if percent then simpleTune_tuner.change({gearing = math.floor(percent + 0.5) / 100}) end
-
-  widgets.labelValue("Top gear reaches:", getTopSpeedText(state, settings))
+  if gearSliders.isAvailable(ranges) then return end -- each gear shows its own speed
+  widgets.labelValue("Reaches:", getTopSpeedText(state, settings))
   widgets.info(texts.topSpeed)
 end
 
@@ -78,13 +78,15 @@ end
 
 local function drawSliders(state)
   local settings, ranges = simpleTune_tuner.getSettings(), simpleTune_tuner.getRanges()
-  if not settings or not ranges or not (ranges.gearing or ranges.rearPower) then return end
-  widgets.section(ranges.gearing and "GEARING" or "POWER SPLIT")
+  local hasGears = ranges ~= nil and gearSliders.isAvailable(ranges)
+  if not settings or not ranges or not (ranges.gearing or ranges.rearPower or hasGears) then return end
+  widgets.section((ranges.gearing or hasGears) and "GEARING" or "POWER SPLIT", hasGears and texts.gears or nil)
   im.PushItemWidth(sliderWidth * theme.scale())
   if ranges.gearing then drawGearing(state, settings, ranges) end
   if ranges.rearPower then drawPowerSplit(settings, ranges) end
   im.PopItemWidth()
-  if widgets.button("Stock##drivetrainSliders", settings.gearing ~= nil or settings.rearPower ~= nil) then
+  if hasGears then gearSliders.draw(state, settings, ranges) end
+  if widgets.button("Stock##drivetrainSliders", settings.gearing ~= nil or settings.rearPower ~= nil or gearRatios.isAnySet(settings)) then
     simpleTune_tuner.resetDrivetrain()
   end
   widgets.info(common.stockSliders)
@@ -125,7 +127,6 @@ function M.draw(state)
     drawSummary(driveline)
     drawWarnings(driveline)
     drawSliders(state)
-    gearSliders.draw(state)
   end
   local slots = simpleTune_drivetrain.getShownSlots()
   if slots then

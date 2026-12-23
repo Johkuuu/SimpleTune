@@ -133,18 +133,14 @@ local function resetEngine()
   setEngine(settings)
 end
 
--- Overall gearing and power split only, the gears' own ratios have resetGears.
 local function resetDrivetrain()
   local settings = getSettings()
   if not settings then return end
-  local result = shallowcopy(settings)
-  for name in pairs(drivetrainSettings) do result[name] = nil end
+  local result = {}
+  for name, value in pairs(settings) do
+    if not isForDrivetrain(name) then result[name] = value end
+  end
   setAll(result)
-end
-
-local function resetGears()
-  local settings = getSettings()
-  if settings then setAll(gearRatios.without(settings)) end
 end
 
 -- Rev limit and boost belong to one engine, the rest can follow to the next one.
@@ -212,6 +208,5 @@ M.change = change
 M.setEngine = setEngine
 M.resetEngine = resetEngine
 M.resetDrivetrain = resetDrivetrain
-M.resetGears = resetGears
 
 return M

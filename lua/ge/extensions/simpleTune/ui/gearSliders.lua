@@ -1,17 +1,15 @@
--- SimpleTune: the section of the Drivetrain tab with one slider per forward gear, in two
+-- SimpleTune: the sliders of the Drivetrain tab for single gears, one per forward gear in two
 -- columns, and the speed each gear reaches.
 
 local M = {}
 
 local im = ui_imgui
 local gearRatios = require("simpleTune/gearRatios")
-local infoTexts = require("simpleTune/ui/infoTexts")
 local widgets = require("simpleTune/ui/widgets")
 local theme = require("simpleTune/ui/theme")
 
 local columnGap = 28 -- between the two columns
 local narrowestSlider = 90
-local texts, common = infoTexts.drivetrain, infoTexts.common
 local finite = widgets.finite
 
 local labels = {} -- gear -> label of its slider, made once
@@ -68,12 +66,13 @@ local function findWrongOrder(settings, driveline)
   end
 end
 
-function M.draw(state)
-  local settings, ranges = simpleTune_tuner.getSettings(), simpleTune_tuner.getRanges()
-  local driveline = state.info.stock.driveline
-  if not settings or not ranges or not ranges[gearRatios.getName(1)] then return end -- no gears that can be changed
+-- Whether the gearbox has gears that can be changed. A stepless one has none.
+function M.isAvailable(ranges)
+  return ranges[gearRatios.getName(1)] ~= nil
+end
 
-  widgets.section("GEAR RATIOS", texts.gears)
+function M.draw(state, settings, ranges)
+  local driveline = state.info.stock.driveline
   local secondColumn = math.floor(im.GetContentRegionAvailWidth() / 2)
   local width = math.max(secondColumn - columnGap * theme.scale(), narrowestSlider * theme.scale())
   im.PushItemWidth(width)
@@ -93,8 +92,6 @@ function M.draw(state)
     warnings[wrong] = warnings[wrong] or string.format("Gear %d is not longer than gear %d, so shifting up gives no more speed.", wrong, wrong - 1)
     widgets.status("warning", nil, warnings[wrong])
   end
-  if widgets.button("Stock##gearRatios", gearRatios.isAnySet(settings)) then simpleTune_tuner.resetGears() end
-  widgets.info(common.stockSliders)
 end
 
 return M

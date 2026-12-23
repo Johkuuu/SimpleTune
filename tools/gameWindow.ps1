@@ -18,6 +18,9 @@ if (-not ("SimpleTuneDev.Window" -as [type])) {
 [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr window, int command);
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, IntPtr processId);
+[DllImport("user32.dll")] public static extern bool AttachThreadInput(uint thread, uint toThread, bool isAttached);
+[DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
 public struct RECT { public int Left, Top, Right, Bottom; }
 public struct POINT { public int X, Y; }
 "@
@@ -49,7 +52,13 @@ function Get-GameWindow {
 
 # The game sometimes takes the focus when its window appears. This gives it back to the window in use.
 function Restore-Focus([IntPtr]$window, [IntPtr]$inUse) {
-  if ([SimpleTuneDev.Window]::GetForegroundWindow() -eq $window) { [SimpleTuneDev.Window]::SetForegroundWindow($inUse) | Out-Null }
+  if ([SimpleTuneDev.Window]::GetForegroundWindow() -ne $window -or $inUse -eq $window) { return }
+  # Windows only lets the program that has the focus give it away, so this thread joins the game's.
+  $gameThread = [SimpleTuneDev.Window]::GetWindowThreadProcessId($window, [IntPtr]::Zero)
+  $thisThread = [SimpleTuneDev.Window]::GetCurrentThreadId()
+  [SimpleTuneDev.Window]::AttachThreadInput($thisThread, $gameThread, $true) | Out-Null
+  [SimpleTuneDev.Window]::SetForegroundWindow($inUse) | Out-Null
+  [SimpleTuneDev.Window]::AttachThreadInput($thisThread, $gameThread, $false) | Out-Null
 }
 
 function Set-Minimized([IntPtr]$window) {

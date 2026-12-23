@@ -2,7 +2,7 @@
 -- another mod has changed them. About a minute.
 
 -- Counts how often the car's dampers and sway bars are written to, until stopCounting.
-local startCounting = [[
+local startCounting = [==[
   local real = obj
   simpleTuneTestCounts = {real = real, dampers = 0, bars = 0}
   local counted = {setBoundedBeamDamp = "dampers", setTorsionbarSpringDamp = "bars"}
@@ -13,7 +13,7 @@ local startCounting = [[
       return real[name](real, ...)
     end
     return calls[name]
-  end})]]
+  end})]==]
 local stopCounting = [[
   local counts = simpleTuneTestCounts
   obj, simpleTuneTestCounts = counts.real, nil

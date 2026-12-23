@@ -50,7 +50,7 @@ local function getStrongestTurbo()
 end
 
 local bhpPerKW = 1.34102
-local leastCooling, bestStock = 20, 20 -- radiator area x effectiveness per kW, see swap/cooling.lua
+local leastCooling = 20 -- radiator area x effectiveness per kW, see swap/cooling.lua
 
 return {
   {name = "Fitting: a kit gets the cooling it needs", run = function(t)

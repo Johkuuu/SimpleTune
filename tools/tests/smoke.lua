@@ -58,6 +58,19 @@ return {
     t.equal("its model", setup.build.model, build.model)
     t.tune(nil)
   end},
+  {name = "A code shared earlier can still be read", run = function(t)
+    -- Made with 1.2.0. If this fails, every code players have shared is broken: raise codeVersion instead.
+    local setup = require("simpleTune/share/buildCode").toSetup("ST1-AHyjDwDII+9ANTjw9wBmGHsyfXXqiI/4hsEAztM4Ap1uOmQQXUctK+AakJXLeS01zLUt"
+      .. "YA8peAx+6EcxKVQUm7qd7es3l/TWZ/m0xCQEpa3dc7rbmDdbXhYJdRu2xZ8k/ecqIBzj0TuqVzTMFO5twRXm7cX44N37E4w1XegVg/hxdw")
+    if not t.check("the code can be read", type(setup) == "table", setup) then return end
+    t.equal("its name", setup.name, "Kept from 1.2.0")
+    t.equal("its model", setup.build.model, "covet")
+    t.equal("its engine part", setup.build.carParts["/covet_body/covet_engine/"], "covet_engine_dohc")
+    t.equal("its gearbox", setup.build.gearbox.id, "common/etk_transmission_6M")
+    t.near("its power setting", setup.settings.power, 1.3)
+    t.near("its second gear", setup.settings.gear2, 2.1)
+    t.near("its front grip", setup.build.tires.gripFront, 1.2)
+  end},
   {name = "Electric car: every page opens, power follows the slider", run = function(t)
     local info = t.spawn("vivace", "vivace_E")
     t.equal("the kind of engine", info.deviceType, "electricMotor")

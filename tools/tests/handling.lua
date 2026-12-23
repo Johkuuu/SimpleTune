@@ -73,6 +73,12 @@ return {
     t.spawn("covet", "15zxi_M")
     local getMass = "local mass = 0 for _, node in pairs(v.data.nodes) do mass = mass + obj:getNodeMass(node.cid) end return mass"
     local own = t.car(getMass)
+    simpleTune_bodyTuner.change({weight = 1.2})
+    t.sleep(2.5)
+    local heavy = t.car(getMass)
+    t.check("the weight setting works", heavy > own * 1.05, heavy)
+    simpleTune_bodyTuner.reset()
+    t.sleep(2.5)
     t.expectLog("Module 'weight' failed in apply")
     t.car([[local weight = require("simpleTune/weight") weight.real = weight.apply weight.apply = function() error("made to fail by a test") end]])
     simpleTune_bodyTuner.change({weight = 1.2})
@@ -80,7 +86,7 @@ return {
     t.near("it failed", t.car(getMass), own, 0.01)
     t.car([[local weight = require("simpleTune/weight") weight.apply = weight.real obj:requestReset(RESET_PHYSICS)]])
     t.sleep(4)
-    t.check("the reset brings it", t.car(getMass) > own * 1.1, t.car(getMass))
+    t.near("the reset brings it", t.car(getMass), heavy, 0.01)
     simpleTune_bodyTuner.reset()
   end},
   {name = "Handling: the loud turbo gets along with a mod that wraps it", run = function(t)

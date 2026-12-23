@@ -33,10 +33,14 @@ local function drawGrid(drawList, axes, scale)
   end
 end
 
-local function drawTitles(drawList, axes, x, y, width)
-  shapes.text(drawList, x, y, "accent", axes.power.title)
-  shapes.text(drawList, x + width - im.CalcTextSize(axes.torque.title).x, y, "text", axes.torque.title)
-  shapes.text(drawList, x + (width - im.CalcTextSize("RPM").x) / 2, y, "muted", "RPM")
+-- The names of the side axes, on a line of their own above the chart.
+local function drawTitles(axes, info)
+  local corner, width = im.GetCursorScreenPos(), im.GetContentRegionAvailWidth()
+  im.PushStyleColor2(im.Col_Text, theme.colors.accent)
+  im.TextUnformatted(axes.power.title)
+  im.PopStyleColor()
+  widgets.info(info)
+  shapes.text(im.GetWindowDrawList(), corner.x + width - im.CalcTextSize(axes.torque.title).x, corner.y, "text", axes.torque.title)
 end
 
 local function getX(axes, rpm) return area.left + (area.right - area.left) * rpm / axes.lastRPM end
@@ -90,20 +94,22 @@ local function drawReading(drawList, axes, now, before, scale)
   widgets.showTooltip(shown.text)
 end
 
--- now, before: curves, see dyno.lua. before may be nil. As wide as the page.
-function M.draw(now, before, height)
+-- now, before: curves, see dyno.lua. before may be nil. info: for the icon beside the title.
+-- As wide as the page. height leaves out the titles.
+function M.draw(now, before, height, info)
   local axes, scale = dynoAxes.get(now, before), theme.scale()
+  drawTitles(axes, info)
   local drawList, corner, lineHeight = im.GetWindowDrawList(), im.GetCursorScreenPos(), im.GetTextLineHeight()
   local x, y, width, gap = corner.x, corner.y, im.GetContentRegionAvailWidth(), 8 * scale
   size.x, size.y = width, height
   im.InvisibleButton("##simpleTuneDynoChart", size)
   local isHovered = im.IsItemHovered()
 
-  area.left = x + im.CalcTextSize(axes.power.labels[dynoAxes.rows]).x + gap * 2
+  area.left = x + math.max(im.CalcTextSize(axes.power.labels[dynoAxes.rows]).x, im.CalcTextSize("RPM").x) + gap * 2
   area.right = x + width - im.CalcTextSize(axes.torque.labels[dynoAxes.rows]).x - gap * 2
-  area.top, area.bottom = y + lineHeight * 1.5 + gap, y + height - lineHeight - gap
-  drawTitles(drawList, axes, x, y, width)
+  area.top, area.bottom = y + lineHeight / 2, y + height - lineHeight - gap
   drawGrid(drawList, axes, scale)
+  shapes.text(drawList, x, area.bottom + gap, "muted", "RPM")
   if before then
     drawCurve(drawList, axes, before, "torque", "textFaint", 2 * scale)
     drawCurve(drawList, axes, before, "power", "accentFaint", 2 * scale)

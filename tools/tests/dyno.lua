@@ -50,7 +50,7 @@ return {
     checkNow(t, "swapped")
     t.check("still the same car as it came", after == original)
     t.check("a stronger curve", now.peakPower > original.peakPower)
-    t.click("##simpleTuneSegmentCar as it came")
+    t.click("##simpleTuneSegmentAs it came")
     t.click("##simpleTuneDynoChart", 0.5)
     t.shot("dyno swap")
     t.rebuild("the own engine", function() simpleTune_swapper.restore(vehicleId) end)

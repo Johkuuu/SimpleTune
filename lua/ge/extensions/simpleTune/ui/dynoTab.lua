@@ -16,12 +16,13 @@ M.title = "Dyno"
 M.group = "engine" -- the menu category, see tabGroups.lua
 M.order = 32
 
-local lowestChart, highestChart = 210, 460 -- at the normal UI scale
+local lowestChart, highestChart = 200, 460 -- at the normal UI scale
+local keepLabel = "Keep this curve"
 
 -- What a curve can be compared with. get(state) returns the curve, or nil if there is none.
 local choices = {
-  {id = "original", label = "Car as it came", get = function(state) return simpleTune_dyno.getOriginal(state) end},
-  {id = "untuned", label = "Same parts, no tune", get = function(state) return simpleTune_dyno.getUntuned(state) end},
+  {id = "original", label = "As it came", get = function(state) return simpleTune_dyno.getOriginal(state) end},
+  {id = "untuned", label = "Without tune", get = function(state) return simpleTune_dyno.getUntuned(state) end},
   {id = "kept", label = "Kept curve", get = function() return simpleTune_dyno.getKept() end}
 }
 
@@ -52,7 +53,9 @@ local function drawChoices(state, choice)
     widgets.info(texts.compare)
     im.SameLine()
   end
-  if widgets.button("Keep this curve", true) then
+  local buttonWidth = im.CalcTextSize(keepLabel).x + 50 * theme.scale() -- with its info icon
+  if choice and im.GetContentRegionAvailWidth() < buttonWidth then im.NewLine() end
+  if widgets.button(keepLabel, true) then
     simpleTune_dyno.keep(state)
     chosenId = "kept"
   end
@@ -82,9 +85,9 @@ local function getPeaks(now, before)
   if peaks.now ~= now or peaks.before ~= before or peaks.revision ~= revision then
     peaks = {now = now, before = before, revision = revision,
       {"", "Now (bright)", before and "Before (faint)", before and "Change"},
-      {"Engine", now.name, before and before.name, before and ""},
       makeRow("Peak power", "power", now, before, "peakPower"),
       makeRow("Peak torque", "torque", now, before, "peakTorque")}
+    if before and before.name ~= now.name then table.insert(peaks, {"Engine", now.name, before.name, ""}) end
   end
   return peaks
 end
@@ -110,7 +113,7 @@ end
 -- The chart takes what the page has left above the table.
 local function getChartHeight()
   local scale = theme.scale()
-  local below = im.GetTextLineHeight() * 5 + 75 * scale
+  local below = im.GetTextLineHeight() * 4 + 75 * scale
   return math.max(math.min(im.GetContentRegionAvail().y - below, highestChart * scale), lowestChart * scale)
 end
 
@@ -129,8 +132,7 @@ function M.draw(state)
   local choice, before = findChoice(state)
   drawChoices(state, choice)
   warnings.drawBroken(state)
-  widgets.section("POWER AND TORQUE", texts.chart)
-  dynoChart.draw(now, before, getChartHeight())
+  dynoChart.draw(now, before, getChartHeight(), texts.chart)
   drawPeaks(now, before)
 end
 

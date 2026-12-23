@@ -297,8 +297,8 @@ M.dyno = {
   compare = {title = "Compare with",
     text = "Chooses the faint curves.",
     points = {
-      {"Car as it came:", "Its engine before SimpleTune changed any part. Missing if the car was already changed when you got it."},
-      {"Same parts, no tune:", "The parts fitted now, with every slider at stock. Shows what the sliders do."},
+      {"As it came:", "The car's engine before SimpleTune changed any part. Missing if the car was already changed when you got it."},
+      {"Without tune:", "The parts fitted now, with every slider at stock. Shows what the sliders do."},
       {"Kept curve:", "The one you kept with the button."}}},
   keep = {title = "Keep this curve",
     text = "Remembers the bright curves as they are now, to compare the next change with. They stay when you change parts or get another car.",

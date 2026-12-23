@@ -1,15 +1,12 @@
--- SimpleTune: the sliders of the Drivetrain tab for single gears, one per forward gear in two
--- columns, and the speed each gear reaches.
+-- SimpleTune: the sliders of the Drivetrain tab for single gears, one per forward gear, and the
+-- speed each gear reaches.
 
 local M = {}
 
-local im = ui_imgui
 local gearRatios = require("simpleTune/gearRatios")
+local gearColumns = require("simpleTune/ui/gearColumns")
 local widgets = require("simpleTune/ui/widgets")
-local theme = require("simpleTune/ui/theme")
 
-local columnGap = 28 -- between the two columns
-local narrowestSlider = 90
 local finite = widgets.finite
 
 local labels = {} -- gear -> label of its slider, made once
@@ -49,10 +46,10 @@ local function getDisplay(state, settings, gear)
   return display.text
 end
 
-local function drawSlider(state, settings, range, gear)
+local function drawSlider(gear, state, settings, ranges)
   local name = gearRatios.getName(gear)
   labels[gear] = labels[gear] or "Gear " .. gear
-  local ratio = widgets.rangeSlider(labels[gear], settings[name], range, 1, getDisplay(state, settings, gear))
+  local ratio = widgets.rangeSlider(labels[gear], settings[name], ranges[name], 1, getDisplay(state, settings, gear))
   if ratio then simpleTune_tuner.change({[name] = math.floor(ratio * 100 + 0.5) / 100}) end
 end
 
@@ -73,19 +70,7 @@ end
 
 function M.draw(state, settings, ranges)
   local driveline = state.info.stock.driveline
-  local secondColumn = math.floor(im.GetContentRegionAvailWidth() / 2)
-  local width = math.max(secondColumn - columnGap * theme.scale(), narrowestSlider * theme.scale())
-  im.PushItemWidth(width)
-  local top
-  for gear = 1, #driveline.gears do
-    if gear % 2 == 0 then
-      im.SetCursorPosX(secondColumn)
-      im.SetCursorPosY(top) -- level with the left one
-    end
-    top = im.GetCursorPosY()
-    drawSlider(state, settings, ranges[gearRatios.getName(gear)], gear)
-  end
-  im.PopItemWidth()
+  gearColumns.draw(#driveline.gears, drawSlider, state, settings, ranges)
 
   local wrong = findWrongOrder(settings, driveline)
   if wrong then

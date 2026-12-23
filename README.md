@@ -36,8 +36,8 @@ It works on the game's own vehicles and on vehicles from other mods, as far as t
 built like the game's. The mod ships no models, sounds or vehicle files. It reads the
 vehicle files of the game and of your active mods to find engines and parts.
 
-The menu has six categories. Engine holds the pages Engine Swap, Parts & Boost and
-Quick Tune. Drivetrain holds Drivetrain and Gearbox Swap. Handling holds Tires & Grip,
+The menu has six categories. Engine holds the pages Engine Swap, Parts & Boost,
+Quick Tune, Launch & Boost and Dyno. Drivetrain holds Drivetrain and Gearbox Swap. Handling holds Tires & Grip,
 Suspension & Brakes, Steering and Weight & Aero. Live Data, Presets and Settings are one
 page each.
 
@@ -52,6 +52,7 @@ page each.
 | Steering | The game's own wheel alignment settings (toe, camber, caster and so on) within the game's limits, and the car's own steering parts. |
 | Weight & Aero | Body weight, weight balance, downforce, air resistance, and the car's own body parts that matter for them. |
 | Quick Tune | Power, rev limit, limiter drop, boost and an Indestructible engine option. Electric cars get their own set (power, motor braking). |
+| Launch & Boost | Launch control: holds the engine at the revs you choose while the car stands still with the brake or the handbrake on and the throttle down, until you let go of the brake. Turbo boost per gear: how much of the boost each gear gets, for example less in 1st and 2nd against wheelspin. Combustion engines only, and the boost needs a turbo. |
 | Dyno | The engine's power and torque over its revs, now and before: the car as it came, the same parts without a tune, or a curve you kept. Calculated from the game's own engine data at full throttle and full boost, before losses in the gearbox and axles. Nitrous is not included. Drive at full throttle with the page open, and dots show what the engine really made: turbo lag and nitrous show there. |
 | Live Data | Round gauges with what the engine does right now: revs, power, torque, boost, throttle, engine load, coolant, oil and exhaust temperature, and fuel. Electric cars show revs, power, torque, throttle and battery. The values are the game's own simulation; power is torque times revs at the engine, not at the wheels. The game does not simulate the air-fuel ratio, so there is no gauge for it. Click a gauge to pin it to the screen: it stays while driving, also with the window closed, and can be moved and resized. |
 | Presets | Save and load complete builds: engine, parts and all settings. "Share" turns a saved build into a short text code (about 500 to 1000 characters) to share in a chat or on a forum, and "Paste build code" adds a build somebody else has shared. |
@@ -165,6 +166,15 @@ AI model chose, and they are stated here so nobody mistakes them for data.
   could not change like this in real life, and while driving. Where a step between two
   gears gets bigger, an automatic gearbox shifts up later, so that it does not shift
   back down at once. Reverse stays stock.
+- **Launch control.** It uses the second rev limiter the game's engines already have for the
+  two-step of drag cars, and works in cars that don't have the part. With the handbrake it also
+  presses the brake for you, and if you stand on the brake in reverse in the arcade shift mode
+  it picks a forward gear. It does not control wheelspin and it does not know the best revs: half
+  of the rev limit is only where the slider starts. An automatic with a torque converter holds
+  the revs only as far as its converter lets the engine rev.
+- **Boost per gear.** The game's turbos can have a wastegate pressure for every gear, and a few
+  cars come with that. SimpleTune sets it for any turbo. Peak output and the Dyno page always
+  show full boost.
 - **Suspension sliders.** They scale the car's springs, dampers and sway bars. The
   height in centimetres is approximate.
 - **Body weight and balance.** Only part of the car's weight can be removed or moved
@@ -220,7 +230,7 @@ AI model chose, and they are stated here so nobody mistakes them for data.
 
 ## Code layout
 
-About 14,600 lines of Lua in small files, one job each.
+About 15,000 lines of Lua in small files, one job each.
 
 - `lua/ge/extensions/simpleTune.lua` and `simpleTune/`: the game-side code. Scanning
   and caching parts (`index/`), engine swaps (`swap/`), part lists (`parts/`), one

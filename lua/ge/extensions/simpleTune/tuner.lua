@@ -6,12 +6,14 @@
 -- limiter cut), turboPSI, superchargerPSI, indestructible, exhaust ("straight" is the
 -- straight pipe sound of the Parts & Boost tab). Drivetrain: gearing (1 = stock,
 -- higher = more top speed), gear1, gear2... (own ratio of a gear, see gearRatios.lua),
--- rearPower (share from 0 to 1). Electric cars only have
+-- rearPower (share from 0 to 1). The Launch & Boost page: launch, launchRPM, boostGear1,
+-- boostGear2... (see launchSettings.lua). Electric cars only have
 -- power, indestructible, rearPower and regen (1 = stock). Nil means stock.
 
 local M = {}
 
 local gearRatios = require("simpleTune/gearRatios")
+local launchSettings = require("simpleTune/launchSettings")
 local vehicleConfig = require("simpleTune/vehicleConfig")
 
 M.dependencies = {"simpleTune_bridge"}
@@ -63,6 +65,7 @@ local function getRangesFor(tune)
     turboPSI = stock.boost and stock.boost.turbo,
     superchargerPSI = stock.boost and stock.boost.supercharger
   }
+  if not stock.isElectric then launchSettings.addRanges(ranges, stock) end
   return gearRatios.addRanges(ranges, driveline)
 end
 
@@ -78,12 +81,13 @@ end
 -- Makes any set of settings safe for a tune's engine, for example one saved
 -- with another car.
 local function sanitize(settings, tune)
-  local clean = newSettings()
-  for name, range in pairs(getRangesFor(tune)) do
+  local clean, ranges = newSettings(), getRangesFor(tune)
+  for name, range in pairs(ranges) do
     local value = tonumber(settings[name])
     if value and value == value then clean[name] = clamp(value, range.min, range.max) end
   end
   gearRatios.dropStock(clean, tune.info.stock.driveline)
+  launchSettings.finish(clean, settings, ranges)
   clean.indestructible = settings.indestructible == true
   if settings.exhaust == "straight" and tune.info.stock.hasExhaustSound then clean.exhaust = "straight" end
   return clean
@@ -126,11 +130,18 @@ local function setEngine(settings)
   setAll(result)
 end
 
--- The exhaust belongs to the parts, so it stays.
+-- The exhaust belongs to the parts and launch control to its own page, so they stay.
 local function resetEngine()
-  local settings, current = newSettings(), getSettings()
-  settings.exhaust = current and current.exhaust
+  local settings = newSettings()
+  for name, value in pairs(getSettings() or {}) do
+    if name == "exhaust" or launchSettings.isOne(name) then settings[name] = value end
+  end
   setEngine(settings)
+end
+
+local function resetLaunch()
+  local settings = getSettings()
+  if settings then setAll(launchSettings.without(settings)) end
 end
 
 local function resetDrivetrain()
@@ -161,7 +172,7 @@ local function onSimpleTuneEngineReady(vehicleId, info)
     tune = {model = model, settings = newSettings()}
     tunes[vehicleId] = tune
   elseif tune.engineKey ~= engineKey then
-    tune.settings.revLimit, tune.settings.revDrop = nil, nil
+    tune.settings.revLimit, tune.settings.revDrop, tune.settings.launchRPM = nil, nil, nil
     tune.settings.turboPSI, tune.settings.superchargerPSI = nil, nil
   end
   -- Ratios belong to one gearbox, another one starts from its own.
@@ -207,6 +218,7 @@ M.setAll = setAll
 M.change = change
 M.setEngine = setEngine
 M.resetEngine = resetEngine
+M.resetLaunch = resetLaunch
 M.resetDrivetrain = resetDrivetrain
 
 return M

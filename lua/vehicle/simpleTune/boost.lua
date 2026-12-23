@@ -206,6 +206,11 @@ function M.onReset()
   if supercharger then supercharger.factor = 1 end
 end
 
+-- How far the turbo's boost has been moved from stock, in PSI.
+function M.getTurboOffset()
+  return turbo and turbo.value - turbo.stock or 0
+end
+
 local function describe(source)
   return source and {stock = source.stock, min = source.min, max = source.max}
 end

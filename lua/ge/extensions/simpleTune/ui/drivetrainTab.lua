@@ -1,10 +1,11 @@
--- SimpleTune: Drivetrain tab. Gearing sliders that work while driving, and one
+-- SimpleTune: Drivetrain tab. Sliders for the gearing and each gear that work while driving, and one
 -- dropdown per drivetrain part.
 
 local M = {}
 
 local im = ui_imgui
 local readiness = require("simpleTune/ui/readiness")
+local gearSliders = require("simpleTune/ui/gearSliders")
 local slotTable = require("simpleTune/ui/slotTable")
 local infoTexts = require("simpleTune/ui/infoTexts")
 local partInfo = require("simpleTune/ui/partInfo").drivetrain
@@ -49,13 +50,10 @@ local topSpeed = {} -- {speed, unit, rpm, text}, the last top speed shown
 
 -- The text for the speed in top gear at the highest revs, "-" when the car did not send
 -- one of the numbers it is counted from.
-local function getTopSpeedText(state, gearing)
-  local finite = widgets.finite
-  local maxRPM = finite(state.result and state.result.maxRPM) or finite(state.info.maxRPM)
-  local speedPerRPM = finite(state.info.stock.driveline.speedPerRPM)
-  if not maxRPM or not speedPerRPM then return widgets.unavailable end
-  local speed, unit = simpleTune_units.speed(speedPerRPM * gearing * maxRPM)
-  speed = math.floor(speed + 0.5)
+local function getTopSpeedText(state, settings)
+  local driveline = state.info.stock.driveline
+  local speed, unit, maxRPM = gearSliders.getSpeed(state, settings, type(driveline.gears) == "table" and #driveline.gears or nil)
+  if not speed then return widgets.unavailable end
   if speed ~= topSpeed.speed or unit ~= topSpeed.unit or maxRPM ~= topSpeed.rpm then -- the text only when it changes
     topSpeed.speed, topSpeed.unit, topSpeed.rpm = speed, unit, maxRPM
     topSpeed.text = string.format("%.0f %s at %.0f RPM", speed, unit, maxRPM)
@@ -69,7 +67,7 @@ local function drawGearing(state, settings, ranges)
   local percent = widgets.rangeSlider("Gearing", gearing, ranges.gearing, 100, "%.0f %%", texts.gearing)
   if percent then simpleTune_tuner.change({gearing = math.floor(percent + 0.5) / 100}) end
 
-  widgets.labelValue("Top gear reaches:", getTopSpeedText(state, gearing))
+  widgets.labelValue("Top gear reaches:", getTopSpeedText(state, settings))
   widgets.info(texts.topSpeed)
 end
 
@@ -127,6 +125,7 @@ function M.draw(state)
     drawSummary(driveline)
     drawWarnings(driveline)
     drawSliders(state)
+    gearSliders.draw(state)
   end
   local slots = simpleTune_drivetrain.getShownSlots()
   if slots then

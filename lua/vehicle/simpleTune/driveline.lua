@@ -69,8 +69,17 @@ local function getTopGearRatio(gearbox)
   return gearbox.gearRatios[gearbox.maxGearIndex]
 end
 
+-- The ratios of the forward gears, first gear first. Nil for a CVT.
+local function getForwardRatios(gearbox)
+  if not gearbox.gearRatios then return nil end
+  local ratios = {}
+  for gear = 1, gearbox.maxGearIndex do ratios[gear] = gearbox.gearRatios[gear] or 0 end
+  return ratios
+end
+
 -- Returns a plain table for the GE side. Call it before the gearing is changed.
 --   gearCount      nil for a CVT
+--   gears          the ratio of each forward gear, nil for a CVT
 --   front, rear    true if the engine drives them
 --   speedPerRPM    speed in top gear, in m/s per engine RPM
 --   hasLooseOutput one side of a differential is not connected to any wheel
@@ -84,6 +93,7 @@ function M.getInfo()
   info.hasGearbox = true
   info.hasLooseOutput = hasLooseOutput(gearbox)
   info.gearCount = gearbox.gearRatios and gearbox.maxGearIndex or nil
+  info.gears = getForwardRatios(gearbox)
   local speeds, topRatio = getAxleSpeeds(gearbox), getTopGearRatio(gearbox)
   local speed = speeds.rear or speeds.front
   if speed and topRatio and topRatio ~= 0 then

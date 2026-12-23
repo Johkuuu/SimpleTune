@@ -5,11 +5,13 @@
 -- Settings: power (1 = stock), revLimit (RPM), revDrop (RPM the revs fall after a
 -- limiter cut), turboPSI, superchargerPSI, indestructible, exhaust ("straight" is the
 -- straight pipe sound of the Parts & Boost tab). Drivetrain: gearing (1 = stock,
--- higher = more top speed), rearPower (share from 0 to 1). Electric cars only have
+-- higher = more top speed), gear1, gear2... (own ratio of a gear, see gearRatios.lua),
+-- rearPower (share from 0 to 1). Electric cars only have
 -- power, indestructible, rearPower and regen (1 = stock). Nil means stock.
 
 local M = {}
 
+local gearRatios = require("simpleTune/gearRatios")
 local vehicleConfig = require("simpleTune/vehicleConfig")
 
 M.dependencies = {"simpleTune_bridge"}
@@ -23,11 +25,11 @@ local regenRange = {min = 0, max = 2, stock = 1}
 local slowEngineRange = 0.6 -- trucks rev below 4000 RPM, so let them go down to 60% of stock
 local maxRevDrop = 1500
 
-local drivetrainSettings = {"gearing", "rearPower"}
+local drivetrainSettings = {gearing = true, rearPower = true} -- the gears' own ratios belong here too
 
 local logTag = "simpleTune"
 
-local tunes = {} -- vehicleId -> {model, engineKey, info, settings}, plus what vehicleConfig.remember notes
+local tunes = {} -- vehicleId -> {model, engineKey, gearKey, info, settings}, plus what vehicleConfig.remember notes
 local hasChanges = false
 local sendTimer = 0
 
@@ -48,9 +50,10 @@ end
 -- Limits of the controls for a tune's engine.
 local function getRangesFor(tune)
   local stock = tune.info.stock
-  local hasGearing = stock.driveline and stock.driveline.speedPerRPM
+  local driveline = not stock.isElectric and stock.driveline or nil -- electric cars keep their gears
+  local hasGearing = driveline and driveline.speedPerRPM
   local stockDrop = math.max(tonumber(stock.revDrop) or 0, 0)
-  return {
+  local ranges = {
     gearing = hasGearing and {min = minGearing, max = maxGearing} or nil,
     rearPower = stock.rearPower and {min = minRearPower, max = maxRearPower, stock = stock.rearPower} or nil,
     power = {min = minPower, max = maxPower},
@@ -60,6 +63,7 @@ local function getRangesFor(tune)
     turboPSI = stock.boost and stock.boost.turbo,
     superchargerPSI = stock.boost and stock.boost.supercharger
   }
+  return gearRatios.addRanges(ranges, driveline)
 end
 
 -- Limits of the controls for the current engine. Made again only when the engine info
@@ -79,6 +83,7 @@ local function sanitize(settings, tune)
     local value = tonumber(settings[name])
     if value and value == value then clean[name] = clamp(value, range.min, range.max) end
   end
+  gearRatios.dropStock(clean, tune.info.stock.driveline)
   clean.indestructible = settings.indestructible == true
   if settings.exhaust == "straight" and tune.info.stock.hasExhaustSound then clean.exhaust = "straight" end
   return clean
@@ -103,12 +108,21 @@ local function change(changes)
   if settings then setAll(tableMerge(shallowcopy(settings), changes)) end
 end
 
+local function isForDrivetrain(name)
+  return drivetrainSettings[name] or gearRatios.isGear(name)
+end
+
 -- Takes over the engine settings and leaves the drivetrain as it is.
 local function setEngine(settings)
   local current = getSettings()
   if not current then return end
-  local result = shallowcopy(settings)
-  for _, name in ipairs(drivetrainSettings) do result[name] = current[name] end
+  local result = {}
+  for name, value in pairs(settings) do
+    if not isForDrivetrain(name) then result[name] = value end
+  end
+  for name, value in pairs(current) do
+    if isForDrivetrain(name) then result[name] = value end
+  end
   setAll(result)
 end
 
@@ -119,12 +133,18 @@ local function resetEngine()
   setEngine(settings)
 end
 
+-- Overall gearing and power split only, the gears' own ratios have resetGears.
 local function resetDrivetrain()
   local settings = getSettings()
   if not settings then return end
   local result = shallowcopy(settings)
-  for _, name in ipairs(drivetrainSettings) do result[name] = nil end
+  for name in pairs(drivetrainSettings) do result[name] = nil end
   setAll(result)
+end
+
+local function resetGears()
+  local settings = getSettings()
+  if settings then setAll(gearRatios.without(settings)) end
 end
 
 -- Rev limit and boost belong to one engine, the rest can follow to the next one.
@@ -138,7 +158,7 @@ end
 local function onSimpleTuneEngineReady(vehicleId, info)
   if not info.stock then return end
   local vehicle = getObjectByID(vehicleId)
-  local model, engineKey = vehicle and vehicle.JBeam, getEngineKey(info)
+  local model, engineKey, gearKey = vehicle and vehicle.JBeam, getEngineKey(info), gearRatios.getKey(info.stock.driveline)
   local tune = tunes[vehicleId]
   local isNew = not vehicleConfig.isSameCar(tune, vehicleId) -- another car can get the same ID
   if isNew then
@@ -148,7 +168,9 @@ local function onSimpleTuneEngineReady(vehicleId, info)
     tune.settings.revLimit, tune.settings.revDrop = nil, nil
     tune.settings.turboPSI, tune.settings.superchargerPSI = nil, nil
   end
-  tune.info, tune.engineKey = info, engineKey
+  -- Ratios belong to one gearbox, another one starts from its own.
+  if not isNew and tune.gearKey ~= gearKey then tune.settings = gearRatios.without(tune.settings) end
+  tune.info, tune.engineKey, tune.gearKey = info, engineKey, gearKey
   vehicleConfig.remember(tune, vehicleId)
   -- After a GE Lua reload the car still runs its tune: keep it instead of sending stock.
   -- The same goes for a car that can't be told from the one before: what it runs itself is
@@ -190,5 +212,6 @@ M.change = change
 M.setEngine = setEngine
 M.resetEngine = resetEngine
 M.resetDrivetrain = resetDrivetrain
+M.resetGears = resetGears
 
 return M

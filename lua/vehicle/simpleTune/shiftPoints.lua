@@ -1,15 +1,19 @@
 -- SimpleTune (vehicle side): automatic shifting and the dashboard's redline.
 -- Responsibility: move both along with the rev limit. The game only works them
--- out once, when the vehicle spawns.
+-- out once, when the vehicle spawns. Gears with a ratio of their own need other shift points
+-- too, or an automatic gearbox would shift up and down again without end.
 
 local M = {}
 
 local max, min = math.max, math.min
+local gearing = require("simpleTune/gearing")
 local upvalues = require("simpleTune/upvalues")
 
 local logTag = "simpleTune"
 local aboveIdle = 1.1  -- never shift down below this times the idle speed
 local belowLimit = 0.97 -- shift up before the limiter cuts in
+
+local belowShiftUp = 0.93 -- shift down again only below this share of the revs a shift up left
 
 local shiftLogic -- the game's gearbox logic, holds the redline shown on the dashboard
 local points     -- the game's own table, gear -> shift points
@@ -33,6 +37,21 @@ function M.init(engine)
   end
 end
 
+-- Where a gear's step to the next one has become bigger, the revs fall further on a shift
+-- up. So the shift comes later, up to the rev limit, and the shift back down always stays
+-- below the revs the shift up ended on. kind: "high" or "low", the game has points for hard
+-- and for relaxed driving and picks something in between.
+local function fitToStep(gear, kind, maxUpAV)
+  local step, change = gearing.getStep(gear)
+  local current, following = points[gear], points[gear + 1]
+  if not step or change >= 1 or type(current) ~= "table" or type(following) ~= "table" then return end
+  local upName, downName = kind .. "ShiftUpAV", kind .. "ShiftDownAV"
+  local up, down = tonumber(current[upName]), tonumber(following[downName])
+  if not up then return end
+  current[upName] = max(up, min(up / change, maxUpAV))
+  if down then following[downName] = min(down, current[upName] * step * belowShiftUp) end
+end
+
 function M.apply(engine, limitRPM)
   if type(shiftLogic) == "table" and shiftLogic.maxRPM then shiftLogic.maxRPM = limitRPM end
   if not points then return end
@@ -54,6 +73,12 @@ function M.apply(engine, limitRPM)
       if lowUp then current.lowShiftUpAV = min(lowUp * lowRatio, maxUpAV) end
       if highDown then current.highShiftDownAV = max(highDown * ratio, min(highDown, minDownAV)) end
       if lowDown then current.lowShiftDownAV = max(lowDown * lowRatio, min(lowDown, minDownAV)) end
+    end
+  end
+  for gear in pairs(stock) do
+    if type(gear) == "number" and gear > 0 then
+      fitToStep(gear, "high", maxUpAV)
+      fitToStep(gear, "low", maxUpAV)
     end
   end
 end

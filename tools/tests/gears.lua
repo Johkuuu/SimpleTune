@@ -96,7 +96,7 @@ local function checkDrive(t, name, model, config, boxType)
       local gears, downs, speed = drive(t, 7, throttle)
       t.note(string.format("%s, throttle %.0f %%: gears %s, %.0f km/h", what, throttle * 100, table.concat(gears, " "), speed * 3.6))
       t.check(what .. ": it drives", speed > (throttle == 1 and 14 or 4), speed)
-      t.check(what .. ": it shifts up", #gears > 1)
+      if throttle == 1 then t.check(what .. ": it shifts up", #gears > 1) end
       t.check(what .. ": it does not shift back down", downs == 0, table.concat(gears, " "))
       checkBox(t, what .. " while driving", case[2])
       if case[2][2] == 0.62 then

@@ -16,7 +16,7 @@ M.title = "Dyno"
 M.group = "engine" -- the menu category, see tabGroups.lua
 M.order = 32
 
-local lowestChart, highestChart = 200, 460 -- at the normal UI scale
+local lowestChart, highestChart = 190, 460 -- at the normal UI scale
 local keepLabel = "Keep curve"
 
 -- What a curve can be compared with. get(state) returns the curve, or nil if there is none.
@@ -113,7 +113,7 @@ end
 -- The chart takes what the page has left above the table.
 local function getChartHeight()
   local scale = theme.scale()
-  local below = im.GetTextLineHeight() * 4 + 75 * scale
+  local below = im.GetTextLineHeight() * 4 + 85 * scale
   return math.max(math.min(im.GetContentRegionAvail().y - below, highestChart * scale), lowestChart * scale)
 end
 

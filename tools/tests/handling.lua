@@ -105,12 +105,13 @@ return {
     t.car([[
       local turbo = powertrain.getDevice("mainEngine").turbocharger
       local before = turbo.updateSounds
-      turbo.updateSounds = function(...) simpleTuneTestCalls = (simpleTuneTestCalls or 0) + 1 before(...) end]])
+      rawset(_G, "simpleTuneTestCalls", 0) -- the game warns about globals made any other way
+      turbo.updateSounds = function(...) simpleTuneTestCalls = simpleTuneTestCalls + 1 before(...) end]])
     t.tune({exhaust = "straight", power = 1.2})
     t.sleep(0.5)
-    local first = t.car("return simpleTuneTestCalls or 0")
+    local first = t.car("return simpleTuneTestCalls")
     t.sleep(0.5)
-    local calls = t.car("return simpleTuneTestCalls or 0") - first
+    local calls = t.car("return simpleTuneTestCalls") - first
     t.check("it is called once per frame", calls > 0 and calls < 2000, calls)
     t.tune(nil)
   end}

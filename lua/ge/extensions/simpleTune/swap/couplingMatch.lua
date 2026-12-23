@@ -39,7 +39,8 @@ local function matchClutch(clutch, stats)
   clutch.clutchMass = math.max(getNumber(clutch, "clutchMass") or usualClutchMass, neededMass)
 end
 
-local function matchStall(converter, engine, redline)
+-- isLoosenOnly: a converter that lets the engine rev higher than needed is left as it is.
+local function matchStall(converter, engine, redline, isLoosenOnly)
   local peaks = enginePower.getPeaks(engine)
   if not peaks or not redline or redline <= 0 then return end
   local stiffness = getNumber(converter, "converterStiffness") or usualStiffness
@@ -49,8 +50,21 @@ local function matchStall(converter, engine, redline)
   local stall = math.sqrt(peaks.torque / (factor * diameter ^ 5)) / rpmToAV
   local highest = highestStall * redline
   local lowest = math.min(math.max(lowestStall * redline, lowestStallOverIdle * (getNumber(engine, "idleRPM") or 0)), highest)
-  local wanted = math.min(math.max(stall, lowest), highest)
+  local wanted = math.max(stall, lowest)
+  if not isLoosenOnly then wanted = math.min(wanted, highest) end
   if wanted ~= stall then converter.converterDiameter = (peaks.torque / (factor * (wanted * rpmToAV) ^ 2)) ^ 0.2 end
+end
+
+-- For the car's own converter behind a swapped engine: a truck's would hold a small engine
+-- below its idle revs, so that it stalls. A smaller one also turns less mass, like in the
+-- game's own converters: with the fifth power of its size.
+-- Does nothing for a car without a converter.
+function M.loosen(converter, engine, redline)
+  if type(converter) ~= "table" then return end
+  local own, inertia = getNumber(converter, "converterDiameter") or usualDiameter, getNumber(converter, "additionalEngineInertia")
+  matchStall(converter, engine, redline, true)
+  local new = getNumber(converter, "converterDiameter") or own
+  if new < own and inertia then converter.additionalEngineInertia = inertia * (new / own) ^ 5 end
 end
 
 local function matchLockup(converter, donorSection, stats)

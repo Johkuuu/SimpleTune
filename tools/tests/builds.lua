@@ -107,8 +107,8 @@ return {
     for _, word in ipairs({"turbo", "supercharger", "limiter", "rear", "pressure", "damping"}) do
       t.check("it names the " .. word, text:lower():find(word, 1, true))
     end
-    t.check("no grip that was not changed", not text:find("Grip", 1, true))
+    t.check("no grip that was not changed", not text:find("grip", 1, true))
     text = buildTooltip.get({name = "A", engine = "B", settings = {power = 1}, build = {vehicleName = "C", details = {}, tires = {gripFront = 1.2}}})
-    t.check("grip that was changed", text:find("Grip: front 120%, rear 100%", 1, true), text)
+    t.check("grip that was changed", text:find("grip 120% / 100%", 1, true), text)
   end}
 }

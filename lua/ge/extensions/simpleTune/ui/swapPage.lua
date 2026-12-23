@@ -45,7 +45,7 @@ function M.new(options)
       return
     end
     local swap, selected = options.getSwap(state.info), list.getSelected()
-    if widgets.button(swapLabel, selected ~= nil and not (swap and swap.id == selected.id)) then
+    if widgets.button(swapLabel, selected ~= nil and not (swap and swap.applied and swap.id == selected.id)) then
       options.swap(state.vehicleId, selected)
     end
     im.SameLine()

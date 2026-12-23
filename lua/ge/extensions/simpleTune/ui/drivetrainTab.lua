@@ -112,11 +112,11 @@ local function drawParts(slots, gearboxSwap)
     widgets.mutedText("The game has no other drivetrain parts for this vehicle.")
     return
   end
-  if widgets.button("Restore original drivetrain", simpleTune_drivetrain.hasChanges()) then
+  if widgets.button("Restore original parts##drivetrain", simpleTune_drivetrain.hasChanges()) then
     simpleTune_drivetrain.restoreOriginals()
     return
   end
-  widgets.info(common.restoreParts, "Restore original drivetrain")
+  widgets.info(common.restoreParts)
   im.SameLine()
   widgets.mutedText("Choosing a part rebuilds the car on the spot.")
   drawSwappedGearbox(gearboxSwap)

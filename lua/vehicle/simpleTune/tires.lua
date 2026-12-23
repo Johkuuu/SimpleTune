@@ -80,9 +80,11 @@ local function refreshSnowMod()
   if not ok then log("W", logTag, "Could not pass the grip on to Snow Anywhere: " .. tostring(err)) end
 end
 
--- The game's tires also get stiffer sidewalls with more pressure, so do the same.
+-- The game's tires also get stiffer sidewalls with more pressure, so do the same. A tire whose
+-- pressure was never set is left alone: some cars let the driver change it from the cab.
 local function applyPressure(tire, factor)
-  if not tire.pressure then return end
+  if not tire.pressure or factor == 1 and not tire.isPressureSet then return end
+  tire.isPressureSet = true
   obj:setGroupPressure(tire.pressureGroup, tire.pressure * factor * pascalPerPSI + seaLevelPressure)
   for _, beamId in pairs(tire.sideBeams) do
     local beam = v.data.beams[beamId]

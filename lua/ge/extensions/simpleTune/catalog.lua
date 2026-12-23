@@ -24,6 +24,7 @@ local modsSetting = "modContent" -- "off" hides what other mods bring
 local status = "idle" -- idle, scanning, ready or failed
 local progress = 0
 local failedAt -- os.time() of a failed scan
+local hasNewFiles = false -- a vehicle file has changed during the scan
 local retrySeconds = 30
 local index -- see scanner.lua
 local engines, gearboxes, parts = {}, {}, {} -- everything in the index, sorted by vehicle
@@ -60,13 +61,18 @@ end
 local function markDuplicates(entries, getFigures)
   local seen = {}
   for _, entry in ipairs(entries) do
-    local key = string.format("%s|%s|%s", entry.from, entry.displayName, getFigures(entry))
+    -- A traffic copy is hidden by default, so it must not stand for one that isn't.
+    local key = string.format("%s|%s|%s|%s|%s", entry.from, entry.displayName, tostring(entry.mod), tostring(entry.isTraffic), getFigures(entry))
     entry.isDuplicate = seen[key] == true
     seen[key] = true
   end
 end
 
-local function getEngineFigures(engine) return string.format("%d", engine.powerKW or 0) end
+-- The weight is left out, as it may differ a little between chassis versions.
+local function getEngineFigures(engine)
+  if not engine.powerKW then return engine.id end -- without figures there is no telling whether two are the same
+  return string.format("%d|%s|%s|%s", engine.powerKW, tostring(engine.torque), tostring(engine.maxRPM), tostring(engine.fuel))
+end
 
 local function getGearboxFigures(gearbox)
   -- Without known ratios there is no telling whether two are the same.
@@ -123,9 +129,22 @@ local function onModManagerStateChanged()
   if ok and key ~= index.modsKey then status = "idle" end
 end
 
--- The mod manager says nothing about the loose vehicle files in the user folder, and
--- listing them takes too long to wait for (see modFiles.lua). So the cache is put to use
--- first, and this job then finds out in the background whether it is still right.
+-- Called by the game when files have changed while it runs, for example a mod that is being
+-- worked on in mods/unpacked. The next scan only reads what is new or changed.
+local function onFilesChanged(files)
+  if status ~= "ready" and status ~= "scanning" then return end
+  for _, file in pairs(files) do
+    local name = type(file) == "table" and file.filename
+    if type(name) == "string" and name:find("%.jbeam$") and name:find("vehicles/", 1, true) then
+      if status == "ready" then status = "idle" else hasNewFiles = true end
+      return
+    end
+  end
+end
+
+-- Nothing tells about loose vehicle files in the user folder that have changed since the cache
+-- was made, and listing them takes too long to wait for (see modFiles.lua). So the cache is put
+-- to use first, and this job then finds out in the background whether it is still right.
 local function looseCheckJob(job)
   local checkedIndex = index
   local key = modFiles.getLooseKey(job)
@@ -136,12 +155,14 @@ end
 
 local function scanJob(job)
   local timer = hptimer()
+  hasNewFiles = false
   local ok, err = pcall(function()
     local newIndex = scanner.scan(job, function(value) progress = value end, index and index.files)
     boostGain.addTo(getAllParts(newIndex), job) -- kept in the cache with the rest
     cache.save(newIndex)
     useIndex(newIndex, string.format("scanned in %.1f s", timer:stop() / 1000))
     onModManagerStateChanged() -- the mods may have changed during the scan
+    if hasNewFiles then status = "idle" end
   end)
   if not ok then
     status, failedAt = "failed", os.time()
@@ -222,5 +243,6 @@ M.getPartCategory = function(folder, partName)
 end
 
 M.onModManagerStateChanged = onModManagerStateChanged
+M.onFilesChanged = onFilesChanged
 
 return M

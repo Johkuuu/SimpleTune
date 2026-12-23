@@ -1,10 +1,12 @@
 -- SimpleTune: adjusts the parts around a swapped engine so that it can be driven.
--- Covers fuel type, shift points, rev limiter overshoot, and the torque that clutches,
--- torque converters and lock-up clutches can hold. The torque is matched on its own, once
--- everything that adds torque is fitted: a turbo or supercharger kit counts as well.
+-- Covers fuel type, shift points, rev limiter overshoot, a torque converter too big for the
+-- engine, and the torque that clutches, torque converters, lock-up clutches and dual-clutch
+-- gearboxes can hold. The torque is matched on its own, once everything that adds torque is
+-- fitted: a turbo or supercharger kit counts as well.
 
 local M = {}
 
+local couplingMatch = require("simpleTune/swap/couplingMatch")
 local engineStats = require("simpleTune/swap/engineStats")
 
 local logTag = "simpleTune"
@@ -87,6 +89,7 @@ local function matchTorque(vehicle, before, after)
   strengthen(vehicle.torqueConverter, "lockupClutchTorque", factor)
   strengthen(vehicle.torqueConverter, "converterTorque", factor)
   strengthen(vehicle.clutch, "lockTorque", factor)
+  strengthen(vehicle.gearbox, "lockTorque", factor) -- only a dual-clutch gearbox has one
 end
 
 -- before holds the engineStats of the car's old engine. The steps don't depend on
@@ -98,6 +101,7 @@ function M.apply(vehicle, before)
   local steps = {
     {"shift points", function() matchRevs(vehicle, engine, before, after) end},
     {"rev limiter", function() M.limitOvershoot(engine, after.redline) end},
+    {"torque converter", function() couplingMatch.loosen(vehicle.torqueConverter, engine, after.redline) end},
     {"fuel type", function() convertTanks(vehicle) end}
   }
   for _, step in ipairs(steps) do

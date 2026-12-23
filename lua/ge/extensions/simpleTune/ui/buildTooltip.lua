@@ -5,49 +5,78 @@ local M = {}
 local gearRatios = require("simpleTune/gearRatios")
 local launchSettings = require("simpleTune/launchSettings")
 
-local function describeTune(settings)
-  -- "%.0f" rounds. "%d" cuts off, and 1.15 * 100 is a hair under 115.
-  local text = string.format("%.0f%% power", (tonumber(settings.power) or 1) * 100)
-  if tonumber(settings.revLimit) then text = text .. string.format(", %.0f RPM", settings.revLimit) end
-  if tonumber(settings.regen) then text = text .. string.format(", %.0f%% motor braking", settings.regen * 100) end
-  if tonumber(settings.gearing) then text = text .. string.format(", %.0f%% gearing", settings.gearing * 100) end
-  if gearRatios.isAnySet(settings) then text = text .. ", own gear ratios" end
-  if settings.launch then text = text .. ", launch control" end
-  if launchSettings.isAnyBoostSet(settings) then text = text .. ", own boost per gear" end
-  if settings.indestructible then text = text .. ", indestructible" end
-  if settings.exhaust == "straight" then text = text .. ", straight pipe" end
-  return text
-end
-
-local function describeGrip(tires)
-  return string.format("front %.0f%%, rear %.0f%%", (tonumber(tires.gripFront) or 1) * 100, (tonumber(tires.gripRear) or 1) * 100)
-end
+local function percent(value) return string.format("%.0f%%", value * 100) end
+local function pressure(psi) return simpleTune_units.text("pressure", psi) end
+local function height(meters) return simpleTune_units.text("length", meters, true) end
+local function weight(kg) return simpleTune_units.text("weight", kg) end
 
 -- Stock values are not saved, so only changed ones are listed.
+local function add(parts, name, value, format)
+  value = tonumber(value)
+  if value then table.insert(parts, name .. " " .. format(value)) end
+end
+
+-- One setting for each axle. stock: what an axle without a value has, nil if that is not known.
+local function addAxles(parts, name, front, rear, format, stock)
+  front, rear = tonumber(front) or rear and stock, tonumber(rear) or front and stock
+  if front and rear then
+    table.insert(parts, name .. " " .. format(front) .. " / " .. format(rear))
+  else
+    add(parts, name .. " front", front, format)
+    add(parts, name .. " rear", rear, format)
+  end
+end
+
+local function describeTune(settings)
+  -- "%.0f" rounds. "%d" cuts off, and 1.15 * 100 is a hair under 115.
+  local parts = {string.format("%.0f%% power", (tonumber(settings.power) or 1) * 100)}
+  if tonumber(settings.revLimit) then table.insert(parts, string.format("%.0f RPM", settings.revLimit)) end
+  if tonumber(settings.revDrop) then table.insert(parts, string.format("limiter drop %.0f RPM", settings.revDrop)) end
+  add(parts, "turbo", settings.turboPSI, pressure)
+  add(parts, "supercharger", settings.superchargerPSI, pressure)
+  if tonumber(settings.regen) then table.insert(parts, string.format("%.0f%% motor braking", settings.regen * 100)) end
+  if tonumber(settings.gearing) then table.insert(parts, string.format("%.0f%% gearing", settings.gearing * 100)) end
+  if gearRatios.isAnySet(settings) then table.insert(parts, "own gear ratios") end
+  if tonumber(settings.rearPower) then table.insert(parts, string.format("%.0f%% power to the rear", settings.rearPower * 100)) end
+  if settings.launch then table.insert(parts, "launch control") end
+  if launchSettings.isAnyBoostSet(settings) then table.insert(parts, "own boost per gear") end
+  if settings.indestructible then table.insert(parts, "indestructible") end
+  if settings.exhaust == "straight" then table.insert(parts, "straight pipe") end
+  return table.concat(parts, ", ")
+end
+
+local function describeTires(tires)
+  local parts = {}
+  addAxles(parts, "grip", tires.gripFront, tires.gripRear, percent, 1)
+  addAxles(parts, "pressure", tires.pressureFront, tires.pressureRear, pressure)
+  return parts
+end
+
 local function describeChassis(chassis)
   local parts = {}
-  local front, rear = tonumber(chassis.stiffnessFront), tonumber(chassis.stiffnessRear)
-  if front or rear then
-    table.insert(parts, string.format("stiffness %.0f%% / %.0f%%", (front or 1) * 100, (rear or 1) * 100))
-  end
-  front, rear = tonumber(chassis.heightFront), tonumber(chassis.heightRear)
-  if front or rear then
-    local units = simpleTune_units
-    table.insert(parts, "height " .. units.text("length", front or 0, true) .. " / " .. units.text("length", rear or 0, true))
-  end
-  if tonumber(chassis.brakeForce) then table.insert(parts, string.format("brakes %.0f%%", chassis.brakeForce * 100)) end
-  return #parts > 0 and table.concat(parts, ", ") or "changed"
+  addAxles(parts, "stiffness", chassis.stiffnessFront, chassis.stiffnessRear, percent, 1)
+  addAxles(parts, "damping", chassis.dampingFront, chassis.dampingRear, percent, 1)
+  addAxles(parts, "sway bars", chassis.antiRollFront, chassis.antiRollRear, percent, 1)
+  addAxles(parts, "height", chassis.heightFront, chassis.heightRear, height, 0)
+  add(parts, "brakes", chassis.brakeForce, percent)
+  add(parts, "brake balance", chassis.brakeBias, percent)
+  add(parts, "handbrake", chassis.handbrake, percent)
+  return parts
 end
 
 local function describeBody(body)
   local parts = {}
-  if tonumber(body.weight) then table.insert(parts, string.format("weight %.0f%%", body.weight * 100)) end
-  local front, rear = tonumber(body.downforceFront) or 0, tonumber(body.downforceRear) or 0
-  if front + rear > 0 then
-    table.insert(parts, "downforce " .. simpleTune_units.text("weight", front) .. " / " .. simpleTune_units.text("weight", rear))
-  end
-  if tonumber(body.drag) then table.insert(parts, string.format("air resistance %.0f%%", body.drag * 100)) end
-  return #parts > 0 and table.concat(parts, ", ") or "changed"
+  add(parts, "weight", body.weight, percent)
+  if tonumber(body.balance) then table.insert(parts, "weight balance") end
+  addAxles(parts, "downforce", body.downforceFront, body.downforceRear, weight, 0)
+  add(parts, "air resistance", body.drag, percent)
+  return parts
+end
+
+local function addLine(lines, name, settings, describe)
+  if type(settings) ~= "table" or tableIsEmpty(settings) then return end
+  local parts = describe(settings)
+  table.insert(lines, name .. ": " .. (#parts > 0 and table.concat(parts, ", ") or "changed"))
 end
 
 local maxPartLines = 15 -- a build lists every part, which can be taller than the screen
@@ -66,14 +95,11 @@ local function makeTooltip(setup)
     end
   end
   table.insert(lines, "Tune: " .. describeTune(setup.settings))
-  local tires = setup.build and setup.build.tires
-  if tires and not tableIsEmpty(tires) then table.insert(lines, "Grip: " .. describeGrip(tires)) end
-  local chassis = setup.build and setup.build.chassis
-  if chassis and not tableIsEmpty(chassis) then table.insert(lines, "Suspension: " .. describeChassis(chassis)) end
-  local alignment = setup.build and setup.build.alignment
-  if alignment and not tableIsEmpty(alignment) then table.insert(lines, "Wheel alignment: changed") end
-  local body = setup.build and setup.build.body
-  if body and not tableIsEmpty(body) then table.insert(lines, "Weight and aero: " .. describeBody(body)) end
+  local build = setup.build or {}
+  addLine(lines, "Tires", build.tires, describeTires)
+  addLine(lines, "Suspension", build.chassis, describeChassis)
+  if build.alignment and not tableIsEmpty(build.alignment) then table.insert(lines, "Wheel alignment: changed") end
+  addLine(lines, "Weight and aero", build.body, describeBody)
   table.insert(lines, 1, setup.name) -- a long one is cut off in the list
   return table.concat(lines, "\n")
 end

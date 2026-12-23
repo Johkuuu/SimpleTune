@@ -85,7 +85,7 @@ return {
     t.check("one that is left to the game stays so", vehicle.gearbox.lockTorque == nil)
   end},
   {name = "Fitting: a small engine moves an automatic truck", run = function(t)
-    t.spawn("us_semi", "tc83_longhaul")
+    t.spawn("us_semi", "t83_long")
     local own = getCar(t)
     for _, donor in ipairs({{"utv", "utv_engine_i3_900"}, {"covet", "covet_engine_dohc"}}) do
       swap(t, donor[1], donor[2])
@@ -112,6 +112,17 @@ return {
       swap(t, "us_semi", "us_semi_engine_V8")
       t.check(car[2] .. " with a truck engine: it shifts up", drive(t, car[2] .. " with a truck engine", 8).gear > 1)
     end
+  end},
+  {name = "Fitting: a truck engine and an automatic in a small car", run = function(t)
+    t.spawn("covet", "15zxi_M")
+    swap(t, "us_semi", "us_semi_engine_V8")
+    local gearbox, vehicleId = simpleTune_catalog.findGearbox("us_semi", "us_semi_transmission_5A"), t.state().vehicleId
+    t.rebuild("the gearbox", function() simpleTune_swapper.swapGearbox(vehicleId, gearbox) end)
+    t.sleep(2)
+    t.car([[input.event("parkingbrake", 0, 2) controller.mainController.setGearboxMode("realistic") controller.mainController.shiftToGearIndex(2)]])
+    t.sleep(3)
+    t.note(string.format("converter %.3f m, idling in drive for 3 s: %.0f km/h", getCar(t).diameter, getCar(t).speed * 3.6))
+    t.check("it drives", drive(t, "with both", 8).speed > 5)
   end},
   {name = "Fitting: anti-lag needs a turbo", run = function(t)
     t.spawn("sunburst2", "rally_pro_asphalt")

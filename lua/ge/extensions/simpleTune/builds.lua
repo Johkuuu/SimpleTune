@@ -32,7 +32,7 @@ local vehicleConfig = require("simpleTune/vehicleConfig")
 
 local logTag = "simpleTune"
 
--- {vehicleId, model, enginePart, settings, tires, chassis, body, alignment, isSameModel, isReady, time}, waits until the
+-- {vehicleId, model, build, enginePart, settings, tires, chassis, body, alignment, isSameModel, isReady, time}, waits until the
 -- vehicle is rebuilt. alignment: the build's values, until they are checked against the fitted parts.
 local pendingTune
 local pendingSeconds = 30 -- a rebuild that takes longer has failed
@@ -94,9 +94,10 @@ local function describe(state, slots, otherSlots)
   build.alignment = simpleTune_steering.getAlignmentValues()
 
   build.gearbox = info.gearboxSwap and info.gearboxSwap.applied and vehicleConfig.getEntry(vehicleId).gearbox or nil
-  if build.gearbox then table.insert(build.details, 1, "Gearbox: " .. tostring(build.gearbox.name)) end
   build.kits = simpleTune_boostKits.getCurrent()
-  for _, kit in pairs(build.kits or {}) do table.insert(build.details, "Kit: " .. tostring(kit.name)) end
+  -- What was swapped or added comes first, as the window only shows the first lines.
+  for _, kit in pairs(build.kits or {}) do table.insert(build.details, 1, "Kit: " .. tostring(kit.name)) end
+  if build.gearbox then table.insert(build.details, 1, "Gearbox: " .. tostring(build.gearbox.name)) end
 
   if info.deviceType == "electricMotor" then
     build.isElectric = true
@@ -153,7 +154,7 @@ local function fitBuild(vehicleId, build)
   elseif isForCurrentModel(build) then
     entry.gearbox = nil
   end
-  entry.kits = deepcopy(build.kits) -- builds from before 0.20.0 have none
+  entry.kits = missingParts.getKits(build) -- builds from before 0.20.0 have none
   vehicleConfig.save(vehicleId, entry, tree, vars)
   return skipped, unplaced
 end
@@ -168,9 +169,12 @@ local function load(build, settings)
   if missing then return missing end
 
   local engine = getEngineToFit(build)
+  if not engine and not build.isElectric and not isForCurrentModel(build) then
+    return "This build's engine can't be moved to another car. Use its tune only, or load it on the same model."
+  end
   local vehicleId = simpleTune_bridge.getState().vehicleId
   pendingTune = {
-    vehicleId = vehicleId, model = getModel(vehicleId), enginePart = engine and engine.part,
+    vehicleId = vehicleId, model = getModel(vehicleId), build = build, enginePart = engine and engine.part,
     settings = settings, tires = build.tires, chassis = build.chassis, body = build.body, isSameModel = isForCurrentModel(build), time = os.time()
   }
   log("I", logTag, string.format("Loading a build from %s with engine %s", tostring(build.model), engine and tostring(engine.id) or "the car's own"))
@@ -199,11 +203,14 @@ end
 
 -- Checked as well, in case the car was changed in a way the game doesn't tell about: the car
 -- must still be the model the build was loaded into, with the engine the build put into it.
-local function onSimpleTuneEngineReady(vehicleId)
+local function onSimpleTuneEngineReady(vehicleId, info)
   if not pendingTune or pendingTune.vehicleId ~= vehicleId then return end
   local engine = vehicleConfig.getEntry(vehicleId).engine
   if pendingTune.model == getModel(vehicleId) and pendingTune.enginePart == (engine and engine.part) then
     pendingTune.isReady = true
+    local settings = missingParts.getTune(pendingTune.build, pendingTune.settings or {}, info)
+    if not settings then log("W", logTag, "The build's engine could not be fitted, so its tune is not applied") end
+    pendingTune.settings = settings
   else
     pendingTune = nil
   end
@@ -237,7 +244,7 @@ local function onUpdate()
     if finishAlignment() then return end -- the car is rebuilt once more first
     -- Another car keeps its own gearbox, so gearing made for this one wouldn't fit.
     local apply = pendingTune.isSameModel and simpleTune_tuner.setAll or simpleTune_tuner.setEngine
-    apply(pendingTune.settings)
+    if pendingTune.settings then apply(pendingTune.settings) end
     -- Older builds have no tires (before version 0.10.0), chassis (0.11.0) or body (0.12.0).
     local tuners = {tires = simpleTune_tireTuner, chassis = simpleTune_chassisTuner, body = simpleTune_bodyTuner}
     for name, tuner in pairs(tuners) do

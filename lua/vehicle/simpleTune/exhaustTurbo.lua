@@ -29,7 +29,8 @@ local driveCurve -- engine RPM -> how hard the exhaust drives the turbine; the g
 local stockDrive -- the same values as the car came with
 local driveFactor = 1
 local whine      -- {source, volumePerAV, pitchPerAV, boostSpeed}: the whistle's sound and how the game sets it
-local stockUpdateSounds
+local stockUpdateSounds -- the game's own function once ours is in its place, which is done only once
+local isLoud = false
 local hasWhineFailed = false -- the louder whistle raised an error; off until the car is reset
 local size = 0.5 -- 0 = small turbo, 1 = big
 
@@ -104,26 +105,21 @@ end
 
 -- The engine calls turbo.updateSounds every frame (combustionEngine.lua), and the game sets the
 -- whistle's volume in it. The louder one is set right after it. An error here would stop the
--- whole car, so the game's own function is put back if the louder whistle fails.
+-- whole car, so the louder whistle is switched off if it fails.
+-- This function stays in place from then on, also while nothing is louder: another mod can have
+-- wrapped it, and putting it in a second time would make the two call each other without end.
 local function updateSounds(...)
   stockUpdateSounds(...)
-  if hasWhineFailed then return end -- still called if something else has wrapped this function
+  if not isLoud then return end
   local ok, err = pcall(setLouderWhine)
   if ok then return end
-  hasWhineFailed = true
-  if turbo.updateSounds == updateSounds then turbo.updateSounds = stockUpdateSounds end
+  isLoud, hasWhineFailed = false, true
   log("W", "simpleTune", "The louder turbo whistle is switched off for this vehicle: " .. tostring(err))
 end
 
 local function setWhine(isLouder)
-  if not whine then return end
-  isLouder = isLouder and not hasWhineFailed
-  if isLouder and turbo.updateSounds ~= updateSounds then
-    stockUpdateSounds = turbo.updateSounds
-    turbo.updateSounds = updateSounds
-  elseif not isLouder and turbo.updateSounds == updateSounds then
-    turbo.updateSounds = stockUpdateSounds
-  end
+  isLoud = whine ~= nil and isLouder and not hasWhineFailed
+  if isLoud and not stockUpdateSounds then stockUpdateSounds, turbo.updateSounds = turbo.updateSounds, updateSounds end
 end
 
 function M.isFitted() return turbo ~= nil end

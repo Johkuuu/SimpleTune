@@ -1,5 +1,5 @@
--- SimpleTune: gives a swapped engine a radiator that can keep it cool.
--- The car keeps its own radiator data, upgraded if the new engine needs more.
+-- SimpleTune: gives a swapped engine, or one with a turbo or supercharger kit, a radiator that
+-- can keep it cool. The car keeps its own radiator data, upgraded if the new engine needs more.
 -- Water and oil cooling are chosen separately, each from the engine that has more of it.
 
 local M = {}
@@ -52,9 +52,16 @@ function M.apply(vehicle, hostEngine)
   -- cooler stays unless the new engine brings a bigger one.
   if getOilCoolingPower(hostEngine) > getOilCoolingPower(engine) then copyKeys(engine, hostEngine, oilCoolerKeys) end
   engine.radiator = engine.radiator or {} -- the game requires it as soon as there is a radiator
+end
 
+-- Makes the radiator good enough for the power the engine makes with everything that was fitted.
+-- An engine without a radiator is left as it is.
+function M.matchPower(vehicle)
+  local engine = vehicle.mainEngine
+  local own = getCoolingPower(engine)
+  if engine.isAirCooledOnly or own <= 0 then return end
   local needed = (engineStats.measure(vehicle).powerKW or 0) * coolingPerKW
-  if getCoolingPower(engine) < needed then
+  if own < needed then
     engine.radiatorEffectiveness = needed / engine.radiatorArea
     engine.radiatorFanMaxAirSpeed = math.max(tonumber(engine.radiatorFanMaxAirSpeed) or 0, minFanAirSpeed)
   end

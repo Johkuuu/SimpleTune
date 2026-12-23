@@ -261,8 +261,7 @@ switch ($Command) {
       Set-GameDisplay "Window" $width $height
       # The game's own UI stands still in a minimized game, so it gets the time to start.
       if (-not (Wait-Lua "extensions.ui_router.getState().currentRoute ~= nil" 60)) { throw "The game's UI did not start within 60 seconds." }
-      Set-Minimized (Get-GameWindow)
-      Set-GameSound $true
+      Hide-Game $true
       # Nobody plays the test game, so it need not slow down while another window is in use.
       Invoke-Lua "settings.setState({fpsLimitBackgroundEnabled = false})" | Out-Null
     }

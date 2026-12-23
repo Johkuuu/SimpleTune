@@ -47,7 +47,8 @@ function Get-GameWindow {
   return [IntPtr]::Zero
 }
 
-# The volume is off while the game can be seen, because only a minimized game is silent by itself.
+# The volume is off while the game can be seen. When the game is minimized it silences itself, but a
+# volume that is set after that is heard again, so the volume goes on just before (Hide-Game).
 function Set-GameSound([bool]$isOn) {
   $own = "jsonReadFile('st_dev/playerDisplay/settings.json').AudioMasterVol or settings.impl.defaultValues.AudioMasterVol"
   Invoke-Lua "settings.setState({AudioMasterVol = $(if ($isOn) { $own } else { 0 })})" | Out-Null
@@ -86,8 +87,8 @@ function Show-Game {
 
 function Hide-Game([bool]$wasMinimized) {
   if (-not $wasMinimized) { return }
-  Set-Minimized (Get-GameWindow)
   Set-GameSound $true
+  Set-Minimized (Get-GameWindow)
 }
 
 function Test-OnTestScreen([IntPtr]$window) {

@@ -30,6 +30,7 @@ end
 -- Returns a list of text lines, like the details of a saved build (see builds.lua).
 function M.make(build)
   local lines, known = {}, getKnownParts(build)
+  if build.gearbox then table.insert(lines, "Gearbox: " .. build.gearbox.name) end
   for _, kit in pairs(build.kits or {}) do table.insert(lines, "Kit: " .. kit.name) end
   addParts(lines, build.engine and build.engine.parts, known)
   addParts(lines, build.carParts, known)

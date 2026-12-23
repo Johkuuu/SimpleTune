@@ -1,9 +1,10 @@
--- SimpleTune: decides whether a JBeam part is an engine or a performance part
+-- SimpleTune: decides whether a JBeam part is an engine, a gearbox or a performance part
 -- and picks out the few details the mod needs. No file access here.
 
 local M = {}
 
 local enginePower = require("simpleTune/index/enginePower")
+local gearboxReader = require("simpleTune/index/gearboxReader")
 
 local engineDevice = "mainEngine" -- every combustion engine of the game uses this name, and so do most mods
 local sectionPrefixes = {engineDevice, "turbocharger", "supercharger"}
@@ -87,7 +88,7 @@ local function isWholeUnit(part, category)
   return category == "supercharger" and isWholeSupercharger(unit)
 end
 
--- Returns "engine" or "part" plus the index entry, or nil if not relevant.
+-- Returns "engine", "gearbox" or "part" plus the index entry, or nil if not relevant.
 -- Part names repeat between vehicles, so an ID is always folder + part name.
 function M.read(partName, part, folder, filename)
   if type(part) ~= "table" or not part.slotType or type(part.information) ~= "table" then return nil end
@@ -108,6 +109,8 @@ function M.read(partName, part, folder, filename)
     entry.maxRPM = tonumber(engine.maxRPM) or tonumber(engine.maxPhysicalRPM) -- nil if it is not a plain number
     entry.fuel = type(engine.requiredEnergyType) == "string" and engine.requiredEnergyType or nil
     return "engine", entry
+  elseif gearboxReader.read(part, entry) then
+    return "gearbox", entry
   elseif affectsEngine(part) then
     entry.category = getCategory(part, entry.slotTypes)
     entry.isWholeUnit = isWholeUnit(part, entry.category) or nil

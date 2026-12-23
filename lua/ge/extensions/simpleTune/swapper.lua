@@ -1,7 +1,7 @@
--- SimpleTune: engine swaps, and the turbo and supercharger kits fitted on top.
--- The chosen engine is stored in the vehicle's config, so it survives resets.
+-- SimpleTune: engine and gearbox swaps, and the turbo and supercharger kits.
+-- What the player has chosen is stored in the vehicle's config, so it survives resets.
 -- The game calls onJbeamLoadingPhase1 each time it assembles a vehicle, and the
--- engine data is replaced there, in memory. No game or vehicle file is changed.
+-- parts' data is replaced there, in memory. No game or vehicle file is changed.
 
 local M = {}
 
@@ -11,12 +11,15 @@ local donorResolver = require("simpleTune/swap/donorResolver")
 local drivetrainMatch = require("simpleTune/swap/drivetrainMatch")
 local engineGraft = require("simpleTune/swap/engineGraft")
 local engineStats = require("simpleTune/swap/engineStats")
+local gearboxDonor = require("simpleTune/swap/gearboxDonor")
+local gearboxGraft = require("simpleTune/swap/gearboxGraft")
 local partNames = require("simpleTune/partNames")
 local vehicleConfig = require("simpleTune/vehicleConfig")
 
 local logTag = "simpleTune"
 local resultKey = "simpleTuneSwap" -- our entries in the finished vehicle data
 local kitsKey = "simpleTuneKits"
+local gearboxKey = "simpleTuneGearboxSwap"
 
 local function hasCombustionEngine(vehicle)
   if type(vehicle.mainEngine) ~= "table" then return false end
@@ -46,15 +49,10 @@ local function swapEngine(vehicle, request, before)
   if not ok then log("W", logTag, "Could not match the drivetrain to the engine: " .. tostring(err)) end
 end
 
--- request: a folder and part name from a car's config, which can be edited by hand.
-local function isPart(request)
-  return type(request) == "table" and partNames.isFolder(request.folder) and partNames.isPart(request.part)
-end
-
 local function swapFromConfig(vehicleId, vehicle, entry, before)
   local request = entry.engine
   if not request then return end
-  if not isPart(request) then
+  if not partNames.isRequest(request) then
     log("E", logTag, "Ignoring an engine swap with an unusable engine name")
     vehicle[resultKey] = {applied = false, name = "Unknown engine"}
     return
@@ -74,7 +72,7 @@ local function fitKits(vehicle, entry)
   local kits = {}
   for _, kind in ipairs(boostKit.kinds) do
     local request = type(entry.kits) == "table" and entry.kits[kind] or nil
-    if isPart(request) then
+    if partNames.isRequest(request) then
       kits[kind] = request
     elseif request ~= nil then
       log("E", logTag, "Ignoring a " .. kind .. " kit with an unusable part name")
@@ -96,10 +94,7 @@ local function matchTorque(vehicle, before)
   if not ok then log("W", logTag, "Could not match the clutch strength to the engine: " .. tostring(err)) end
 end
 
-local function onJbeamLoadingPhase1(_, vehicleId, vehicle, _, config)
-  if type(config) ~= "table" or type(config[vehicleConfig.key]) ~= "table" then return end
-  local entry = vehicleConfig.clean(config[vehicleConfig.key])
-  if not entry.engine and not entry.kits then return end
+local function changeEngine(vehicleId, vehicle, entry)
   -- The car as it came, measured before anything is fitted. Nil if that fails.
   local isMeasured, before = pcall(function() return hasCombustionEngine(vehicle) and engineStats.measure(vehicle) or nil end)
   if not isMeasured then log("W", logTag, "Could not measure the car's own engine: " .. tostring(before)) end
@@ -109,26 +104,39 @@ local function onJbeamLoadingPhase1(_, vehicleId, vehicle, _, config)
   matchTorque(vehicle, isMeasured and before or nil)
 end
 
--- Called from the window's draw code, so a problem is logged instead of raised.
-local function setEngineRequest(vehicleId, request)
+-- Last, so that the gearbox is matched to the engine the car ends up with.
+local function swapGearbox(vehicleId, vehicle, request)
+  local ok, err = pcall(function()
+    if not partNames.isRequest(request) then error("its name is not usable") end
+    if not hasCombustionEngine(vehicle) then error("this vehicle has no combustion engine") end
+    gearboxGraft.apply(vehicle, gearboxDonor.resolve(request.folder, request.part), engineStats.measure(vehicle))
+  end)
+  vehicle[gearboxKey] = {applied = ok, id = request.id, name = request.name or "Unknown gearbox", mod = request.mod}
+  if ok then
+    log("I", logTag, string.format("Vehicle %s now has gearbox %s", tostring(vehicleId), tostring(request.id)))
+  else
+    log("E", logTag, string.format("Could not swap to gearbox %s: %s", tostring(request.id), tostring(err)))
+  end
+end
+
+local function onJbeamLoadingPhase1(_, vehicleId, vehicle, _, config)
+  if type(config) ~= "table" or type(config[vehicleConfig.key]) ~= "table" then return end
+  local entry = vehicleConfig.clean(config[vehicleConfig.key])
+  if entry.engine or entry.kits then changeEngine(vehicleId, vehicle, entry) end
+  if entry.gearbox then swapGearbox(vehicleId, vehicle, entry.gearbox) end
+end
+
+-- Called from the window's draw code, so a problem is logged instead of raised. The vehicle
+-- is rebuilt in place.
+-- key: "engine" or "gearbox". chosen: an entry from simpleTune_catalog, nil for the car's own one.
+local function setRequest(vehicleId, key, chosen)
+  log("I", logTag, chosen and "Swapping to " .. key .. " " .. chosen.id or "Restoring the original " .. key)
   local ok, err = pcall(function()
     local entry = vehicleConfig.getEntry(vehicleId)
-    entry.engine = request
+    entry[key] = chosen and {id = chosen.id, folder = chosen.folder, part = chosen.part, name = chosen.displayName, mod = chosen.mod}
     vehicleConfig.save(vehicleId, entry)
   end)
-  if not ok then log("E", logTag, "Could not change the engine: " .. tostring(err)) end
-end
-
--- engine is an entry from simpleTune_catalog. The vehicle is rebuilt in place.
-local function swap(vehicleId, engine)
-  log("I", logTag, "Swapping to engine " .. engine.id)
-  setEngineRequest(vehicleId, {id = engine.id, folder = engine.folder, part = engine.part, name = engine.displayName,
-    mod = engine.mod})
-end
-
-local function restore(vehicleId)
-  log("I", logTag, "Restoring the original engine")
-  setEngineRequest(vehicleId, nil)
+  if not ok then log("E", logTag, "Could not change the " .. key .. ": " .. tostring(err)) end
 end
 
 local function getResult(vehicleId, key)
@@ -136,8 +144,9 @@ local function getResult(vehicleId, key)
   return data and data.vdata and data.vdata[key]
 end
 
--- nil if the vehicle has its own engine, otherwise {applied, id, name, mod}
+-- nil if the vehicle has its own engine or gearbox, otherwise {applied, id, name, mod}
 local function getSwap(vehicleId) return getResult(vehicleId, resultKey) end
+local function getGearboxSwap(vehicleId) return getResult(vehicleId, gearboxKey) end
 
 -- "turbocharger" or "supercharger" -> {applied, id, name} for each kit on the vehicle
 local noKits = {} -- shared, so that asking every frame creates nothing; never changed
@@ -145,9 +154,12 @@ local function getKits(vehicleId) return getResult(vehicleId, kitsKey) or noKits
 
 M.onJbeamLoadingPhase1 = onJbeamLoadingPhase1
 
-M.swap = swap
-M.restore = restore
+M.swap = function(vehicleId, engine) setRequest(vehicleId, "engine", engine) end
+M.restore = function(vehicleId) setRequest(vehicleId, "engine", nil) end
 M.getSwap = getSwap
+M.swapGearbox = function(vehicleId, gearbox) setRequest(vehicleId, "gearbox", gearbox) end
+M.restoreGearbox = function(vehicleId) setRequest(vehicleId, "gearbox", nil) end
+M.getGearboxSwap = getGearboxSwap
 M.getKits = getKits
 
 return M

@@ -3,7 +3,7 @@
 
 local M = {}
 
--- what: how the text starts. part: an engine or a kit of a build, see builds.lua.
+-- what: how the text starts. part: an engine, gearbox or kit of a build, see builds.lua.
 function M.describe(what, part)
   if part.mod then return what .. " comes from the mod \"" .. part.mod .. "\", which is not installed or not active." end
   return what .. " was not found. It may come from another game version or from a mod that is not active."
@@ -25,10 +25,17 @@ function M.findKit(build)
   end
 end
 
--- A build is loaded without a kit or car part that is gone. Returns a text about it, or nil.
+-- Returns a text if the build's swapped gearbox can't be fitted, or nil.
+function M.findGearbox(build)
+  local gearbox = build.gearbox
+  if gearbox and not simpleTune_catalog.findGearbox(gearbox.folder, gearbox.part) then return M.describe("The gearbox", gearbox) end
+end
+
+-- A build is loaded without a gearbox, kit or car part that is gone. Returns a text about it, or nil.
 -- skippedParts, unplacedParts: see partsList.lua.
 function M.findExtras(build, skippedParts, unplacedParts)
-  local missingKit = M.findKit(build)
+  local missingGearbox, missingKit = M.findGearbox(build), M.findKit(build)
+  if missingGearbox then return "The build was loaded without its gearbox. " .. missingGearbox end
   if missingKit then return "The build was loaded without its kit. " .. missingKit end
   if skippedParts > 0 then
     return string.format("The build was loaded, but %d of its parts were not found and were left as they are. "

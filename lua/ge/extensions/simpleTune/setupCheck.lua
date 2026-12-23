@@ -30,16 +30,18 @@ local function cleanEngine(build, key)
   return true
 end
 
+-- A swapped gearbox or a kit. Nil if it does not name a part.
+local function cleanPart(part)
+  if type(part) ~= "table" or not isText(part.folder) or not isText(part.part) then return nil end
+  return {id = isText(part.id) and part.id or part.folder .. "/" .. part.part, folder = part.folder, part = part.part,
+    name = isText(part.name) and part.name or part.part, mod = isText(part.mod) and part.mod or nil}
+end
+
 -- Keeps the turbo and supercharger kits that name a part. Nil if none is left.
 local function cleanKits(kits)
   local clean = {}
   for _, kind in ipairs({"turbocharger", "supercharger"}) do
-    local kit = type(kits) == "table" and kits[kind]
-    if type(kit) == "table" and isText(kit.folder) and isText(kit.part) then
-      local id = isText(kit.id) and kit.id or kit.folder .. "/" .. kit.part
-      clean[kind] = {id = id, folder = kit.folder, part = kit.part, name = isText(kit.name) and kit.name or kit.part,
-        mod = isText(kit.mod) and kit.mod or nil}
-    end
+    clean[kind] = cleanPart(type(kits) == "table" and kits[kind])
   end
   return next(clean) ~= nil and clean or nil
 end
@@ -52,6 +54,7 @@ local function cleanBuild(build)
   build.carParts = textMap(build.carParts) or {}
   build.otherParts = textMap(build.otherParts)
   build.isElectric = build.isElectric == true or nil
+  build.gearbox = cleanPart(build.gearbox)
   build.kits = cleanKits(build.kits)
   for _, name in ipairs(sections) do
     if type(build[name]) ~= "table" then build[name] = nil end

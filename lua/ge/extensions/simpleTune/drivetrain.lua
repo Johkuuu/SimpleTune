@@ -124,9 +124,12 @@ local function rememberDrive()
   end
 end
 
+-- One of the car's own gearboxes takes the place of a swapped one, see swapper.lua.
+local function dropSwappedGearbox(entry) entry.gearbox = nil end
+
 function M.fit(slot, option)
   rememberDrive()
-  group.fit(slot, option)
+  group.fit(slot, option, slot.category == "gearbox" and dropSwappedGearbox or nil)
 end
 
 function M.onSimpleTuneEngineReady(vehicleId)

@@ -5,6 +5,7 @@
 -- Build: model, vehicleName: the car it was made with
 --        engine:    the swapped engine, nil if the car had its own (see vehicleConfig.lua)
 --        ownEngine: the car's own engine in the same format, for use in other cars
+--        gearbox:   the swapped gearbox, nil if the car had its own (see vehicleConfig.lua)
 --        kits:      turbo and supercharger kits (see boostKits.lua), nil if there are none
 --        carParts:  slot path -> part name, only fits the same model
 --        otherParts: same for parts the player doesn't see on any tab (see hiddenParts.lua)
@@ -92,6 +93,8 @@ local function describe(state, slots, otherSlots)
   build.body = deepcopy(simpleTune_bodyTuner.getSettings())
   build.alignment = simpleTune_steering.getAlignmentValues()
 
+  build.gearbox = info.gearboxSwap and info.gearboxSwap.applied and vehicleConfig.getEntry(vehicleId).gearbox or nil
+  if build.gearbox then table.insert(build.details, 1, "Gearbox: " .. tostring(build.gearbox.name)) end
   build.kits = simpleTune_boostKits.getCurrent()
   for _, kit in pairs(build.kits or {}) do table.insert(build.details, "Kit: " .. tostring(kit.name)) end
 
@@ -143,6 +146,13 @@ local function fitBuild(vehicleId, build)
     entry.originalParts, skipped, unplaced = partsList.fit(ioCtx, tree, entry.originalParts, parts)
   end
   entry.engine = deepcopy(getEngineToFit(build))
+  -- Another car only changes its gearbox if the build has a swapped one. One that is gone, for
+  -- example because its mod was removed, is left out, see missingParts.lua.
+  if build.gearbox and not missingParts.findGearbox(build) then
+    entry.gearbox = deepcopy(build.gearbox)
+  elseif isForCurrentModel(build) then
+    entry.gearbox = nil
+  end
   entry.kits = deepcopy(build.kits) -- builds from before 0.20.0 have none
   vehicleConfig.save(vehicleId, entry, tree, vars)
   return skipped, unplaced

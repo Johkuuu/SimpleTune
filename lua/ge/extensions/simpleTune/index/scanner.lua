@@ -1,7 +1,7 @@
 -- SimpleTune: walks all vehicle files, the game's and those of other mods, and builds
 -- the parts index. Only files that are new or changed since the last scan are read.
 --
--- Index: files:    filename -> {stamp, mod, engines, parts}. engines and parts are left
+-- Index: files:    filename -> {stamp, mod, engines, gearboxes, parts}. The lists are left
 --                  out if the file has none, mod if the file is the game's own.
 --        vehicles: folder -> {brand, name}
 --        modsKey:  the mods it was made with, see modFiles.lua
@@ -18,9 +18,11 @@ local logTag = "simpleTune"
 local vehiclesFolder = "/vehicles/"
 -- Parsing every file would be slow. Most files mention none of these words,
 -- and a plain text search is enough to skip them.
-local keywords = {"mainEngine", "turbocharger", "supercharger"}
+local keywords = {"mainEngine", "turbocharger", "supercharger", "manualGearbox", "sequentialGearbox", "automaticGearbox", "dctGearbox",
+  "cvtGearbox"}
+local listKeys = {engine = "engines", gearbox = "gearboxes", part = "parts"} -- by the kinds of partReader.lua
 
-local function mentionsEngine(text)
+local function mentionsKeyword(text)
   for _, keyword in ipairs(keywords) do
     if text:find(keyword, 1, true) then return true end
   end
@@ -29,7 +31,7 @@ end
 
 local function readParts(filename)
   local text = readFile(filename)
-  if not text or not mentionsEngine(text) then return nil end
+  if not text or not mentionsKeyword(text) then return nil end
   local ok, parts = pcall(jsonDecode, text, filename)
   if ok and type(parts) == "table" then return parts end
   log("W", logTag, "Skipping unreadable file " .. filename)
@@ -53,7 +55,7 @@ local function addPart(entry, partName, part, folder, filename)
   if not ok then
     log("W", logTag, "Skipping part " .. partName .. " in " .. filename .. ": " .. tostring(kind))
   elseif kind then
-    local key = kind == "engine" and "engines" or "parts"
+    local key = listKeys[kind]
     details.mod = entry.mod
     details.name = nameOrNil(details.name)
     -- The same check as for the cache: what is not listed here would spoil the saved index.
@@ -81,7 +83,7 @@ local function scanFile(index, filename, known, lookup)
   local entry = known[filename]
   if type(entry) ~= "table" or entry.stamp ~= stamp then entry = readFileEntry(filename, folder, stamp, mod) end
   index.files[filename] = entry
-  if (entry.engines or entry.parts) and index.vehicles[folder] == nil then
+  if (entry.engines or entry.gearboxes or entry.parts) and index.vehicles[folder] == nil then
     index.vehicles[folder] = readVehicleInfo(folder) or false -- false: only tried once
   end
 end

@@ -21,8 +21,10 @@ Two Lua worlds that share nothing but messages:
   - `simpleTune/catalog.lua` + `index/`: scan the `/vehicles/` jbeam files of the game and
     of other mods into a parts index, cached in `/temp/simpleTune/partsIndex.json`. After a
     change to the player's mods only new or changed files are read (`index/modFiles.lua`).
-  - `simpleTune/swapper.lua` + `swap/`: engine swap, done in memory in
-    `onJbeamLoadingPhase1`. No game or vehicle file is ever written.
+  - `simpleTune/swapper.lua` + `swap/`: engine and gearbox swap, done in memory in
+    `onJbeamLoadingPhase1`. No game or vehicle file is ever written. The gearbox goes last:
+    `gearboxDonor.lua` builds it, `gearboxGraft.lua` puts it in, `couplingMatch.lua` and
+    `shiftMatch.lua` fit it to the engine the car ends up with.
   - `simpleTune/parts.lua`, `drivetrain.lua`, `tires.lua`, `suspension.lua`,
     `steering.lua`, `body.lua` + their folders: part pickers, built on `parts/partGroup.lua`.
   - `simpleTune/tuner.lua`, `tireTuner.lua`, `chassisTuner.lua`, `bodyTuner.lua`

@@ -37,14 +37,16 @@ built like the game's. The mod ships no models, sounds or vehicle files. It read
 vehicle files of the game and of your active mods to find engines and parts.
 
 The menu has six categories. Engine holds the pages Engine Swap, Parts & Boost and
-Quick Tune. Handling holds Tires & Grip, Suspension & Brakes, Steering and Weight &
-Aero. Drivetrain, Live Data, Presets and Settings are one page each.
+Quick Tune. Drivetrain holds Drivetrain and Gearbox Swap. Handling holds Tires & Grip,
+Suspension & Brakes, Steering and Weight & Aero. Live Data, Presets and Settings are one
+page each.
 
 | Page | What you can do |
 |---|---|
 | Engine Swap | Put any combustion engine of the game (155 on 0.41) or of your other mods into any car with a combustion engine. Engines from mods are marked "(mod)" and can be hidden with one switch. The vehicle files are scanned once and cached; after a change to your mods only the changed ones are read again. |
 | Parts & Boost | Fit the engine parts the game offers for that engine (turbo, supercharger, intake, ECU, internals, exhaust, radiator, oil pan, nitrous). Adds a Straight Pipe exhaust option, a Custom Turbo Manifold that takes any turbo of the game or of your mods and a Belt Supercharger Kit that takes any supercharger. Both kits fit any combustion engine and can be used together (compound charging). |
 | Drivetrain | Fit the car's own gearboxes, differentials and final drives. A gearing slider for all gears at once, a ratio slider for every forward gear with the speed that gear reaches, and on cars with two motors a front/rear power split. On electric cars also the motors. A differential that gets no drive (for example the front one behind a rear-wheel-drive transfer case) is removed and hidden, and fitted again to match the other one when it gets drive back. |
+| Gearbox Swap | Put any gearbox of the game or of your other mods into any car with a combustion engine: manual, automatic, dual-clutch, sequential or CVT. The car keeps its own axles, and its own clutch or torque converter if the new gearbox takes the same kind. |
 | Tires & Grip | Tire type, wheels and tires, plus grip and pressure sliders. |
 | Suspension & Brakes | Stiffness, damping, sway bar and ride height per axle, brake force, brake balance, handbrake, presets (Comfort, Sport, Track, Drift, Off-road), and the car's own suspension and brake parts. |
 | Steering | The game's own wheel alignment settings (toe, camber, caster and so on) within the game's limits, and the car's own steering parts. |
@@ -144,6 +146,13 @@ AI model chose, and they are stated here so nobody mistakes them for data.
 - **Engine swaps.** The engine's data is replaced in memory when the car is built.
   The engine's weight and looks do not change: the car keeps its original engine
   model and mass. Cooling and gearing are adapted with simple rules.
+- **Gearbox swaps.** The gearbox's data is replaced in memory when the car is built, and
+  the game's own simulation of that gearbox runs from then on. The gearbox's weight and
+  looks do not change, and a gear lever of the wrong kind stands still. A clutch or torque
+  converter that has to come along is matched to the engine with simple rules the model
+  chose: the game's usual strength for this engine, the car's own flywheel, and a
+  converter size that lets the engine reach 28 to 55 % of its redline at a standstill.
+  The gearbox shifts the way it does in its own car, but at revs that suit this engine.
 - **Gear ratios.** The gearbox of the car really gets the new ratios, also a gearbox you
   could not change like this in real life, and while driving. Where a step between two
   gears gets bigger, an automatic gearbox shifts up later, so that it does not shift
@@ -168,8 +177,8 @@ AI model chose, and they are stated here so nobody mistakes them for data.
   the game's engines was fitted to each of the cars. Only a few of these combinations were
   driven, briefly and in a straight line. An engine that does not use the game's combustion engine, or that a
   mod names differently than the game does, is not found.
-- A car with an engine or a kit from a mod needs that mod to stay active. Without it the
-  car gets its own engine back, and a saved build says which mod is missing.
+- A car with an engine, a gearbox or a kit from a mod needs that mod to stay active. Without it the
+  car gets its own part back, and a saved build says which mod is missing.
 - The game knows how much energy is in gasoline, diesel and kerosene. For a mod engine that
   runs on methanol or ethanol, SimpleTune fills in textbook figures. Any other fuel is
   treated like gasoline.
@@ -181,8 +190,12 @@ AI model chose, and they are stated here so nobody mistakes them for data.
   for being readable (248 units), but only a few were fitted and run, on the ETK 800
   with its own engine and a swapped V8.
 - Combustion engines cannot be swapped into electric cars or the other way round.
-- A build saved on one car model only carries the engine, its parts and the engine
-  tune to another model.
+- Gearboxes with a splitter or a high and low range behind them (five in the game, in
+  trucks and the ATV) are not in the list. Electric cars keep their own gearing.
+- A gearbox made for a very different car can gear the car far too short or too long. The
+  gearing and gear sliders and the car's own final drives help with that.
+- A build saved on one car model only carries the engine, its parts, the engine tune and a
+  swapped gearbox to another model.
 - A build code holds the names of the parts and the slider values, not the parts
   themselves, so a build made with another mod needs that mod. It leaves out what
   SimpleTune doesn't change: paint, body panels, the frame, the dashboard and values set
@@ -199,7 +212,7 @@ AI model chose, and they are stated here so nobody mistakes them for data.
 
 ## Code layout
 
-About 10,500 lines of Lua in small files, one job each.
+About 14,600 lines of Lua in small files, one job each.
 
 - `lua/ge/extensions/simpleTune.lua` and `simpleTune/`: the game-side code. Scanning
   and caching parts (`index/`), engine swaps (`swap/`), part lists (`parts/`), one

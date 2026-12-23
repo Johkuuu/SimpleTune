@@ -302,7 +302,7 @@ local function runTest(test)
   table.insert(M.results, current)
 end
 
--- files: paths of test files inside the user folder.
+-- files: {path inside the user folder, filter = only the tests with this text in their name}.
 function M.start(files)
   M.expected = {}
   extensions.core_jobsystem.create(holdMouse, 1)
@@ -310,11 +310,14 @@ function M.start(files)
     job = newJob
     local _, logStart = readLog(nil)
     watchWidgets()
-    for _, path in ipairs(files) do
+    for _, file in ipairs(files) do
+      local path = file.path
       local chunk, err = loadstring(readFile(path) or "error('no such file')", "@" .. path)
       local ok, tests = pcall(chunk or function() error(err, 0) end)
       if not ok then tests = {{name = path, run = function() error(tests, 0) end}} end
-      for _, test in ipairs(tests) do runTest(test) end
+      for _, test in ipairs(tests) do
+        if test.name:find(file.filter, 1, true) then runTest(test) end
+      end
     end
     for name, original in pairs(originals) do im[name] = original end
     M.log = findLogTrouble(logStart)

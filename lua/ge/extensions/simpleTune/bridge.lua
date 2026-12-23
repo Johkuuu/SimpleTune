@@ -114,7 +114,7 @@ local function onSimpleTuneInfo(senderId, data)
     return
   end
   local swap = simpleTune_swapper.getSwap(vehicleId)
-  info.swap = swap
+  info.swap, info.gearboxSwap = swap, simpleTune_swapper.getGearboxSwap(vehicleId)
   info.displayName = swap and swap.applied and swap.name or getPartDisplayName(info.partName)
   log("I", logTag, string.format("Engine: %s (%s, max %.0f RPM, turbo: %s, supercharger: %s)",
     tostring(info.displayName), tostring(info.deviceType), tonumber(info.maxRPM) or 0,

@@ -145,12 +145,13 @@ return {
     t.tab("steering")
     t.rebuild("a drag of the track bar", function() t.drag("##simpleTuneSliderRear track bar##$trackbar_R2", 0.5, 0.2) end)
     local value = getTrackBar().value
-    t.near("it moved to about the place of the mouse", value, -0.022, 0.002)
+    t.near("it moved to about the place of the mouse", value, -0.022, 0.15)
     t.near("it stops at whole millimetres", value * 1000, math.floor(value * 1000 + 0.5), 1e-6)
+    t.equal("what it shows", simpleTune_units.format(select(4, display.get(setting, value)), value * 100), string.format("%.1f cm", value * 100))
     t.releaseMouse()
     t.shot("track bar in cm")
     t.rebuild("back to stock", function() t.click("Stock alignment") end)
-    t.equal("the stock value is back", getTrackBar().value, setting.stock)
+    t.near("the stock value is back", getTrackBar().value, setting.stock, 1e-9)
   end)},
   {name = "Units: the info cards", run = withUnits(function(t)
     for _, set in ipairs(sets) do

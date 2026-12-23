@@ -68,20 +68,21 @@ local function readGameUnit(kind)
   return ok and findUnit(kind, id) or nil
 end
 
--- Works out every kind's unit. A kind without a saved choice follows the game. A saved choice
--- that the game has caught up with is dropped, so that the kind follows the game again: it
--- would otherwise stay behind, without a sign of it, when the game's options change later.
+-- Works out every kind's unit. A kind without a saved choice follows the game. So does one
+-- whose saved choice is the game's unit: when the game's options then change, the choice is
+-- dropped. Only a change seen here counts, never what the game has at the start: its own default
+-- units can be others after its Lua is reloaded, because it reads the computer's language then.
 local function refresh()
   for _, kind in ipairs(kinds) do
     local key = settingPrefix .. kind.id
     local gameUnit, savedUnit = readGameUnit(kind), findUnit(kind, userSettings.get(key))
-    if savedUnit and savedUnit == gameUnit then
+    if savedUnit and gameUnit and savedUnit ~= gameUnit and savedUnit == kind.gameUnit then
       userSettings.set(key, nil)
       savedUnit = nil
     end
     kind.gameUnit = gameUnit or kind.units[1]
-    kind.followsGame = not savedUnit
     kind.unit = savedUnit or kind.gameUnit
+    kind.followsGame = kind.unit == kind.gameUnit
     kind.choice = kind.unit.id
     if not kind.options then
       kind.options = {}

@@ -158,6 +158,14 @@ local function getResult(vehicleId, key)
   return data and data.vdata and data.vdata[key]
 end
 
+-- True if a swap is stored for the car, also when the car could not start with it. Asked every
+-- frame, so it reads the stored entry as it is and copies nothing.
+local function hasRequest(vehicleId, key)
+  local data = vehicleId and core_vehicle_manager.getVehicleData(vehicleId)
+  local entry = data and data.config and data.config[vehicleConfig.key]
+  return type(entry) == "table" and entry[key] ~= nil
+end
+
 -- nil if the vehicle has its own engine or gearbox, otherwise {applied, id, name, mod}. An
 -- engine also has weight = {own, new}: the car's own engine and this one in kg, nil if the
 -- car's weight is unchanged.
@@ -177,5 +185,6 @@ M.swapGearbox = function(vehicleId, gearbox) setRequest(vehicleId, "gearbox", ge
 M.restoreGearbox = function(vehicleId) setRequest(vehicleId, "gearbox", nil) end
 M.getGearboxSwap = getGearboxSwap
 M.getKits = getKits
+M.hasRequest = hasRequest
 
 return M

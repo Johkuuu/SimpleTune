@@ -22,14 +22,6 @@ local leastStretch, mostStretch = 0.4, 2.5
 local fallbackBoostShare = 0.5 -- of what the compressor can do, for a turbo whose boost is set by its car's ECU
 local fallbackInertia = 0.3
 
--- A value that still names a tuning variable belongs to a part that is not here, for
--- example the ECU of the turbo's own car. Without it the game uses its default.
-local function dropUnresolved(section)
-  for key, value in pairs(section) do
-    if type(value) == "string" and value:sub(1, 1) == "$" then section[key] = nil end
-  end
-end
-
 -- One pressure, or one per gear.
 local function isBoostSetting(value)
   if type(value) == "number" then return true end
@@ -86,7 +78,7 @@ local prepare = {turbocharger = prepareTurbo, supercharger = prepareSupercharger
 -- be built.
 function M.build(kind, request, engine)
   local section = deepcopy(donorResolver.resolveSection(request.folder, request.part, kind))
-  dropUnresolved(section)
+  donorResolver.dropUnresolved(section) -- such as what the ECU of the turbo's own car sets; the game has defaults
   prepare[kind](section, engine)
   return section
 end
@@ -94,6 +86,7 @@ end
 local function fit(vehicle, kind, request)
   vehicle[sectionNames[kind]] = M.build(kind, request, vehicle.mainEngine)
   vehicle.mainEngine[kind] = sectionNames[kind]
+  vehicle.mainEngine[kind .. "LuaFileName"] = nil -- code made for the engine's own unit
 end
 
 -- vehicle: the game's vehicle data while it is being assembled, with a combustion engine.

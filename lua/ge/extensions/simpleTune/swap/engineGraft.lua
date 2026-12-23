@@ -7,6 +7,7 @@ local M = {}
 local mountKeys = {
   energyStorage = true,
   nitrousOxideInjection = true, -- the bottle is part of the car
+  nitrousOxideLuaFileName = true,
   breakTriggerBeam = true,
   waterDamage = true,
   engineBlock = true,

@@ -5,6 +5,7 @@
 
 local M = {}
 
+local engineCheck = require("simpleTune/swap/engineCheck")
 local engineWeight = require("simpleTune/index/engineWeight")
 local jbeamIO = require("jbeam/io")
 local slotSystem = require("jbeam/slotSystem")
@@ -47,6 +48,18 @@ local function keepEngineSections(parts, extraSection)
     end
   end
   keepSections(parts, wanted)
+end
+
+-- Leaves out what could not be worked out without the donor's car: variables ("$name") and
+-- changes to a value ("$+name") that none of the donor's parts gives.
+local function dropUnresolved(values)
+  for key, value in pairs(values) do
+    if type(key) == "string" and key:sub(1, 1) == "$" or type(value) == "string" and value:sub(1, 1) == "$" then
+      values[key] = nil
+    elseif type(value) == "table" then
+      dropUnresolved(value)
+    end
+  end
 end
 
 -- choices: slot path -> part name, for every slot that should not get its default part.
@@ -96,14 +109,17 @@ function M.resolve(folder, partName, choices)
     keepEngineSections(parts)
   end)
   local engine = root.mainEngine
-  if type(engine) ~= "table" or not engine.torque or not engine.maxRPM then
-    error("part " .. folder .. "/" .. partName .. " is not a usable engine")
-  end
+  if type(engine) ~= "table" then error("part " .. folder .. "/" .. partName .. " is not an engine") end
+  dropUnresolved(engine)
+  engineCheck.apply(engine)
 
   local sections = {}
   for _, key in ipairs(linkedKeys) do
     local section = engine[key] and root[engine[key]]
-    if type(section) == "table" then sections[key] = section end
+    if type(section) == "table" then
+      dropUnresolved(section)
+      sections[key] = section
+    end
   end
   return {engine = engine, sections = sections, weight = weight}
 end
@@ -116,6 +132,7 @@ function M.getPartsTree(folder, partName, choices)
 end
 
 M.build = build
+M.dropUnresolved = dropUnresolved
 M.keepSections = keepSections
 
 return M

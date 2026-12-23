@@ -105,23 +105,31 @@ local function matchGears(controller, ownShiftUp, redline, minRPM)
 end
 
 -- cvtTargetRPMMap: a header row, then one row per throttle position with the revs from
--- the second value on.
-local function matchStepless(controller, redline, minRPM)
-  local map = type(controller.cvtTargetRPMMap) == "table" and controller.cvtTargetRPMMap or nil
-  local highest = getAverage(controller.cvtHighRPM)
-  for row = 2, map and #map or 0 do
-    for column = 2, type(map[row]) == "table" and #map[row] or 0 do
-      if isRPM(map[row][column]) then highest = math.max(highest or 0, map[row][column]) end
+-- the second value on. Calls func(row, column) for each of the revs.
+local function forEachTarget(controller, func)
+  local map = type(controller.cvtTargetRPMMap) == "table" and controller.cvtTargetRPMMap or {}
+  for i = 2, #map do
+    for column = 2, type(map[i]) == "table" and #map[i] or 0 do
+      if isRPM(map[i][column]) then func(map[i], column) end
     end
   end
+end
+
+-- Does nothing for a car without such a map.
+function M.scaleMap(controller, factor, minRPM)
+  forEachTarget(controller, function(row, column) scale(row, column, factor, minRPM) end)
+end
+
+local function matchStepless(controller, redline, minRPM)
+  local hasMap = type(controller.cvtTargetRPMMap) == "table"
+  local highest = getAverage(controller.cvtHighRPM)
+  forEachTarget(controller, function(row, column) highest = math.max(highest or 0, row[column]) end)
   local factor = highest and clamp(cvtHighest * redline / highest, smallestFactor, biggestFactor) or 1
   scale(controller, "cvtHighRPM", factor, minRPM)
   scale(controller, "cvtLowRPM", factor, minRPM)
-  if not map and not controller.cvtHighRPM then controller.cvtHighRPM = cvtHighest * redline end
-  if not map and not controller.cvtLowRPM then controller.cvtLowRPM = minRPM end
-  for row = 2, map and #map or 0 do
-    for column = 2, type(map[row]) == "table" and #map[row] or 0 do scale(map[row], column, factor, minRPM) end
-  end
+  if not hasMap and not controller.cvtHighRPM then controller.cvtHighRPM = cvtHighest * redline end
+  if not hasMap and not controller.cvtLowRPM then controller.cvtLowRPM = minRPM end
+  M.scaleMap(controller, factor, minRPM)
   return factor
 end
 

@@ -3,17 +3,19 @@
 
 local M = {}
 
+local boostGain = require("simpleTune/index/boostGain")
 local enginePower = require("simpleTune/index/enginePower")
 
 local torquePerPSI = 0.06 -- extra torque per PSI of boost, from the game's turbocharger.lua and supercharger.lua
 
 local function getTurboBoost(vehicle, engine)
   local turbo = engine.turbocharger and vehicle[engine.turbocharger]
+  if type(turbo) ~= "table" then return 0 end
   local boost = 0
-  for _, row in ipairs(type(turbo) == "table" and turbo.pressurePSI or {}) do
+  for _, row in ipairs(turbo.pressurePSI or {}) do
     boost = math.max(boost, tonumber(row[2]) or 0)
   end
-  return boost
+  return math.min(boost, math.max(boostGain.getAllowedPSI(turbo), 0))
 end
 
 local function getSuperchargerBoost(vehicle, engine)

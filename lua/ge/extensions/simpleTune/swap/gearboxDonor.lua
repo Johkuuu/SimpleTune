@@ -29,18 +29,6 @@ local function keepGearboxSections(parts)
   for _, part in ipairs(parts) do keepGearboxRows(part) end
 end
 
--- Leaves out what could not be worked out without the donor's car: variables ("$name") and
--- changes to a value ("$+name") that no part of the gearbox gives.
-local function dropUnresolved(values)
-  for key, value in pairs(values) do
-    if type(key) == "string" and key:sub(1, 1) == "$" or type(value) == "string" and value:sub(1, 1) == "$" then
-      values[key] = nil
-    elseif type(value) == "table" then
-      dropUnresolved(value)
-    end
-  end
-end
-
 local function isFinite(value)
   return type(value) == "number" and value == value and math.abs(value) ~= math.huge
 end
@@ -75,7 +63,7 @@ function M.resolve(folder, partName)
   local sections = {}
   for _, name in ipairs(sectionNames) do
     sections[name] = type(root[name]) == "table" and root[name] or {}
-    dropUnresolved(sections[name])
+    donorResolver.dropUnresolved(sections[name])
   end
   checkRatios(sections.gearbox, chain.gearbox.type)
   return {gearbox = chain.gearbox, coupling = chain.coupling, sections = sections}

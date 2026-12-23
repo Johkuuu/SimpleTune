@@ -69,6 +69,7 @@ M.draw = swapPage.new({
   swap = function(vehicleId, engine) simpleTune_swapper.swap(vehicleId, engine) end,
   restore = function(vehicleId) simpleTune_swapper.restore(vehicleId) end,
   getSwap = function(info) return info.swap end,
+  hasRequest = function(vehicleId) return simpleTune_swapper.hasRequest(vehicleId, "engine") end,
   drawFitted = drawWeight,
   getBlockReason = readiness.getBlockReason
 })

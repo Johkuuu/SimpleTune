@@ -43,7 +43,7 @@ local function tuneValue(value)
   return plainNumber(value) or plainText(value)
 end
 
--- An engine or a kit, see builds.lua. Its ID is made again from the folder and the part.
+-- An engine, a gearbox or a kit, see builds.lua. Its ID is made again from the folder and the part.
 local function plainPart(part)
   if type(part) ~= "table" then return nil end
   return {folder = plainText(part.folder), part = plainText(part.part), name = plainText(part.name), mod = plainText(part.mod),
@@ -67,6 +67,7 @@ function M.reduce(setup)
   local plain = {
     model = plainText(build.model), vehicleName = plainText(build.vehicleName),
     engine = plainPart(build.engine), ownEngine = plainPart(build.ownEngine),
+    gearbox = plainPart(build.gearbox),
     kits = plainMap(build.kits, plainPart), carParts = plainMap(build.carParts, plainText),
     otherParts = plainMap(build.otherParts, plainText),
     isElectric = build.isElectric == true or nil

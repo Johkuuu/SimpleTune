@@ -1,4 +1,4 @@
--- SimpleTune: the list of engines and performance parts the rest of the mod uses.
+-- SimpleTune: the list of engines, gearboxes and performance parts the rest of the mod uses.
 -- Responsibility: load the index from cache or start a scan, and report status.
 -- When the player's mods or loose vehicle files change, the index is brought up to date the
 -- next time a page needs it. Raises the hook onSimpleTuneCatalogChanged when its content is new.
@@ -26,8 +26,8 @@ local progress = 0
 local failedAt -- os.time() of a failed scan
 local retrySeconds = 30
 local index -- see scanner.lua
-local engines, parts = {}, {} -- everything in the index, sorted by vehicle
-local engineIds, partIds = {}, {} -- "folder/part" -> entry
+local engines, gearboxes, parts = {}, {}, {} -- everything in the index, sorted by vehicle
+local engineIds, gearboxIds, partIds = {}, {}, {} -- "folder/part" -> entry
 local hasModContent = false
 
 local function getVehicleName(folder)
@@ -54,15 +54,24 @@ local function addDisplayNames(entries)
   end)
 end
 
--- Some vehicles hold the same engine twice, for different chassis versions.
+-- Some vehicles hold the same engine or gearbox twice, for different chassis versions.
 -- The first copy in the list is kept, so the list's order decides which one.
-local function markDuplicates()
+-- getFigures: returns a text that is the same for entries that work the same.
+local function markDuplicates(entries, getFigures)
   local seen = {}
-  for _, engine in ipairs(engines) do
-    local key = string.format("%s|%s|%d", engine.from, engine.displayName, engine.powerKW or 0)
-    engine.isDuplicate = seen[key] == true
+  for _, entry in ipairs(entries) do
+    local key = string.format("%s|%s|%s", entry.from, entry.displayName, getFigures(entry))
+    entry.isDuplicate = seen[key] == true
     seen[key] = true
   end
+end
+
+local function getEngineFigures(engine) return string.format("%d", engine.powerKW or 0) end
+
+local function getGearboxFigures(gearbox)
+  -- Without known ratios there is no telling whether two are the same.
+  if gearbox.gears and not gearbox.ratios then return gearbox.id end
+  return gearbox.gearboxType .. " " .. table.concat(gearbox.ratios or {}, " ")
 end
 
 -- A mod can bring a part under a name that is already taken in the same folder. The game
@@ -86,12 +95,16 @@ local function useIndex(newIndex, source)
   local filenames = tableKeys(index.files)
   table.sort(filenames)
   engines, engineIds = collect("engines", filenames)
+  gearboxes, gearboxIds = collect("gearboxes", filenames)
   parts, partIds = collect("parts", filenames)
   addDisplayNames(engines)
+  addDisplayNames(gearboxes)
   addDisplayNames(parts)
-  markDuplicates()
+  markDuplicates(engines, getEngineFigures)
+  markDuplicates(gearboxes, getGearboxFigures)
   status = "ready"
-  log("I", logTag, string.format("Parts index ready (%s): %d engines, %d performance parts", source, #engines, #parts))
+  log("I", logTag, string.format("Parts index ready (%s): %d engines, %d gearboxes, %d performance parts",
+    source, #engines, #gearboxes, #parts))
   extensions.hook("onSimpleTuneCatalogChanged")
 end
 
@@ -156,7 +169,7 @@ local function ensureLoaded()
     -- Nothing of a cache that could not be used is kept, so the scan reads every file again.
     log("W", logTag, "Could not use the parts cache: " .. tostring(err))
     index, hasModContent = nil, false
-    engines, parts, engineIds, partIds = {}, {}, {}, {}
+    engines, gearboxes, parts, engineIds, gearboxIds, partIds = {}, {}, {}, {}, {}, {}
     status = "idle"
   end
   if status == "ready" then return end
@@ -186,7 +199,10 @@ M.ensureLoaded = ensureLoaded
 M.getStatus = getStatus
 M.getEngines = function() return engines end
 M.findEngine = findEngine
-M.hasEngine = function(id) return engineIds[id] ~= nil end
+M.getGearboxes = function() return gearboxes end
+M.findGearbox = function(folder, partName) return gearboxIds[tostring(folder) .. "/" .. tostring(partName)] end
+-- id: of an engine or a gearbox.
+M.has = function(id) return engineIds[id] ~= nil or gearboxIds[id] ~= nil end
 M.hasModContent = function() return hasModContent end
 M.isShowingMods = isShowingMods
 M.setShowingMods = setShowingMods

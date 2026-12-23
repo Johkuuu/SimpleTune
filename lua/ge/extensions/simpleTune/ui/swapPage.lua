@@ -1,0 +1,77 @@
+-- SimpleTune: a page that swaps one thing of the car for one from the catalog. The engine
+-- page and the gearbox page only differ in what they list and what they call.
+
+local M = {}
+
+local im = ui_imgui
+local catalogTable = require("simpleTune/ui/catalogTable")
+local readiness = require("simpleTune/ui/readiness")
+local widgets = require("simpleTune/ui/widgets")
+
+-- options: noun            "engine", for the texts
+--          list            see catalogTable.lua
+--          texts           the info texts, see partInfo.lua
+--          note            the muted line above the list
+--          getEntries      () -> all catalog entries
+--          find            (folder, part) -> the catalog entry, nil if it is gone
+--          swap, restore   (vehicleId, entry), (vehicleId)
+--          getSwap         (info) -> {applied, id, name, mod}, nil if the car has its own
+--          getBlockReason  (info) -> why this car can't be changed, nil if it can
+-- Returns the page's draw function.
+function M.new(options)
+  local list = catalogTable.new(options.list)
+  local swapLabel = "Swap " .. options.noun
+  local selectedOnId, selectedOnName -- the car the choice was made on
+  local failedSwap, failedText -- the text is made once per failed swap
+
+  local function getSwapError(swap)
+    if failedSwap == swap then return failedText end
+    local reason = "See the console for details."
+    if swap.mod and simpleTune_catalog.has(swap.id) then
+      reason = "The game could not read this " .. options.noun .. " from the mod \"" .. swap.mod .. "\". See the console for details."
+    elseif swap.mod then
+      reason = "The " .. options.noun .. " comes from the mod \"" .. swap.mod .. "\", which is not installed or not active."
+    end
+    failedSwap, failedText = swap, "The swap didn't work, so the original " .. options.noun .. " is fitted. " .. reason
+    return failedText
+  end
+
+  local function drawActions(state)
+    local reason = options.getBlockReason(state.info)
+    if reason then
+      widgets.mutedText(reason)
+      return
+    end
+    local swap, selected = options.getSwap(state.info), list.getSelected()
+    if widgets.button(swapLabel, selected ~= nil and not (swap and swap.id == selected.id)) then
+      options.swap(state.vehicleId, selected)
+    end
+    im.SameLine()
+    if widgets.button("Restore original", swap ~= nil) then options.restore(state.vehicleId) end
+    widgets.info(options.texts.swap)
+    if swap and not swap.applied then widgets.errorText(getSwapError(swap)) end
+  end
+
+  local function checkSelected(state)
+    local vehicleName, selected = state.info and state.info.vehicleName, list.getSelected()
+    if state.vehicleId ~= selectedOnId or vehicleName ~= selectedOnName then -- a choice made on another car is not this car's
+      selectedOnId, selectedOnName = state.vehicleId, vehicleName
+      if selected then list.select(nil) end
+    elseif selected and simpleTune_catalog.getStatus() == "ready" then -- the list is new after the mods have changed
+      local current = options.find(selected.folder, selected.part)
+      if current ~= selected then list.select(current) end
+    end
+  end
+
+  return function(state)
+    checkSelected(state)
+    if not readiness.drawCatalogStatus() then return end
+    list.drawFilters(options.texts)
+    widgets.mutedText(options.note)
+    widgets.labelValue("Selected:", list.getSelectedText())
+    drawActions(state)
+    list.draw(options.getEntries())
+  end
+end
+
+return M

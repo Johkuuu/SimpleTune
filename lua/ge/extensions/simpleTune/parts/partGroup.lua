@@ -56,14 +56,16 @@ function M.new(groupId)
   function group.hasChanges() return getView().hasChanges == true end
 
   -- fits: list of {slot, option} from getSlots()
-  function group.fitAll(name, fits)
+  -- changeEntry(entry): optional, for something else in the config that changes with the parts.
+  function group.fitAll(name, fits, changeEntry)
     rebuild(name, function(vehicleId, entry, tree)
       for _, fit in ipairs(fits) do carParts.fit(vehicleId, entry, tree, fit.slot.path, fit.option.part) end
+      if changeEntry then changeEntry(entry) end
     end)
   end
 
-  function group.fit(slot, option)
-    group.fitAll("Fitting: " .. slot.label .. " - " .. option.name, {{slot = slot, option = option}})
+  function group.fit(slot, option, changeEntry)
+    group.fitAll("Fitting: " .. slot.label .. " - " .. option.name, {{slot = slot, option = option}}, changeEntry)
   end
 
   function group.restoreOriginals()

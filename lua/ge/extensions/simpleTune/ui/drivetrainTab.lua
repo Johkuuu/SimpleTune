@@ -92,9 +92,21 @@ local function drawSliders(state)
   widgets.info(common.stockSliders)
 end
 
+local gearboxFor, gearboxText -- the text is made once per gearbox swap
+
+-- The part list only holds the car's own gearboxes, and a swapped one takes their place.
+local function drawSwappedGearbox(swap)
+  if not swap or not swap.applied then return end
+  if swap ~= gearboxFor then
+    gearboxFor, gearboxText = swap, "Fitted from the Gearbox Swap page: " .. tostring(swap.name)
+      .. ". It takes the place of the car's own one below, until you choose another there."
+  end
+  widgets.mutedText(gearboxText)
+end
+
 local hiddenFor, hiddenText -- the text is made once per list
 
-local function drawParts(slots)
+local function drawParts(slots, gearboxSwap)
   widgets.section("PARTS", common.parts)
   if #slots == 0 then
     widgets.mutedText("The game has no other drivetrain parts for this vehicle.")
@@ -107,6 +119,7 @@ local function drawParts(slots)
   widgets.info(common.restoreParts, "Restore original drivetrain")
   im.SameLine()
   widgets.mutedText("Choosing a part rebuilds the car on the spot.")
+  drawSwappedGearbox(gearboxSwap)
   local hidden = simpleTune_drivetrain.getHiddenLabels()
   if #hidden > 0 then
     if hidden ~= hiddenFor then hiddenFor, hiddenText = hidden, "Not listed, as it gets no drive with these parts: " .. table.concat(hidden, ", ") end
@@ -130,7 +143,7 @@ function M.draw(state)
   end
   local slots = simpleTune_drivetrain.getShownSlots()
   if slots then
-    drawParts(slots)
+    drawParts(slots, state.info.gearboxSwap)
   else
     widgets.errorText("The drivetrain parts could not be read. See the console for details.")
   end

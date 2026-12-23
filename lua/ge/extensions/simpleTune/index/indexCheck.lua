@@ -6,7 +6,7 @@
 
 local M = {}
 
-local kinds = {engines = "engine", parts = "part"}
+local kinds = {engines = "engine", gearboxes = "gearbox", parts = "part"}
 
 local function isText(value) return type(value) == "string" and value ~= "" end
 local function isTextOrNil(value) return value == nil or type(value) == "string" end
@@ -42,7 +42,9 @@ local function isList(list, isValid)
   return true
 end
 
--- kind: "engine" or "part". Returns true, or false and what is wrong.
+local function isRatio(value) return isFiniteOrNil(value) and value ~= nil and value > 0 end
+
+-- kind: "engine", "gearbox" or "part". Returns true, or false and what is wrong.
 function M.checkEntry(entry, kind)
   if type(entry) ~= "table" then return false, "it is no table" end
   if not (isText(entry.folder) and isText(entry.part) and isText(entry.file)) then return false, "its folder, part or file is missing" end
@@ -54,6 +56,10 @@ function M.checkEntry(entry, kind)
       return false, "its torque, power or engine speed is no finite number"
     end
     if not isTextOrNil(entry.fuel) then return false, "its fuel is no text" end
+  elseif kind == "gearbox" then
+    if not isText(entry.gearboxType) then return false, "its gearbox type is missing" end
+    if not isFiniteOrNil(entry.gears) then return false, "its number of gears is no finite number" end
+    if entry.ratios ~= nil and not isList(entry.ratios, isRatio) then return false, "its gear ratios are no list of numbers" end
   else
     if not isText(entry.category) then return false, "its category is missing" end
     if entry.isWholeUnit ~= nil and type(entry.isWholeUnit) ~= "boolean" then return false, "its whole unit mark is no boolean" end

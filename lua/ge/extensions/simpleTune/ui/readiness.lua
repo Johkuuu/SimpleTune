@@ -10,9 +10,9 @@ function M.drawCatalogStatus()
   simpleTune_catalog.ensureLoaded()
   local status, progress = simpleTune_catalog.getStatus()
   if status == "scanning" then
-    widgets.progress("Finding engines. This is only needed after a change to the game, SimpleTune or your mods.", progress)
+    widgets.progress("Finding engines and gearboxes. This is only needed after a change to the game, SimpleTune or your mods.", progress)
   elseif status == "failed" then
-    widgets.errorText("The engines could not be read. See the console for details.")
+    widgets.errorText("The engines and gearboxes could not be read. See the console for details.")
   end
   return status == "ready"
 end

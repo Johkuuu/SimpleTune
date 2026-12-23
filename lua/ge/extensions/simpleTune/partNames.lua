@@ -17,4 +17,9 @@ end
 -- A part name is only looked up in a list. A "/" would break the paths of its slots.
 M.isPart = isUsable
 
+-- request: a wanted engine, gearbox or kit from a car's config, which can be edited by hand.
+function M.isRequest(request)
+  return type(request) == "table" and M.isFolder(request.folder) and M.isPart(request.part)
+end
+
 return M

@@ -1,6 +1,6 @@
 -- SimpleTune: the main features on three cars, in about 20 seconds. Run it after every change.
 
-local pages = {"engine", "parts", "quickTune", "dyno", "drivetrain", "tires", "suspension", "steering", "body", "liveData", "presets", "settings"}
+local pages = {"engine", "parts", "quickTune", "dyno", "drivetrain", "gearbox", "tires", "suspension", "steering", "body", "liveData", "presets", "settings"}
 
 local function openEveryPage(t)
   for _, page in ipairs(pages) do

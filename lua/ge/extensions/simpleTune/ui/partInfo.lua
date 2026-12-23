@@ -136,9 +136,32 @@ M.engineTab = {
     note = "Electric cars keep their motors."}
 }
 
+M.gearboxTab = {
+  search = {title = "Gearbox list",
+    text = "Every gearbox of the game and of your other mods, from all vehicles. Type a part of a gearbox's or vehicle's name to narrow the list, and click a row to select it.",
+    points = {
+      {"Manual, sequential:", "Come with a clutch. A sequential one only shifts to the next gear."},
+      {"Automatic, CVT:", "Come with a torque converter or a clutch that works by itself."},
+      {"Dual clutch:", "Shifts by itself, or by hand without a clutch pedal."}},
+    note = "Rest the mouse on a row to see its gear ratios. Truck gearboxes with a splitter or a high and low range are not listed."},
+  traffic = {title = "Traffic",
+    text = "Also lists the simplified gearboxes that traffic cars use."},
+  mods = {title = "Mods",
+    text = "Also lists the gearboxes of your other active mods, marked with \"(mod)\". The same switch is on the Engine Swap page.",
+    note = "Mods are made in many ways, so not every gearbox from one works in every car. A car with a gearbox from a mod needs that mod to stay active."},
+  swap = {title = "Swap gearbox", tag = "rebuild",
+    text = "Fits the selected gearbox to the car you are in, behind its engine and in front of its own axles.",
+    points = {
+      {"Clutch:", "The car keeps its own clutch or torque converter if the new gearbox takes the same kind. Otherwise the other car's comes along, adjusted to this engine."},
+      {"Shifting:", "The way it shifts comes with the gearbox, moved to revs that suit this engine."},
+      {"After that:", "The ratio of every gear can be set on the Drivetrain page."},
+      {"Restore original:", "Puts the car's own gearbox back."}},
+    note = "The adjustments are simple rules made up by SimpleTune. The car's weight and its looks don't change, and a gear lever of the wrong kind stands still."}
+}
+
 M.presetsTab = {
   save = {title = "Save this build",
-    text = "Saves the car as it is now under the name on the left: the engine with its parts, drivetrain, tires, suspension, steering, brakes, weight, aero and all slider settings.",
+    text = "Saves the car as it is now under the name on the left: the engine with its parts, the gearbox, drivetrain, tires, suspension, steering, brakes, weight, aero and all slider settings.",
     points = {{"Overwrite:", "Shown when the name is already in use."}},
     note = "Builds are kept in the game's settings folder and stay when the game is closed."},
   paste = {title = "Paste build code",
@@ -148,7 +171,7 @@ M.presetsTab = {
   list = {title = "Saved builds",
     text = "Rest the mouse on a name to see what a build holds.",
     points = {
-      {"Load:", "On the same car model everything is fitted. On another car the engine comes along with its parts and tune, and the rest of the car stays."},
+      {"Load:", "On the same car model everything is fitted. On another car the engine comes along with its parts and tune, and so does a swapped gearbox. The rest of the car stays."},
       {"Tune only:", "Only the Quick Tune settings this car has, without rebuilding it."},
       {"Share:", "Puts the whole build on the clipboard as a short text to send to other SimpleTune players. The car's look is not part of a build: paint, body panels and the like."},
       {"Delete:", "Click twice to remove the build for good."}},

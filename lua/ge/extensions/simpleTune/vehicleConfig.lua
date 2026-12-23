@@ -3,6 +3,7 @@
 --
 -- Entry: engine = {id, folder, part, name, mod, parts = {slot path -> part name}},
 --                 mod is the title of the mod it comes from, nil if it is the game's own
+--        gearbox = {id, folder, part, name, mod}, the swapped gearbox, the same way
 --        kits = {turbocharger = {id, folder, part, name, mod}, supercharger = ...} (see boostKits.lua)
 --        originalParts = {slot path -> slot} (see parts/originals.lua)
 
@@ -40,7 +41,7 @@ end
 -- copy with every section of the expected type; anything else is left out.
 function M.clean(entry)
   if type(entry) ~= "table" then return {} end
-  local clean = {engine = cleanPart(entry.engine, true)}
+  local clean = {engine = cleanPart(entry.engine, true), gearbox = cleanPart(entry.gearbox)}
   if type(entry.kits) == "table" then
     clean.kits = {}
     for kind, kit in pairs(entry.kits) do

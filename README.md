@@ -150,7 +150,8 @@ AI model chose, and they are stated here so nobody mistakes them for data.
   between the two engines, in the place where it has its own one. The weights are the
   game's own: the engine block and what is part of it. The turbo, intake, exhaust and
   gearbox parts are not counted, the car keeps the weight of its own. The springs that
-  hold the engine follow its weight where the game's physics need it. Engines of
+  hold the engine follow its weight where the game's physics need it, and a heavier
+  engine gets stronger mounts. Engines of
   traffic cars and of some mods don't say what they weigh, and the car's weight then
   stays as it is.
 - **Gearbox swaps.** The gearbox's data is replaced in memory when the car is built, and

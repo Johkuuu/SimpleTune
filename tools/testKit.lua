@@ -302,6 +302,20 @@ function t.type(text)
   t.frames(3)
 end
 
+-- Holds a key of ImGui down or lets it go, for example im.Mod_Ctrl.
+function t.key(key, isDown)
+  im.ImGuiIO_AddKeyEvent(im.GetIO(), key, isDown)
+  t.frames(2)
+end
+
+-- Holds the mouse button down at any place of the screen or lets it go there, for the window itself.
+function t.mouse(x, y, isDown)
+  mouse = mouse or {}
+  mouse.x, mouse.y = x, y
+  t.frames(2)
+  if isDown ~= nil then press(isDown) end
+end
+
 -- What the mod reads when a build code is pasted, and where it puts one that is copied.
 function t.setClipboard(text) clipboard = text end
 function t.getClipboard() return clipboard end

@@ -56,16 +56,17 @@ local function applyDamper(damper, damping)
     damper.reboundFast * damping, damper.split, damper.splitRebound)
 end
 
--- Nil settings mean stock. Dampers and sway bars that were never tuned are left alone, as the
--- car's own drive modes can have set them (the game's adaptiveDampers and adaptiveTorsionBars).
+-- Nil settings mean stock. Dampers and sway bars at stock are left alone, as the car's own drive
+-- modes can have set them (the game's adaptiveDampers and adaptiveTorsionBars). They are only
+-- written once more to undo a tune.
 local function applyAxle(axle, stiffness, damping, antiRoll, height)
-  axle.hasTunedDampers = axle.hasTunedDampers or damping ~= nil
-  axle.hasTunedBars = axle.hasTunedBars or antiRoll ~= nil
   stiffness, damping, antiRoll, height = stiffness or 1, damping or 1, antiRoll or 1, height or 0
+  local isDamperWritten, isBarWritten = damping ~= 1 or axle.hasTunedDampers, antiRoll ~= 1 or axle.hasTunedBars
+  axle.hasTunedDampers, axle.hasTunedBars = damping ~= 1, antiRoll ~= 1
   for _, spring in ipairs(axle.springs) do applySpring(spring, stiffness, damping, height) end
   for _, spring in ipairs(axle.torsionSprings) do applyTorsionSpring(spring, stiffness, damping, height) end
-  for _, damper in ipairs(axle.hasTunedDampers and axle.dampers or {}) do applyDamper(damper, damping) end
-  for _, bar in ipairs(axle.hasTunedBars and axle.swayBars or {}) do
+  for _, damper in ipairs(isDamperWritten and axle.dampers or {}) do applyDamper(damper, damping) end
+  for _, bar in ipairs(isBarWritten and axle.swayBars or {}) do
     obj:setTorsionbarSpringDamp(bar.id, bar.spring * antiRoll, bar.damp)
   end
 end

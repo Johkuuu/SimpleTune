@@ -108,7 +108,7 @@ Two Lua worlds that share nothing but messages:
 2. Push, then on the PC `& tools\game.ps1 start` and `deploy <branch>`: puts the pushed commit
    in the mod folder and reloads what has changed.
 3. `test` runs `tools/tests/smoke.lua` in the game, `test smoke,dyno` the files named. A test also
-   fails when SimpleTune logs an error or a warning. Add a test for a new feature, and a new
+   fails when SimpleTune logs an error or a warning, or the game disables a car after a Lua error. Add a test for a new feature, and a new
    page to the list in `smoke.lua`.
 4. Look at the pictures: `shot`, and the sheets that `test` and `views` put together.
 5. `stop`.

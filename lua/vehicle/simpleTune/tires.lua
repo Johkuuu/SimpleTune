@@ -80,11 +80,12 @@ local function refreshSnowMod()
   if not ok then log("W", logTag, "Could not pass the grip on to Snow Anywhere: " .. tostring(err)) end
 end
 
--- The game's tires also get stiffer sidewalls with more pressure, so do the same. A tire whose
--- pressure was never set is left alone: some cars let the driver change it from the cab.
-local function applyPressure(tire, factor)
+-- The game's tires also get stiffer sidewalls with more pressure, so do the same. A tire at stock
+-- is left alone, as some cars let the driver change its pressure from the cab: it is only written
+-- to until it has settled at stock again.
+local function applyPressure(tire, factor, isSettled)
   if not tire.pressure or factor == 1 and not tire.isPressureSet then return end
-  tire.isPressureSet = true
+  tire.isPressureSet = factor ~= 1 or not isSettled
   obj:setGroupPressure(tire.pressureGroup, tire.pressure * factor * pascalPerPSI + seaLevelPressure)
   for _, beamId in pairs(tire.sideBeams) do
     local beam = v.data.beams[beamId]
@@ -97,13 +98,13 @@ local function isFlat(tire)
   return wheel ~= nil and (wheel.isTireDeflated or wheel.isPunctured or wheel.isBroken)
 end
 
-local function applyAxle(tires, grip, pressure)
+local function applyAxle(tires, grip, pressure, isSettled)
   local stockPressure = getStockPressure(tires)
   local factor = pressure and stockPressure and pressure / stockPressure or 1
   for _, tire in ipairs(tires) do
     if not isFlat(tire) then
       applyGrip(tire, grip or 1)
-      applyPressure(tire, factor)
+      applyPressure(tire, factor, isSettled)
     end
   end
 end
@@ -121,6 +122,7 @@ end
 -- A tire changes its size with the pressure, which changes the pressure again. So
 -- everything is applied a second time when the tire has settled.
 function M.update(dt)
+  local isSettled = not isPending
   if isPending then
     settleTimer = settleTime
   elseif settleTimer then
@@ -132,8 +134,8 @@ function M.update(dt)
   end
   isPending = false
   local ok, err = pcall(function()
-    applyAxle(axles.front, settings.gripFront, settings.pressureFront)
-    applyAxle(axles.rear, settings.gripRear, settings.pressureRear)
+    applyAxle(axles.front, settings.gripFront, settings.pressureFront, isSettled)
+    applyAxle(axles.rear, settings.gripRear, settings.pressureRear, isSettled)
     refreshSnowMod()
   end)
   if not ok then log("E", logTag, "Could not change the tires: " .. tostring(err)) end

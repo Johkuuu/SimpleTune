@@ -35,6 +35,12 @@ local readPressure = [[
   local group = v.data.pressureGroups[v.data.wheels[0].pressureGroup]
   return (obj:getGroupPressure(group) - 101325) / 6894.757]]
 
+-- As the driver does it from the cab.
+local letAirOut = [[
+  for _, wheel in pairs(v.data.wheels) do
+    obj:setGroupPressure(v.data.pressureGroups[wheel.pressureGroup], 12 * 6894.757 + 101325)
+  end]]
+
 return {
   {name = "Handling: adaptive dampers and sway bars keep the drive mode's setting", run = function(t)
     t.spawn("etkc", "kc8x_ttsport_plus_DCT")
@@ -45,17 +51,16 @@ return {
     counts = countWrites(t, function() simpleTune_chassisTuner.change({dampingFront = 1.3}) end)
     t.check("the damping does", counts.dampers > 0)
     t.equal("but to no sway bar", counts.bars, 0)
-    counts = countWrites(t, function() simpleTune_chassisTuner.reset() end)
+    counts = countWrites(t, function() simpleTune_chassisTuner.change({dampingFront = 1}) end)
     t.check("going back to stock does as well", counts.dampers > 0)
+    counts = countWrites(t, function() t.car("obj:requestReset(RESET_PHYSICS)") end)
+    t.equal("after that a reset leaves the dampers to the drive mode again", counts.dampers, 0)
   end},
   {name = "Handling: grip leaves the tire pressure alone", run = function(t)
     t.spawn("starlander", "limo_base")
     t.sleep(2)
     local stock = t.car(readPressure)
-    t.car([[
-      for _, wheel in pairs(v.data.wheels) do
-        obj:setGroupPressure(v.data.pressureGroups[wheel.pressureGroup], 12 * 6894.757 + 101325)
-      end]])
+    t.car(letAirOut)
     t.sleep(1)
     local low = t.car(readPressure)
     t.note(string.format("stock %.1f PSI, let down to %.1f PSI", stock, low))
@@ -68,6 +73,11 @@ return {
     simpleTune_tireTuner.reset()
     t.sleep(1.5)
     t.near("and goes back to stock", t.car(readPressure), stock, 0.1)
+    t.car(letAirOut)
+    t.sleep(1)
+    simpleTune_tireTuner.change({gripFront = 1.1, gripRear = 1.1})
+    t.sleep(1.5)
+    t.near("after that the grip leaves it alone again", t.car(readPressure), low, 0.1)
   end},
   {name = "Handling: a setting that failed is tried again after a reset", run = function(t)
     t.spawn("covet", "15zxi_M")

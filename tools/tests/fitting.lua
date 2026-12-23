@@ -6,7 +6,7 @@ local readCar = [[
   local e, g, c = powertrain.getDevice("mainEngine"), powertrain.getDevice("gearbox"), v.data.torqueConverter or {}
   local r = {rpm = e.outputAV1 * 30 / math.pi, idle = e.idleRPM, gear = g.gearIndex or 0, speed = electrics.values.wheelspeed or 0,
     cooling = (v.data.mainEngine.radiatorArea or 0) * (v.data.mainEngine.radiatorEffectiveness or 0), antiLag = 0,
-    diameter = c.converterDiameter, inertia = c.additionalEngineInertia, frame = electrics.values.simpleTuneTestFrames}
+    diameter = c.converterDiameter, inertia = c.additionalEngineInertia}
   for _, row in pairs(v.data.controller or {}) do
     if type(row) == "table" and row.fileName == "powertrainControl/antiLag" then r.antiLag = r.antiLag + 1 end
   end
@@ -129,10 +129,10 @@ return {
     t.equal("the car's own anti-lag", getCar(t).antiLag, 1)
     swap(t, "covet", "covet_engine_dohc")
     t.equal("none without a turbo", getCar(t).antiLag, 0)
-    -- Arms it, as at full throttle above 5000 RPM, and lets go while the car still rolls fast.
+    -- Arms it, as at full throttle above 5000 RPM, and lets go while the car still rolls fast. Left in
+    -- the car it would stop the car's Lua here, which the kit reads from the log.
     t.drive(6)
     t.sleep(1)
-    t.check("the car still answers", getCar(t).rpm > 0)
     restore(t)
     t.equal("back with the own engine", getCar(t).antiLag, 1)
   end}

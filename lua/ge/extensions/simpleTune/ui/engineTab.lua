@@ -55,7 +55,7 @@ M.draw = swapPage.new({
   noun = "engine",
   list = {
     id = "simpleTuneEngines", makeRow = makeRow,
-    columns = {{"Engine", 3}, {"From", 3}, {"Power", 1}, {"Torque", 1.1}, {"Weight", 1}, {"Fuel", 1.1}}
+    columns = {{"Engine", 2.9}, {"From", 2.5}, {"Power", 1}, {"Torque", 1.1}, {"Weight", 1}, {"Fuel", 1.3}}
   },
   texts = texts,
   note = "Power is the bare engine's, without turbo, supercharger or upgrades. Fitted with its "

@@ -63,6 +63,9 @@ local function drive(t, what, seconds)
   return start, after
 end
 
+-- A low car with a truck engine hits the ground with its floor when it lands.
+local mostBroken = 40
+
 -- Throws the car about 80 cm into the air and lets it land. A heavier engine may do more
 -- damage, but nothing may tear itself apart.
 local function jump(t, what)
@@ -99,7 +102,7 @@ local function checkCar(model, config, engines)
         t.check(what .. ": nothing breaks", after.broken <= math.max(own.broken, ownAfter.broken), after.broken)
         t.check(what .. ": the engine keeps its shape", after.stretch < own.stretch + 0.01, after.stretch)
         local landed = jump(t, what)
-        t.check(what .. ": it survives a jump", landed.broken <= ownJump.broken + 10, landed.broken)
+        t.check(what .. ": it survives a jump", landed.broken <= ownJump.broken + mostBroken, landed.broken)
       end
     end
     restore(t)

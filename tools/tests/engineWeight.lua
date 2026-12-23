@@ -1,17 +1,17 @@
 -- SimpleTune: the weight of a swapped engine. Takes about 5 minutes, as cars are driven with
 -- much lighter and much heavier engines than their own. Needs a dry road.
 
--- The whole car and its engine, whether anything has come apart, and how far the engine's
--- beams are from their length at rest.
+-- The whole car without its fuel, which weighs more or less with another engine, and the
+-- engine as the physics have it. Then whether anything has come apart, and how far the
+-- engine's beams are from their length at rest.
 local readCar = [[
   local part
   for _, row in pairs(v.data.powertrain) do if row.name == "mainEngine" then part = row.partOrigin end end
-  local r = {part = part, mass = 0, engine = 0, broken = 0, stretch = 0, front = 0, rear = 0, speed = electrics.values.wheelspeed or 0}
+  local r = {part = part, mass = 0, engine = 0, broken = 0, stretch = 0, speed = electrics.values.wheelspeed or 0}
   local own = {}
   for _, node in pairs(v.data.nodes) do
-    local mass = obj:getNodeMass(node.cid)
-    r.mass = r.mass + mass
-    if node.partOrigin == part then own[node.cid], r.engine = true, r.engine + mass end
+    r.mass = r.mass + node.nodeWeight
+    if node.partOrigin == part then own[node.cid], r.engine = true, r.engine + obj:getNodeMass(node.cid) end
   end
   for _, beam in pairs(v.data.beams) do
     if obj:beamIsBroken(beam.cid) then r.broken = r.broken + 1
@@ -63,13 +63,27 @@ local function drive(t, what, seconds)
   return start, after
 end
 
--- cases: {folder, part} of the engines to fit
+-- Throws the car about 80 cm into the air and lets it land. A heavier engine may do more
+-- damage, but nothing may tear itself apart.
+local function jump(t, what)
+  t.car('obj:applyClusterVelocityScaleAdd(obj:getRefNodeId(), 1, 0, 0, 4)')
+  t.sleep(4)
+  local car = getCar(t)
+  t.note(string.format("%s, after a jump: broken beams %d, stretch %.2f %%, height %.3f, damage %.0f", what, car.broken, car.stretch * 100, car.height, car.damage))
+  return car
+end
+
+-- engines: {folder, part} of each one to fit
+-- Its part file adds the weight of the gearbox to it.
+local unknownWeight = {["wl40/wl40_engine"] = true}
+
 local function checkCar(model, config, engines)
   return {name = "Engine weight: " .. model .. " " .. config, run = function(t)
     t.loadCatalog()
     t.spawn(model, config)
     t.sleep(3)
     local own, ownAfter = drive(t, config .. ", its own engine", 6)
+    local ownJump = jump(t, config .. ", its own engine")
     for _, donor in ipairs(engines) do
       local engine = find(t, donor[1], donor[2])
       local what = config .. " with " .. engine.part
@@ -80,9 +94,11 @@ local function checkCar(model, config, engines)
         t.near(what .. ": the own engine", weight.own, own.engine, 0.001)
         t.near(what .. ": the new engine", weight.new, engine.weight, 0.001)
         t.near(what .. ": the engine's weight in the car", start.engine, engine.weight, 0.001)
-        t.near(what .. ": the car", start.mass, own.mass + engine.weight - own.engine, 0.002)
+        t.near(what .. ": the car", start.mass, own.mass + engine.weight - own.engine, 0.001)
         t.check(what .. ": nothing breaks", after.broken <= math.max(own.broken, ownAfter.broken), after.broken)
-        t.check(what .. ": the engine keeps its shape", after.stretch < 0.02, after.stretch)
+        t.check(what .. ": the engine keeps its shape", after.stretch < own.stretch + 0.01, after.stretch)
+        local landed = jump(t, what)
+        t.check(what .. ": it survives a jump", landed.broken <= ownJump.broken + 10, landed.broken)
       end
     end
     restore(t)
@@ -91,7 +107,7 @@ local function checkCar(model, config, engines)
 end
 
 local covet, v10, truck = {"covet", "covet_engine_dohc"}, {"scintilla", "scintilla_engine_5.0_v10"}, {"us_semi", "us_semi_engine_V8"}
-local small, diesel = {"common", "pigeon_engine_i3_550"}, {"common", "pickup_engine_v8_6.0_diesel"}
+local small, diesel = {"utv", "utv_engine_i3_900"}, {"common", "pickup_engine_v8_6.0_diesel"}
 
 return {
   {name = "Engine weight: known for every engine", run = function(t)
@@ -107,7 +123,7 @@ return {
       else
         unknown = unknown + 1
         if not engine.isTraffic then t.note("not known: " .. engine.id) end
-        t.check(engine.id .. ": only a traffic or mod engine has none", engine.isTraffic or engine.mod)
+        t.check(engine.id .. ": only a traffic or mod engine has none", engine.isTraffic or engine.mod or unknownWeight[engine.id])
       end
       if i % 5 == 0 then t.frames() end
     end
@@ -123,13 +139,14 @@ return {
     t.shot("engine weight swapped")
     t.tab("body")
     t.shot("engine weight body page")
-    local before = getCar(t).mass
+    local getMass = "local mass = 0 for _, node in pairs(v.data.nodes) do mass = mass + obj:getNodeMass(node.cid) end return mass"
+    local before = t.car(getMass)
     simpleTune_bodyTuner.change({weight = 1.2})
     t.sleep(2.5)
-    t.check("the weight slider works on top", getCar(t).mass > before * 1.1, getCar(t).mass)
+    t.check("the weight slider works on top", t.car(getMass) > before * 1.1, t.car(getMass))
     simpleTune_bodyTuner.reset()
     t.sleep(1)
-    t.near("and goes back", getCar(t).mass, before, 0.002)
+    t.near("and goes back", t.car(getMass), before, 0.002)
     swap(t, find(t, "simple_traffic", "simple_traffic_etk800_engine"))
     t.check("an engine of unknown weight changes nothing", t.state().info.swap.weight == nil)
     t.tab("engine")

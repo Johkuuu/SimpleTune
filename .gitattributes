@@ -1,1 +1,4 @@
 * text=auto eol=lf
+
+# Developer tools are not part of the mod: keep them out of GitHub's language statistics.
+tools/** -linguist-detectable

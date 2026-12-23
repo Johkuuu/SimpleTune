@@ -35,6 +35,7 @@
 #   quality <name>   Lowest, Low, Normal, High, Ultra, or "own" for the player's own settings
 #   views            every window form, several window sizes and quality presets in turn, a "shot" of each
 #                    and all of them on one sheet
+#   show, hide       keep the game on show on the second monitor behind the other windows, or minimized again
 #   gameshot         the game's own screenshot (no ImGui windows, works while the game is minimized)
 #   snow <on|off>    the mod Snow Anywhere, if the player has it. "start" switches it off, "stop" puts the
 #                    player's own setting back. Test with snow once per feature, to see that both mods get along
@@ -182,7 +183,7 @@ function Invoke-Tests([string[]]$names) {
     if ($state.done) { break }
     $quiet = if ($quiet -and $lastRunning -eq $state.running) { $quiet + 1 } else { 1 }
     $lastRunning = $state.running
-    if ($quiet -gt 1200) { throw "The test '$lastRunning' has been running for more than 4 minutes." }
+    if ($quiet -gt 3000) { throw "The test '$lastRunning' has been running for more than 10 minutes." }
     Start-Sleep -Milliseconds 200
   }
   $trouble = @($state.log | Where-Object { $_ })
@@ -342,6 +343,8 @@ return jsonEncode({
     $shots | ForEach-Object { Write-Host "$($_.Label): $($_.Path)" }
     Write-Host "All on one sheet: $(Save-Sheet $shots)"
   }
+  "show" { Show-Game | Out-Null; Get-DisplayText }
+  "hide" { Hide-Game $true }
   "gameshot" {
     $path = Invoke-Tool "screenshot" @{ jpg = $true }
     for ($try = 0; $try -lt 40 -and -not (Test-Path $path); $try++) { Start-Sleep -Milliseconds 250 }

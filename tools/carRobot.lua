@@ -156,7 +156,8 @@ function M.dragSliders(t, page, share)
     local ok, item = pcall(t.find, label)
     if t.check(page .. ": " .. label .. " is still there", ok) then
       local wanted, range = item.min + (item.max - item.min) * share, item.max - item.min
-      t.check(string.format("%s: %s follows the mouse to %d %%", page, label, share * 100), math.abs(item.value - wanted) <= range * 0.04 + 1e-6,
+      local step = range >= 10 and 1 or 0 -- many settings are set in whole steps of what is on show
+      t.check(string.format("%s: %s follows the mouse to %d %%", page, label, share * 100), math.abs(item.value - wanted) <= range * 0.04 + step + 1e-6,
         string.format("shows %.4g, expected about %.4g, range %.4g to %.4g", item.value, wanted, item.min, item.max))
     end
   end

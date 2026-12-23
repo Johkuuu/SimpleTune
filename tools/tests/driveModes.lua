@@ -92,6 +92,7 @@ return {
         t.sleep(1)
         local modes = t.car(getModes)
         for _, mode in ipairs(modes) do
+          t.tune(nil)
           setMode(t, mode)
           local boost = t.car(readBoost)
           if boost.mode then
@@ -121,11 +122,18 @@ return {
     t.tune({launch = true, launchRPM = 2000})
     t.car([[local e = powertrain.getDevice("mainEngine") local original = e.setExhaustGainMufflingOffsetRevLimiter rawset(_G, "simpleTuneTestCalls", 0)
       e.setExhaustGainMufflingOffsetRevLimiter = function(...) simpleTuneTestCalls = simpleTuneTestCalls + 1 return original(...) end]])
-    hold(t, 3)
-    t.equal("it holds", t.car('return require("simpleTune/launchControl").getState()'), "holding")
-    local calls = t.car("return simpleTuneTestCalls")
-    t.check("without a flood of sound commands", calls < 50, calls)
-    t.check("below the launch revs", t.car('return powertrain.getDevice("mainEngine").outputAV1 * 9.5493') < 2300)
+    for _, mode in ipairs({"off", "comfort"}) do -- without the car's stability control and with it
+      t.car(string.format('controller.mainController.setGearboxMode("arcade") controller.getController("driveModes").setDriveMode("%s") simpleTuneTestCalls = 0', mode))
+      hold(t, 3)
+      local car = t.car([[local e, v = powertrain.getDevice("mainEngine"), electrics.values
+        return {state = require("simpleTune/launchControl").getState(), rpm = e.outputAV1 * 9.5493, gear = v.gearIndex, speed = v.wheelspeed, calls = simpleTuneTestCalls}]])
+      t.note(mode .. ": " .. jsonEncode(car))
+      t.equal(mode .. ": it holds", car.state, "holding")
+      t.check(mode .. ": without a flood of sound commands", car.calls < 50, car.calls)
+      t.check(mode .. ": below the launch revs", car.rpm < 2300, car.rpm)
+      t.car('input.event("throttle", 0, 2)')
+      t.sleep(1)
+    end
     t.car('input.event("throttle", 0, 2)')
     t.tune(nil)
   end},

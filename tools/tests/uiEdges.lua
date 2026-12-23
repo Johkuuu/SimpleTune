@@ -168,6 +168,7 @@ return {
       t.mouse(x + width - 3, y + height - 3, true)
       t.mouse(right - 1, y + height - 3)
       t.mouse(right + 30, y + height - 3)
+      t.frames(5) -- the window follows the mouse some frames later
       local grown = size.x
       t.frames(40)
       t.near("it stands still with the mouse", size.x, grown, 0.001)

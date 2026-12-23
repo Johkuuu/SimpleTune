@@ -54,7 +54,7 @@ end
 M.draw = swapPage.new({
   noun = "engine",
   list = {
-    id = "simpleTuneEngines", makeRow = makeRow,
+    id = "simpleTuneEngineList", makeRow = makeRow,
     columns = {{"Engine", 2.9}, {"From", 2.5}, {"Power", 1}, {"Torque", 1.1}, {"Weight", 1}, {"Fuel", 1.3}}
   },
   texts = texts,

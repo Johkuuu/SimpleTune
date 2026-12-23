@@ -67,8 +67,8 @@ end
 
 -- Dual-clutch gearboxes open the clutch 5% above the redline and then can't shift up.
 -- Truck engines with a soft rev limiter would go past that and get stuck in first gear.
-local function limitOvershoot(engine, redline)
-  if engine.revLimiterType ~= "soft" then return end
+function M.limitOvershoot(engine, redline)
+  if engine.revLimiterType ~= "soft" or not redline then return end
   local overshoot = tonumber(engine.revLimiterSmoothOvershootRPM)
   if overshoot then engine.revLimiterSmoothOvershootRPM = math.min(overshoot, redline * maxOvershoot) end
 end
@@ -97,7 +97,7 @@ function M.apply(vehicle, before)
   local engine = vehicle.mainEngine
   local steps = {
     {"shift points", function() matchRevs(vehicle, engine, before, after) end},
-    {"rev limiter", function() if after.redline then limitOvershoot(engine, after.redline) end end},
+    {"rev limiter", function() M.limitOvershoot(engine, after.redline) end},
     {"fuel type", function() convertTanks(vehicle) end}
   }
   for _, step in ipairs(steps) do

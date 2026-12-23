@@ -21,7 +21,8 @@
 #   deploy [branch]  bring the mod folder to the newest pushed commit of a branch (default main) and
 #                    reload what changed, if the game is up. Changes made by hand are kept aside first
 #   test [names]     run test files from tools/tests in the game (default: smoke), print what passed
-#                    and failed and put the pictures the tests asked for on one sheet
+#                    and failed and put the pictures the tests asked for on one sheet. "gearbox:us_semi"
+#                    runs only the tests of that file that have the text in their name
 #   logs [pattern]   SimpleTune's log lines since the last call, or those that match a pattern ("\|E\|" = errors)
 #   level [name]     start freeroam on a level (default smallgrid), wait for the car
 #   shot             picture of the game window with the SimpleTune window, print the file path. Works
@@ -148,9 +149,10 @@ function Get-GamePath([string]$path) {
 # Runs test files in the game (see testKit.lua) and takes the pictures they ask for.
 function Invoke-Tests([string[]]$names) {
   $files = foreach ($name in $names) {
-    $file = Join-Path $PSScriptRoot "tests\$name.lua"
+    $fileName, $filter = $name -split ":", 2
+    $file = Join-Path $PSScriptRoot "tests\$fileName.lua"
     if (-not (Test-Path $file)) { throw "No test file $file." }
-    "'" + (Get-GamePath $file) + "'"
+    "{path = '" + (Get-GamePath $file) + "', filter = '" + ($filter -replace "['\\]", "") + "'}"
   }
   $kit = Get-GamePath (Join-Path $PSScriptRoot "testKit.lua")
   Invoke-Lua "assert(loadstring(readFile('$kit'), '@testKit.lua'))().start({$($files -join ', ')})" | Out-Null

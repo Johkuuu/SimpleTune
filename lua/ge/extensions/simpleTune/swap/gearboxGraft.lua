@@ -5,6 +5,7 @@
 local M = {}
 
 local couplingMatch = require("simpleTune/swap/couplingMatch")
+local drivetrainMatch = require("simpleTune/swap/drivetrainMatch")
 local gearboxChain = require("simpleTune/swap/gearboxChain")
 local shiftMatch = require("simpleTune/swap/shiftMatch")
 
@@ -98,6 +99,7 @@ function M.apply(vehicle, donor, stats)
   -- depend on each other.
   local ok, err = pcall(couplingMatch.apply, vehicle, donor, stats, inertia, keepsCoupling)
   if not ok then log("W", logTag, "Could not match the clutch or torque converter to the engine: " .. tostring(err)) end
+  if donor.gearbox.type == "dctGearbox" then drivetrainMatch.limitOvershoot(vehicle.mainEngine, stats.redline) end
   ok, err = pcall(shiftMatch.apply, vehicle, donor, stats, keepsCoupling)
   if not ok then log("W", logTag, "Could not match the shift points to the engine: " .. tostring(err)) end
 end

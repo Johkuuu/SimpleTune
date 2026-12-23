@@ -1,6 +1,7 @@
 -- SimpleTune: makes the car shift the way its new gearbox needs, at revs that suit its own
 -- engine. How it shifts (modes, times) comes from the gearbox, at which revs from the car.
--- The shift points at full throttle are worked out by the game itself when the car starts.
+-- The shift points at full throttle are worked out by the game itself when the car starts,
+-- or are the ones the engine asks for, as truck engines do.
 
 local M = {}
 
@@ -10,12 +11,14 @@ local usualShiftUp, lowestShiftUp, highestShiftUp = 0.42, 0.28, 0.62
 local cvtHighest = 0.93 -- at full throttle a CVT holds the engine here
 local launchStart, launchTarget = 0.31, 0.46
 local smallestFactor, biggestFactor = 0.3, 3
+local shiftDownReserve = 0.9 -- of the revs after a shift up at full throttle: no shift back down above it
 
 -- Everything in the car's vehicleController section that belongs to the gearbox. The rest,
 -- for example the speed limit, stays the car's.
 local gearboxKeys = {
   "lowShiftDownRPM", "lowShiftUpRPM", "highShiftDownRPM", "highShiftUpRPM", "calculateOptimalLoadShiftPoints", "shiftDownRPMOffsetCoef",
   "automaticModes", "defaultAutomaticMode", "defaultAutomaticForwardMode", "defaultForwardMode", "hShifterModePositions", "shiftLogicName",
+  "wheelSlipUpThreshold", "wheelSlipDownThreshold", "shiftPreventionSlipEnabled", "shiftPreventionJumpEnabled",
   "transmissionGearChangeDelay", "transmissionShiftDelay", "neutralSelectionDelay",
   "minGearChangeTime", "maxGearChangeTime", "sportGearChangeTime", "throttleCoefWhileShifting", "ignitionCutTime",
   "gearboxDecisionSmoothingUp", "gearboxDecisionSmoothingDown", "useSmartAggressionCalculation",
@@ -64,6 +67,32 @@ local function replace(controller, donor, keys)
   for _, key in ipairs(keys) do controller[key] = deepcopy(donor[key]) end
 end
 
+-- The forward ratios, the lowest gear first.
+local function getForwardRatios(gearbox)
+  local ratios = {}
+  for _, ratio in ipairs(gearbox.gearRatios or {}) do
+    if ratio > 0 then table.insert(ratios, ratio) end
+  end
+  return ratios
+end
+
+-- What the engine asks for at full throttle: {up, down}, nil if that is left to the game.
+local function getOwnHighShift(controller)
+  local up = not controller.calculateOptimalLoadShiftPoints and getAverage(controller.highShiftUpRPM)
+  return up and {up = up, down = getAverage(controller.highShiftDownRPM)} or nil
+end
+
+local function matchFullThrottle(controller, ownHighShift, ratios, minRPM)
+  controller.calculateOptimalLoadShiftPoints = ownHighShift == nil
+  controller.highShiftUpRPM, controller.highShiftDownRPM = nil, nil
+  if not ownHighShift then return end
+  local biggestStep = 1
+  for gear = 2, #ratios do biggestStep = math.min(biggestStep, ratios[gear] / ratios[gear - 1]) end
+  local highest = ownHighShift.up * biggestStep * shiftDownReserve
+  controller.highShiftUpRPM = ownHighShift.up
+  controller.highShiftDownRPM = math.max(math.min(ownHighShift.down or highest, highest), minRPM)
+end
+
 local function matchGears(controller, ownShiftUp, redline, minRPM)
   local wanted = clamp(ownShiftUp or usualShiftUp * redline, lowestShiftUp * redline, highestShiftUp * redline)
   local average = getAverage(controller.lowShiftUpRPM)
@@ -72,8 +101,6 @@ local function matchGears(controller, ownShiftUp, redline, minRPM)
   if not getAverage(controller.lowShiftDownRPM) then controller.lowShiftDownRPM = wanted * 0.5 end
   scale(controller, "lowShiftUpRPM", factor, minRPM)
   scale(controller, "lowShiftDownRPM", factor, minRPM)
-  controller.highShiftUpRPM, controller.highShiftDownRPM = nil, nil
-  controller.calculateOptimalLoadShiftPoints = true
   return factor
 end
 
@@ -111,25 +138,17 @@ local function fillLaunch(controller, redline, minRPM)
   controller.clutchLaunchTargetRPM = controller.clutchLaunchTargetRPM or math.max(launchTarget * redline, minRPM)
 end
 
-local function getForwardGears(gearbox)
-  local count = 0
-  for _, ratio in pairs(gearbox.gearRatios or {}) do
-    if ratio > 0 then count = count + 1 end
-  end
-  return count > 0 and count or nil
-end
-
 -- donor: see gearboxDonor.lua. stats: see engineStats.lua.
 function M.apply(vehicle, donor, stats, keepsCoupling)
   vehicle.vehicleController = vehicle.vehicleController or {}
   local controller, donorController = vehicle.vehicleController, donor.sections.vehicleController
-  local ownShiftUp = getAverage(controller.lowShiftUpRPM)
+  local ownShiftUp, ownHighShift = getAverage(controller.lowShiftUpRPM), getOwnHighShift(controller)
   replace(controller, donorController, gearboxKeys)
   if not keepsCoupling then replace(controller, donorController, lockupKeys) end
 
-  local gears = getForwardGears(vehicle.gearbox)
+  local ratios = getForwardRatios(vehicle.gearbox)
   local minGear = tonumber(controller.torqueConverterLockupMinGear)
-  if gears and minGear then controller.torqueConverterLockupMinGear = math.min(minGear, gears) end
+  if #ratios > 0 and minGear then controller.torqueConverterLockupMinGear = math.min(minGear, #ratios) end
 
   local redline = stats.redline
   if not redline or redline <= 0 then return end
@@ -139,6 +158,7 @@ function M.apply(vehicle, donor, stats, keepsCoupling)
     factor = matchStepless(controller, redline, minRPM)
   else
     factor = matchGears(controller, ownShiftUp, redline, minRPM)
+    matchFullThrottle(controller, ownHighShift, ratios, minRPM)
   end
   if not keepsCoupling then
     scale(controller, "torqueConverterLockupRPM", factor, minRPM)

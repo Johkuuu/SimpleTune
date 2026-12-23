@@ -32,7 +32,7 @@ return {
     now, untuned = getCurves(t)
     t.near("150 % against no tune", now.peakPower, untuned.peakPower * 1.5, 0.01)
     t.frames(2)
-    t.click("Keep this curve")
+    t.click("Keep curve")
     t.near("the kept curve", simpleTune_dyno.getKept().peakPower, now.peakPower, 0.001)
     t.tune({power = 2})
     t.click("##simpleTuneDynoChart", 0.6)

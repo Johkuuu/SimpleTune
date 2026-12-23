@@ -17,7 +17,7 @@ M.group = "engine" -- the menu category, see tabGroups.lua
 M.order = 32
 
 local lowestChart, highestChart = 200, 460 -- at the normal UI scale
-local keepLabel = "Keep this curve"
+local keepLabel = "Keep curve"
 
 -- What a curve can be compared with. get(state) returns the curve, or nil if there is none.
 local choices = {
@@ -47,13 +47,13 @@ end
 local function drawChoices(state, choice)
   if choice then
     im.AlignTextToFramePadding()
-    im.TextUnformatted("Compare with")
+    im.TextUnformatted("Before:")
     im.SameLine()
     chosenId = widgets.choice(available, choice.id) or chosenId
     widgets.info(texts.compare)
     im.SameLine()
   end
-  local buttonWidth = im.CalcTextSize(keepLabel).x + 50 * theme.scale() -- with its info icon
+  local buttonWidth = im.CalcTextSize(keepLabel).x + 42 * theme.scale() -- with its info icon
   if choice and im.GetContentRegionAvailWidth() < buttonWidth then im.NewLine() end
   if widgets.button(keepLabel, true) then
     simpleTune_dyno.keep(state)
@@ -84,9 +84,9 @@ local function getPeaks(now, before)
   local revision = simpleTune_units.revision()
   if peaks.now ~= now or peaks.before ~= before or peaks.revision ~= revision then
     peaks = {now = now, before = before, revision = revision,
-      {"", "Now (bright)", before and "Before (faint)", before and "Change"},
-      makeRow("Peak power", "power", now, before, "peakPower"),
-      makeRow("Peak torque", "torque", now, before, "peakTorque")}
+      {"Peak", "Now (bright)", before and "Before (faint)", before and "Change"},
+      makeRow("Power", "power", now, before, "peakPower"),
+      makeRow("Torque", "torque", now, before, "peakTorque")}
     if before and before.name ~= now.name then table.insert(peaks, {"Engine", now.name, before.name, ""}) end
   end
   return peaks

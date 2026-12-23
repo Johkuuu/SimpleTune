@@ -294,13 +294,13 @@ M.dyno = {
       {"White:", "Torque, on the right axis."},
       {"Faint:", "The same two for what you compare with."}},
     note = "Calculated from the game's own engine data with full boost, not measured on a run. On the road a turbo needs time to build its boost. Nitrous is not included. Several electric motors are added up at the same motor speed."},
-  compare = {title = "Compare with",
-    text = "Chooses the faint curves.",
+  compare = {title = "Before",
+    text = "Chooses the faint curves, the ones to compare with.",
     points = {
       {"As it came:", "The car's engine before SimpleTune changed any part. Missing if the car was already changed when you got it."},
       {"Without tune:", "The parts fitted now, with every slider at stock. Shows what the sliders do."},
       {"Kept curve:", "The one you kept with the button."}}},
-  keep = {title = "Keep this curve",
+  keep = {title = "Keep curve",
     text = "Remembers the bright curves as they are now, to compare the next change with. They stay when you change parts or get another car.",
     note = "One curve is kept at a time, until you close the game."}
 }

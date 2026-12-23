@@ -2,7 +2,7 @@
 
 local readCar = [[
   local e, v = powertrain.getDevice("mainEngine"), electrics.values
-  return {rpm = e.outputAV1 * 9.5493, gear = v.gearIndex, speed = v.wheelspeed, boost = v.turboBoost or 0, isLimited = e.isTempRevLimiterActive,
+  return {rpm = e.outputAV1 * 9.5493, gear = v.gearIndex, speed = v.wheelspeed, moving = obj:getVelocity():length(), boost = v.turboBoost or 0, isLimited = e.isTempRevLimiterActive,
     brakeOverride = v.brakeOverride, state = require("simpleTune/launchControl").getState(), clutch = v.clutchRatio, throttle = v.throttle}]]
 
 local function read(t) return t.car(readCar) end
@@ -25,37 +25,39 @@ end
 
 -- Lowest and highest revs and the highest boost and speed over some seconds.
 local function watch(t, seconds)
-  local clock, seen = hptimer(), {low = math.huge, high = 0, boost = 0, speed = 0, sum = 0, count = 0}
+  local clock, seen = hptimer(), {low = math.huge, high = 0, boost = 0, moving = 0, sum = 0, count = 0}
   while clock:stop() / 1000 < seconds do
     local car = read(t)
     seen.low, seen.high = math.min(seen.low, car.rpm), math.max(seen.high, car.rpm)
-    seen.boost, seen.speed = math.max(seen.boost, car.boost), math.max(seen.speed, car.speed)
+    seen.boost, seen.moving = math.max(seen.boost, car.boost), math.max(seen.moving, car.moving)
     seen.sum, seen.count = seen.sum + car.rpm, seen.count + 1
   end
   seen.mean = seen.sum / seen.count
   return seen
 end
 
--- Holds the car in one of these ways and lets it go.
+-- Holds the car in one of these ways and lets it go. The game lets the handbrake of a car that
+-- has just spawned go with the first throttle, so that comes before.
 local ways = {
   {"throttle, then brake", first = {throttle = 1}, wait = 0.15, held = {throttle = 1, brake = 1}},
-  {"brake, then throttle", first = {brake = 1}, wait = 1, held = {throttle = 1, brake = 1}},
-  {"handbrake", first = {parkingbrake = 1}, wait = 0.5, held = {throttle = 1, parkingbrake = 1}}
+  {"brake, then throttle", first = {brake = 1}, wait = 0.3, held = {throttle = 1, brake = 1}},
+  {"handbrake", before = {throttle = 0.6}, first = {parkingbrake = 1}, wait = 1, held = {throttle = 1, parkingbrake = 1}}
 }
 
 -- reach: the share of the launch revs that must be reached; below 1 for a torque converter.
 local function checkLaunch(t, name, way, revs, reach)
   local what = name .. ", " .. way[1]
   restart(t)
+  if way.before then press(t, way.before) t.sleep(0.2) end
   press(t, way.first)
   t.sleep(way.wait)
   press(t, way.held)
   t.sleep(2)
   local held, car = watch(t, 1.5), read(t)
-  t.note(string.format("%s: %.0f to %.0f RPM, boost %.1f psi, speed %.2f m/s, gear %s", what, held.low, held.high, held.boost, held.speed, tostring(car.gear)))
+  t.note(string.format("%s: %.0f to %.0f RPM, boost %.1f psi, speed %.2f m/s, gear %s", what, held.low, held.high, held.boost, held.moving, tostring(car.gear)))
   t.equal(what .. ": state", car.state, "holding")
   t.check(what .. ": a forward gear", car.gear >= 1, car.gear)
-  t.check(what .. ": the car stands", held.speed < 1, held.speed)
+  t.check(what .. ": the car stands", held.moving < 1, held.moving)
   t.check(what .. ": not above the launch revs", held.high < revs * 1.12, held.high)
   t.check(what .. ": reaches the launch revs", held.mean > revs * reach, held.mean)
   press(t, {throttle = 1})
@@ -148,9 +150,9 @@ return {
     t.sleep(2)
     t.check("and starts the car", read(t).speed > 4, read(t).speed)
 
-    t.car('local e = powertrain.getDevice("mainEngine") e.hasRevLimiter = false e.applyRevLimiter = function(_, _, throttle) return throttle end')
+    t.car('local e = powertrain.getDevice("mainEngine") e.hasRevLimiter = false rawset(_G, "launchTestLimiter", e.applyRevLimiter)')
     checkLaunch(t, "without a limiter", ways[1], 4000, 0.85)
-    t.check("the engine's own function is back", t.car('local e = powertrain.getDevice("mainEngine") return e.applyRevLimiter(e, 1e6, 0.7)') == 0.7)
+    t.check("the engine's own function is back", t.car('return powertrain.getDevice("mainEngine").applyRevLimiter == rawget(_G, "launchTestLimiter")'))
 
     t.tune({launch = false})
     restart(t)
@@ -177,7 +179,7 @@ return {
       restart(t)
       press(t, {throttle = 1})
       local clock, boost, text = hptimer(), {}, {}
-      while clock:stop() / 1000 < 16 do
+      while clock:stop() / 1000 < 24 do
         local car = read(t)
         if car.gear > 0 and car.clutch >= 1 then boost[car.gear] = math.max(boost[car.gear] or 0, car.boost) end
       end

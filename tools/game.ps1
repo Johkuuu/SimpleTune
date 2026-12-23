@@ -6,8 +6,9 @@
 #
 # Usage, from PowerShell:  & tools\game.ps1 <command> [argument]
 # (Called with "powershell -File", quotes inside an argument get lost: use the form above.)
-#   start [WxH]      start the game with the MCP server on, muted, in a window on the second
-#                    monitor (default 1600x900), wait until it answers
+#   start [WxH]      start the game with the MCP server on, minimized, wait until it answers. The size
+#                    (default 1600x900) is that of its window on the second monitor. The sound is on,
+#                    but a minimized game is not heard
 #   stop             switch the MCP server off again, close the game and put the player's own
 #                    display, graphics and volume settings back (also after a game that has crashed)
 #   off              switch the MCP server off, leave the game running
@@ -25,15 +26,16 @@
 #                    runs only the tests of that file that have the text in their name
 #   logs [pattern]   SimpleTune's log lines since the last call, or those that match a pattern ("\|E\|" = errors)
 #   level [name]     start freeroam on a level (default smallgrid), wait for the car
-#   shot             picture of the game window with the SimpleTune window, print the file path. Works
-#                    while other windows cover the game, and never brings it to the front
-#   window [WxH]     show the game in a window of this size (default 1600x900)
+#   shot             picture of the game window with the SimpleTune window, print the file path. The
+#                    minimized game is shown for a moment, muted and behind the other windows
+#   window [WxH]     put the game in a window of this size (default 1600x900)
 #   borderless, fullscreen   the other two window forms, also on the second monitor. Windows gives
-#                    real exclusive fullscreen only to the program in use, so it fills the screen without it
+#                    real exclusive fullscreen only to the program in use, so it fills the screen without it.
+#                    After each of the three the game is minimized again
 #   quality <name>   Lowest, Low, Normal, High, Ultra, or "own" for the player's own settings
 #   views            every window form, several window sizes and quality presets in turn, a "shot" of each
 #                    and all of them on one sheet
-#   gameshot         the game's own screenshot (no ImGui windows, works while the game is covered)
+#   gameshot         the game's own screenshot (no ImGui windows, works while the game is minimized)
 #   snow <on|off>    the mod Snow Anywhere, if the player has it. "start" switches it off, "stop" puts the
 #                    player's own setting back. Test with snow once per feature, to see that both mods get along
 #   tab <id>         open the SimpleTune window on the page with this tab id ("close" closes it)
@@ -240,16 +242,21 @@ switch ($Command) {
       }
       $width, $height = Read-Size $Argument
       Set-TestDisplay $width $height
-      Start-Process $gameExe -ArgumentList "-enablemcp" -WorkingDirectory (Split-Path (Split-Path $gameExe))
+      # Start-Process can't start a program minimized without giving it the focus.
+      $shell = New-Object -ComObject WScript.Shell
+      $shell.CurrentDirectory = Split-Path (Split-Path $gameExe)
+      $shell.Run("`"$gameExe`" -enablemcp", 7) | Out-Null # 7 = minimized without focus
       $deadline = (Get-Date).AddSeconds(120)
       while (-not (Test-Server)) {
         if ((Get-Date) -gt $deadline) { throw "The game did not answer on $url within 120 seconds." }
         # The game makes its window before it reads the settings, so it is watched from the start.
         $window = Get-GameWindow
-        if ($window -ne [IntPtr]::Zero -and -not (Test-OnTestScreen $window)) { Move-ToTestScreen $window }
-        Start-Sleep -Milliseconds 250
+        if ($window -ne [IntPtr]::Zero -and -not [SimpleTuneDev.Window]::IsIconic($window)) { Set-Minimized $window }
+        Start-Sleep -Milliseconds 100
       }
       Set-GameDisplay "Window" $width $height
+      Set-Minimized (Get-GameWindow)
+      Set-GameSound $true
       # Nobody plays the test game, so it need not slow down while another window is in use.
       Invoke-Lua "settings.setState({fpsLimitBackgroundEnabled = false})" | Out-Null
     }
@@ -304,6 +311,7 @@ return jsonEncode({
   "quality" { Set-Quality $Argument; Get-DisplayText }
   "views" {
     $shots = @()
+    $wasMinimized = Show-Game
     try {
       foreach ($size in "1280x720", "800x600", "1024x768", "900x960", "1900x700") {
         $width, $height = Read-Size $size
@@ -322,6 +330,7 @@ return jsonEncode({
     } finally {
       Set-GameDisplay "Window" 1600 900
       Set-Quality "own"
+      Hide-Game $wasMinimized
     }
     $shots | ForEach-Object { Write-Host "$($_.Label): $($_.Path)" }
     Write-Host "All on one sheet: $(Save-Sheet $shots)"

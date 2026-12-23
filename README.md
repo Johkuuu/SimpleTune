@@ -44,7 +44,7 @@ Aero. Drivetrain, Live Data, Presets and Settings are one page each.
 |---|---|
 | Engine Swap | Put any combustion engine of the game (155 on 0.41) or of your other mods into any car with a combustion engine. Engines from mods are marked "(mod)" and can be hidden with one switch. The vehicle files are scanned once and cached; after a change to your mods only the changed ones are read again. |
 | Parts & Boost | Fit the engine parts the game offers for that engine (turbo, supercharger, intake, ECU, internals, exhaust, radiator, oil pan, nitrous). Adds a Straight Pipe exhaust option, a Custom Turbo Manifold that takes any turbo of the game or of your mods and a Belt Supercharger Kit that takes any supercharger. Both kits fit any combustion engine and can be used together (compound charging). |
-| Drivetrain | Fit the car's own gearboxes, differentials and final drives. A gearing slider, and on cars with two motors a front/rear power split. On electric cars also the motors. A differential that gets no drive (for example the front one behind a rear-wheel-drive transfer case) is removed and hidden, and fitted again to match the other one when it gets drive back. |
+| Drivetrain | Fit the car's own gearboxes, differentials and final drives. A gearing slider for all gears at once, a ratio slider for every forward gear with the speed that gear reaches, and on cars with two motors a front/rear power split. On electric cars also the motors. A differential that gets no drive (for example the front one behind a rear-wheel-drive transfer case) is removed and hidden, and fitted again to match the other one when it gets drive back. |
 | Tires & Grip | Tire type, wheels and tires, plus grip and pressure sliders. |
 | Suspension & Brakes | Stiffness, damping, sway bar and ride height per axle, brake force, brake balance, handbrake, presets (Comfort, Sport, Track, Drift, Off-road), and the car's own suspension and brake parts. |
 | Steering | The game's own wheel alignment settings (toe, camber, caster and so on) within the game's limits, and the car's own steering parts. |
@@ -144,6 +144,10 @@ AI model chose, and they are stated here so nobody mistakes them for data.
 - **Engine swaps.** The engine's data is replaced in memory when the car is built.
   The engine's weight and looks do not change: the car keeps its original engine
   model and mass. Cooling and gearing are adapted with simple rules.
+- **Gear ratios.** The gearbox of the car really gets the new ratios, also a gearbox you
+  could not change like this in real life, and while driving. Where a step between two
+  gears gets bigger, an automatic gearbox shifts up later, so that it does not shift
+  back down at once. Reverse stays stock.
 - **Suspension sliders.** They scale the car's springs, dampers and sway bars. The
   height in centimetres is approximate.
 - **Body weight and balance.** Only part of the car's weight can be removed or moved

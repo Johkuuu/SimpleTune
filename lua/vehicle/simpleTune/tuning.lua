@@ -112,7 +112,7 @@ local function applyAll()
   if usable.boost then step("boost", boost.apply, settings.turboPSI, settings.superchargerPSI, engine.maxRPM) end
   step("torque curve", torqueCurve.apply, settings.power or 1, engine.maxRPM, isStraight and exhaustFlow.getChange or nil)
   if usable.clutches then step("clutches", function() clutches.apply(torqueCurve.getTorqueRatio()) end) end
-  step("gearing", gearing.apply, settings.gearing)
+  step("gearing", gearing.apply, settings)
   step("power split", powerSplit.apply, settings.rearPower)
   if usable.shiftPoints then step("shift points", shiftPoints.apply, engine, engine.maxRPM) end
   step("torque display", function() engine:sendTorqueData(engine.torqueData) end) -- refreshes the game's torque curve app
@@ -130,6 +130,7 @@ local function limited(newSettings)
     clean[name] = value and value == value and math.min(math.max(value, range[1]), range[2]) or nil
   end
   -- Boost has its own range per turbo and supercharger (see boost.lua); here it only has to be a number.
+  -- The same goes for the ratios of single gears (see gearing.lua).
   for _, name in ipairs({"turboPSI", "superchargerPSI"}) do
     local value = tonumber(clean[name])
     clean[name] = value and value == value and value or nil

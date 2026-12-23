@@ -1,0 +1,295 @@
+-- SimpleTune: runs test files inside the running game (GE Lua). Developer tool, never packed.
+-- Responsibility: give a test simple commands (spawn a car, tune it, ask the car something,
+-- click a widget, take a picture), wait exactly as long as each of them needs, and collect
+-- the results for game.ps1, which starts this file ("test") and reads simpleTuneTest.
+--
+-- A test file returns a list of {name = "...", run = function(t) ... end}. A test fails when
+-- a check fails, something takes too long, or SimpleTune logs an error or a warning.
+
+local M = {results = {}, done = false}
+rawset(_G, "simpleTuneTest", M) -- the car's answers and game.ps1 come in through this
+
+local im = ui_imgui
+local t = {} -- what a test gets
+local job -- the running job, see core_jobsystem
+local current -- the result of the running test
+local replies, lastReply = {}, 0
+local originals = {} -- ImGui functions replaced while testing
+local items = {} -- widget label -> {left, top, right, bottom, frame}
+local mouse -- {x, y} while the test holds the mouse, otherwise nil
+local clipboard = "" -- the player's own clipboard is left alone
+local widgetFunctions = {"Button", "InvisibleButton", "Selectable1", "InputText", "SliderFloat", "BeginCombo", "Checkbox"}
+local harmlessLog = "quite slow"
+
+local function state() return simpleTune_bridge.getState() end
+
+-- Waiting -----------------------------------------------------------------------------
+
+function t.frames(count)
+  for _ = 1, count or 1 do job.sleep(0) end
+end
+
+t.sleep = function(seconds) job.sleep(seconds) end
+
+-- Waits until isTrue() returns something true, and returns that.
+function t.wait(what, isTrue, seconds)
+  local clock = hptimer()
+  while true do
+    local value = isTrue()
+    if value then return value end
+    if clock:stop() / 1000 > (seconds or 20) then error("took too long: " .. what, 0) end
+    t.frames()
+  end
+end
+
+-- Checks ------------------------------------------------------------------------------
+
+local function fail(text)
+  table.insert(current.failed, text)
+end
+
+function t.check(what, isTrue, detail)
+  current.checks = current.checks + 1
+  if not isTrue then fail(what .. (detail ~= nil and " (" .. tostring(detail) .. ")" or "")) end
+  return isTrue
+end
+
+function t.equal(what, value, expected)
+  return t.check(what, value == expected, "got " .. tostring(value) .. ", expected " .. tostring(expected))
+end
+
+-- tolerance: a share of the expected value, 0.01 = 1 %.
+function t.near(what, value, expected, tolerance)
+  local isNear = type(value) == "number" and type(expected) == "number"
+    and math.abs(value - expected) <= math.abs(expected) * (tolerance or 0.01) + 1e-9
+  return t.check(what, isNear, "got " .. tostring(value) .. ", expected about " .. tostring(expected))
+end
+
+function t.note(text) table.insert(current.notes, tostring(text)) end
+
+-- For a test that makes the mod log something on purpose: a Lua pattern of lines to accept.
+function t.expectLog(pattern) table.insert(M.expected, pattern) end
+
+-- The car -----------------------------------------------------------------------------
+
+t.state = state
+
+-- Runs action, which makes the game rebuild or replace the car, and waits until the new car
+-- has reported its engine and its output. Returns its info (see simpleTune/bridge.lua).
+function t.rebuild(what, action)
+  local old = state().info
+  action()
+  t.wait(what .. ": the car's report", function() return state().info and state().info ~= old end, 60)
+  local info = state().info
+  -- A spawn can attach twice, so the car counts as ready once the same report has stood for a moment.
+  local clock = hptimer()
+  while clock:stop() / 1000 < 0.4 do
+    t.frames()
+    if state().info ~= info then info, clock = state().info, hptimer() end
+  end
+  t.wait(what .. ": the car's report", function() return state().info end)
+  if state().info.stock then t.wait(what .. ": the engine's output", function() return state().result end) end
+  return state().info
+end
+
+-- config: the name of a .pc file of the model, without the ending.
+function t.spawn(model, config)
+  return t.rebuild(model .. " " .. config, function()
+    core_vehicles.replaceVehicle(model, {config = "vehicles/" .. model .. "/" .. config .. ".pc"})
+  end)
+end
+
+-- Changes slider settings of the Quick Tune page and waits for the new output, which it returns.
+function t.tune(settings)
+  local old = state().result
+  if settings then simpleTune_tuner.change(settings) else simpleTune_tuner.resetEngine() end
+  t.wait("the output after a tune", function() return state().result and state().result ~= old end, 10)
+  return state().result
+end
+
+-- Runs code in the car's Lua and returns its value (a number, text or plain table).
+function t.car(code)
+  lastReply = lastReply + 1
+  local id = lastReply
+  getPlayerVehicle(0):queueLuaCommand(string.format([[
+    local run, ok, value = loadstring(%q)
+    if run then ok, value = pcall(run) else ok, value = false, "the code can't be read" end
+    if not ok then value = tostring(value) end
+    obj:queueGameEngineLua(string.format("simpleTuneTest.reply(%d, %%s, %%s)", tostring(ok), serialize({value})))]], code, id))
+  local reply = t.wait("the car's answer", function() return replies[id] end, 10)
+  replies[id] = nil
+  if not reply.ok then error("in the car: " .. tostring(reply.value), 0) end
+  return reply.value
+end
+
+function M.reply(id, ok, values) replies[id] = {ok = ok, value = values[1]} end
+
+-- The window --------------------------------------------------------------------------
+
+-- Opens the window on a page. It is drawn at least twice before this returns.
+function t.tab(id)
+  simpleTune_ui_mainWindow.onDeserialized({open = true, tab = id})
+  t.frames(3)
+  t.equal("the page on show", simpleTune_ui_mainWindow.onSerialize().tab, id)
+end
+
+function t.closeWindow()
+  if simpleTune_ui_mainWindow.onSerialize().open then simpleTune_ui_mainWindow.onSimpleTuneToggle() end
+end
+
+-- Asks game.ps1 for a picture of the game's window.
+function t.shot(name)
+  t.frames(2)
+  M.shot = name
+  t.wait("the picture " .. name, function() return not M.shot end, 20)
+end
+
+local frame = 0
+
+local function replace(name, new)
+  originals[name] = originals[name] or im[name]
+  im[name] = new(originals[name])
+end
+
+local function watchWidgets()
+  for _, name in ipairs(widgetFunctions) do
+    if im[name] then
+      replace(name, function(original)
+        return function(label, ...)
+          local a, b, c = original(label, ...)
+          if type(label) == "string" then
+            local from, to = im.GetItemRectMin(), im.GetItemRectMax()
+            items[label] = {from.x, from.y, to.x, to.y, frame}
+          end
+          return a, b, c
+        end
+      end)
+    end
+  end
+  replace("SetClipboardText", function() return function(text) clipboard = text end end)
+  replace("GetClipboardText", function() return function() return clipboard end end)
+end
+
+-- Where a widget is, by its label, or by the part of the label before "##".
+function t.find(label)
+  return t.wait("the widget " .. label, function()
+    for name, item in pairs(items) do
+      if item[5] >= frame - 1 and (name == label or name:match("^(.-)##") == label) then return item end
+    end
+  end, 3)
+end
+
+local function moveTo(item, share)
+  mouse = mouse or {}
+  mouse.x, mouse.y = item[1] + (item[3] - item[1]) * share, (item[2] + item[4]) / 2
+  t.frames(2)
+end
+
+local function press(isDown)
+  im.ImGuiIO_AddMouseButtonEvent(im.GetIO(), 0, isDown)
+  t.frames(2)
+end
+
+-- A real click, as ImGui sees it. The game needs no focus. share: 0 is the left end, 1 the right end.
+function t.click(label, share)
+  moveTo(t.find(label), share or 0.5)
+  press(true)
+  press(false)
+end
+
+-- Presses at one place of a widget and lets go at another, for sliders.
+function t.drag(label, from, to)
+  local item = t.find(label)
+  moveTo(item, from)
+  press(true)
+  for step = 1, 5 do moveTo(item, from + (to - from) * step / 5) end
+  press(false)
+end
+
+-- Takes the mouse off every widget.
+function t.releaseMouse()
+  mouse = nil
+  im.ImGuiIO_AddMousePosEvent(im.GetIO(), -1e30, -1e30)
+  t.frames(2)
+end
+
+-- Runs while a test runs, on every frame before the window is drawn or after it.
+local function holdMouse()
+  while not M.done do
+    frame = frame + 1
+    if mouse then im.ImGuiIO_AddMousePosEvent(im.GetIO(), mouse.x, mouse.y) end
+    coroutine.yield()
+  end
+end
+
+-- The state for game.ps1, as JSON. An empty list is left out: JSON can't tell it from an empty object.
+function M.report()
+  local results = {}
+  for i, result in ipairs(M.results) do
+    results[i] = {name = result.name, checks = result.checks, seconds = result.seconds,
+      failed = result.failed[1] and result.failed, notes = result.notes[1] and result.notes}
+  end
+  return jsonEncode({done = M.done, shot = M.shot, running = M.running, results = results[1] and results,
+    log = M.log and M.log[1] and M.log})
+end
+
+-- Running -----------------------------------------------------------------------------
+
+local function readLog(position)
+  local ok, text, size = pcall(require("mcp/shared").readLogFrom, position)
+  if ok then return text or "", size end
+  return "", position
+end
+
+local function isExpected(line)
+  if line:find(harmlessLog, 1, true) then return true end
+  for _, pattern in ipairs(M.expected) do
+    if line:find(pattern) then return true end
+  end
+  return false
+end
+
+-- Errors and warnings of the mod since the run began. The game writes its log with a delay.
+local function findLogTrouble(position)
+  job.sleep(1.5)
+  local lines = {}
+  for line in readLog(position):gmatch("[^\r\n]+") do
+    if (line:find("|E|", 1, true) or line:find("|W|", 1, true)) and line:lower():find("simpletune", 1, true) and not isExpected(line) then
+      table.insert(lines, line:sub(1, 300))
+    end
+  end
+  return lines
+end
+
+local function runTest(test)
+  current = {name = test.name, checks = 0, failed = {}, notes = {}}
+  M.running = test.name
+  local clock = hptimer()
+  local ok, err = xpcall(function() test.run(t) end, function(message) return tostring(message) end)
+  if not ok then fail(tostring(err)) end
+  pcall(t.releaseMouse)
+  current.seconds = clock:stop() / 1000
+  table.insert(M.results, current)
+end
+
+-- files: paths of test files inside the user folder.
+function M.start(files)
+  M.expected = {}
+  extensions.core_jobsystem.create(holdMouse, 1)
+  extensions.core_jobsystem.create(function(newJob)
+    job = newJob
+    local _, logStart = readLog(nil)
+    watchWidgets()
+    for _, path in ipairs(files) do
+      local chunk, err = loadstring(readFile(path) or "error('no such file')", "@" .. path)
+      local ok, tests = pcall(chunk or function() error(err, 0) end)
+      if not ok then tests = {{name = path, run = function() error(tests, 0) end}} end
+      for _, test in ipairs(tests) do runTest(test) end
+    end
+    for name, original in pairs(originals) do im[name] = original end
+    M.log = findLogTrouble(logStart)
+    M.done = true
+  end, 1)
+end
+
+return M

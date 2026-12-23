@@ -6,9 +6,9 @@
 #
 # Usage, from PowerShell:  & tools\game.ps1 <command> [argument]
 # (Called with "powershell -File", quotes inside an argument get lost: use the form above.)
-#   start [WxH]      start the game with the MCP server on, minimized, wait until it answers. The size
-#                    (default 1600x900) is that of its window on the second monitor. The sound is on,
-#                    but a minimized game is not heard
+#   start [WxH]      start the game with the MCP server on, wait until it answers and minimize it. While
+#                    it starts, its window (default 1600x900) is on the second monitor for some seconds,
+#                    muted. After that the sound is on, but a minimized game is not heard
 #   stop             switch the MCP server off again, close the game and put the player's own
 #                    display, graphics and volume settings back (also after a game that has crashed)
 #   off              switch the MCP server off, leave the game running
@@ -243,6 +243,7 @@ switch ($Command) {
       $width, $height = Read-Size $Argument
       Set-TestDisplay $width $height
       # Start-Process can't start a program minimized without giving it the focus.
+      $inUse = [SimpleTuneDev.Window]::GetForegroundWindow()
       $shell = New-Object -ComObject WScript.Shell
       $shell.CurrentDirectory = Split-Path (Split-Path $gameExe)
       $shell.Run("`"$gameExe`" -enablemcp", 7) | Out-Null # 7 = minimized without focus
@@ -251,7 +252,11 @@ switch ($Command) {
         if ((Get-Date) -gt $deadline) { throw "The game did not answer on $url within 120 seconds." }
         # The game makes its window before it reads the settings, so it is watched from the start.
         $window = Get-GameWindow
-        if ($window -ne [IntPtr]::Zero -and -not [SimpleTuneDev.Window]::IsIconic($window)) { Set-Minimized $window }
+        if ($window -ne [IntPtr]::Zero -and -not [SimpleTuneDev.Window]::IsIconic($window)) {
+          # The game shows itself and may take the focus. It is too busy to be minimized yet.
+          if ([SimpleTuneDev.Window]::GetForegroundWindow() -eq $window) { [SimpleTuneDev.Window]::SetForegroundWindow($inUse) | Out-Null }
+          if (-not (Test-OnTestScreen $window)) { Move-ToTestScreen $window }
+        }
         Start-Sleep -Milliseconds 100
       }
       Set-GameDisplay "Window" $width $height
@@ -344,6 +349,8 @@ return jsonEncode({
     $name = if ($Argument) { $Argument } else { "smallgrid" }
     if ((Invoke-Lua "return tostring(freeroam_freeroam.startFreeroamByName('$name'))") -ne "true") { throw "No level named $name." }
     Start-Sleep -Seconds 3
+    # Loading begins when the UI shows its loading screen, which it never does in a minimized game.
+    if ([SimpleTuneDev.Window]::IsIconic((Get-GameWindow))) { Invoke-Lua "core_gamestate.loadingScreenActive()" | Out-Null }
     $inLevel = "getCurrentLevelIdentifier() == '$name' and not core_gamestate.loading() and simpleTune_bridge.getState().info ~= nil"
     if (-not (Wait-Lua $inLevel 180)) { throw "Level $name did not load within 180 seconds." }
     Invoke-Tool "set_ui_state" @{ route = "play" } | Out-Null # leaves the main menu, which would hide the SimpleTune window

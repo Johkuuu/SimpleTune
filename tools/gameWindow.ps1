@@ -16,6 +16,8 @@ if (-not ("SimpleTuneDev.Window" -as [type])) {
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
 [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr window, int command);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
 public struct RECT { public int Left, Top, Right, Bottom; }
 public struct POINT { public int X, Y; }
 "@
@@ -52,8 +54,9 @@ function Set-GameSound([bool]$isOn) {
 }
 
 function Set-Minimized([IntPtr]$window) {
-  $minimizeWithoutFocus = 7
-  [SimpleTuneDev.Window]::ShowWindowAsync($window, $minimizeWithoutFocus) | Out-Null
+  # 6 hands the focus to the window used before the game, 7 leaves the focus where it is.
+  $command = if ([SimpleTuneDev.Window]::GetForegroundWindow() -eq $window) { 6 } else { 7 }
+  [SimpleTuneDev.Window]::ShowWindowAsync($window, $command) | Out-Null
   for ($try = 0; $try -lt 40 -and -not [SimpleTuneDev.Window]::IsIconic($window); $try++) { Start-Sleep -Milliseconds 50 }
 }
 
@@ -121,8 +124,8 @@ function Set-DisplayLines([string[]]$displayLines) {
   Write-Text $settingsFile $text
 }
 
-# Before the game starts: remembers the player's settings and makes the game open muted and minimized,
-# with its window's place on the second monitor. Settings left over from a test that was cut short are kept, not overwritten.
+# Before the game starts: remembers the player's settings and makes the game open muted, with its
+# window on the second monitor. Settings left over from a test that was cut short are kept, not overwritten.
 function Set-TestDisplay([int]$width, [int]$height) {
   $screen = Get-TestScreen
   if (-not (Test-Path $savedFolder)) {
@@ -143,7 +146,7 @@ function Set-TestDisplay([int]$width, [int]$height) {
   $driver = $screen.DeviceName.Replace("\", "/")
   $left = $screen.WorkingArea.X + 40
   $top = $screen.WorkingArea.Y + 20
-  $placement = "0 7 -1 -1 -1 -1 $left $top $($top + $height + 39) $($left + $width + 16)" # 7 = minimized without focus, then left top bottom right
+  $placement = "0 1 -1 -1 -1 -1 $left $top $($top + $height + 39) $($left + $width + 16)" # left top bottom right
   $kept = [System.IO.File]::ReadAllLines((Join-Path $savedFolder "settings.json")) |
     Where-Object { $_ -match $displaySetting -and $_ -notmatch '"(GraphicDisplay\w+|WindowPlacement|AudioMasterVol|enableMcp|fpsLimitBackgroundEnabled)"' }
   Set-DisplayLines (@($kept) + @(

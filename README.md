@@ -17,8 +17,9 @@ page and the test tools of version 1.2.0 were written by its sibling **Claude Op
 - The human author ([@Johkuuu](https://github.com/Johkuuu)) directed the work in plain
   language: what to build, what to change, what felt wrong. The author did not write
   the code and has not reviewed it line by line.
-- No human has done a code review. A few automated tests
-  (`tools/tests`) drive the running game through the main features; they cover a handful of cars.
+- No human has done a code review. The AI model has reviewed its own code, and automated
+  tests (`tools/tests`) drive the running game through the features. One of them goes through
+  every page, slider and kind of swap in every vehicle of the game.
 - Testing was done in two ways. The same AI model tested inside the running game:
   clicking through the window, reading values back from the game and reading the
   game's log. That covers whether a feature does what it was built to do. The author
@@ -36,7 +37,7 @@ It works on the game's own vehicles and on vehicles from other mods, as far as t
 built like the game's. The mod ships no models, sounds or vehicle files. It reads the
 vehicle files of the game and of your active mods to find engines and parts.
 
-The menu has six categories. Engine holds the pages Engine Swap, Parts & Boost,
+The window opens on Quick Tune. The menu has six categories. Engine holds the pages Engine Swap, Parts & Boost,
 Quick Tune, Launch & Boost and Dyno. Drivetrain holds Drivetrain and Gearbox Swap. Handling
 holds Tires & Grip, Suspension & Brakes, Steering and Weight & Aero. Live Data, Presets and Settings are one
 page each.
@@ -97,7 +98,7 @@ other's way.
 The user folder is usually `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current`. Then start the
 game, load a map and press **F4**.
 
-**F4**, **Esc** or the X in the corner closes the window. Both keys can be changed in the
+**F4**, **Esc** or the X in the corner closes the window. While a list is open, Esc closes that first. Both keys can be changed in the
 game's controls (search for "SimpleTune").
 
 To remove it, unsubscribe, or delete the zip or the folder. The mod writes three files of its own outside it:
@@ -181,7 +182,10 @@ AI model chose, and they are stated here so nobody mistakes them for data.
 - **Suspension sliders.** They scale the car's springs, dampers and sway bars. The
   height in centimetres is approximate.
 - **Body weight and balance.** Only part of the car's weight can be removed or moved
-  before the game's physics becomes unstable, so the range depends on the car.
+  before the game's physics becomes unstable, so the range depends on the car. The limit is a
+  simple rule: no part of the body loses more than half of its weight or gets lighter for its
+  springs than is usual in that car. If the physics become unstable anyway, SimpleTune puts the
+  weight back to stock and says so.
 - **Downforce.** It is added as plain forces on the body, not as real aerodynamics.
 - **Presets on the Suspension tab** (including Drift) come from general setup
   practice. They were checked for applying correctly, not for lap times or feel.
@@ -233,7 +237,7 @@ AI model chose, and they are stated here so nobody mistakes them for data.
 
 ## Code layout
 
-About 15,300 lines of Lua in small files, one job each.
+About 16,100 lines of Lua in small files, one job each.
 
 - `lua/ge/extensions/simpleTune.lua` and `simpleTune/`: the game-side code. Scanning
   and caching parts (`index/`), engine swaps (`swap/`), part lists (`parts/`), one

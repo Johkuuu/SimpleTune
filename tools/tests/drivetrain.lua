@@ -1,6 +1,6 @@
 -- SimpleTune: another transfer case takes the drive from an axle and gives it back. What has no
 -- drive goes, and has to be there again once the car's own part is back. In every car of the game
--- that can choose. About 3 minutes; one car with "drivetrain:roamer".
+-- that can choose. About 6 minutes; one car with "drivetrain:roamer".
 
 local robot = simpleTuneTest.include("carRobot.lua")
 
@@ -38,30 +38,35 @@ local function fit(t, slot, part)
   error(part .. " is not on offer", 0)
 end
 
+-- Returns how many parts the axles have with this transfer case, nil if there is no choice any more.
+local function tryPart(t, part)
+  fit(t, findSlot(), part)
+  local slot = findSlot()
+  t.equal(part .. ": is in the car", slot and slot.chosen, part)
+  return slot and countFitted(readAxles())
+end
+
 local function testCar(t, model, config)
   t.spawn(model, config)
   local slot = findSlot()
   if not slot then return t.note("no choice of transfer cases") end
   t.tab("engine")
-  local own, stock, tried, lost = slot.chosen, readAxles(), 0, 0
+  local own, stock, tried, different = slot.chosen, countFitted(readAxles()), 0, 0
   for _, option in ipairs(slot.options) do
     if option.part ~= own and option.part ~= "" and tried < maxOptions then
       tried = tried + 1
-      fit(t, slot, option.part)
-      local fitted = countFitted(readAxles())
-      if fitted < countFitted(stock) then lost = lost + 1 end
-      slot = findSlot()
-      t.check(option.part .. ": the choice is still there", slot ~= nil)
-      if not slot then return end
-      t.equal(option.part .. ": is in the car", slot.chosen, option.part)
-      fit(t, slot, own)
-      slot = findSlot()
-      t.equal(option.part .. ": the car's own is back", slot and slot.chosen, own)
-      t.equal(option.part .. ": as many axle parts as before", countFitted(readAxles()), countFitted(stock))
-      if not slot then return end
+      local first = tryPart(t, option.part)
+      local back = first and tryPart(t, own)
+      t.equal(option.part .. " and back: as many axle parts as before", back, stock)
+      if not back then return end
+      if first ~= stock then
+        different = different + 1
+        t.equal(option.part .. " once more: as many axle parts as the first time", tryPart(t, option.part), first)
+        tryPart(t, own)
+      end
     end
   end
-  t.note(string.format("%d tried, %d of them took parts off an axle", tried, lost))
+  t.note(string.format("%d tried, %d of them drive other axles than the car's own", tried, different))
 end
 
 local tests = {}

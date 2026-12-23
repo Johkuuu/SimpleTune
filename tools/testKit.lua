@@ -150,8 +150,9 @@ end
 -- Runs code in the car's Lua and returns its value (a number, text or plain table).
 function t.car(code)
   lastReply = lastReply + 1
-  local id = lastReply
-  getPlayerVehicle(0):queueLuaCommand(string.format([[
+  local id, vehicle = lastReply, getPlayerVehicle(0)
+  if not vehicle then error("the car is gone", 0) end
+  vehicle:queueLuaCommand(string.format([[
     local run, ok, value = loadstring(%q)
     if run then ok, value = pcall(run) else ok, value = false, "the code can't be read" end
     if not ok then value = tostring(value) end

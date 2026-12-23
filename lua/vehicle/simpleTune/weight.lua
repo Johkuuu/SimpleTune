@@ -4,6 +4,7 @@
 local M = {}
 
 local bodyNodes = require("simpleTune/bodyNodes")
+local nodeLoads = require("simpleTune/nodeLoads")
 
 local minFactor, maxFactor = 0.3, 3 -- limits for moving weight, for a single node
 local lightestScale = 0.3       -- no node loses more than 70 %
@@ -16,7 +17,7 @@ local settleTime = 1 -- seconds after the car appeared
 
 local startTime     -- os.clock() when the car appeared
 local isChanged     -- true once the weight has been changed
-local nodes         -- see bodyNodes.readNodes
+local nodes         -- see bodyNodes.readNodes and nodeLoads.lua
 local bodyMass      -- kg, stock
 local wheelMass     -- kg
 local fixedMass     -- kg, everything that is not changed here: wheels, fuel and so on
@@ -59,7 +60,7 @@ local function getMass(scale, slope)
   return mass, moment
 end
 
--- Some nodes can't follow (see bodyNodes.lua), so the others have to change more.
+-- Some nodes can't follow (see nodeLoads.lua), so the others have to change more.
 local function findScale(weight, slope)
   local low, high = lightestScale, heaviestScale
   for _ = 1, searchSteps do
@@ -108,7 +109,9 @@ end
 function M.init()
   shape.weight = nil
   wheelMass = bodyNodes.readWheelMass()
-  readBody(bodyNodes.readNodes())
+  local bodyNodeList = bodyNodes.readNodes()
+  nodeLoads.setMinMasses(bodyNodeList)
+  readBody(bodyNodeList)
   fixedMass = wheelMass
   info = readInfo()
   startTime, isChanged = os.clock(), false

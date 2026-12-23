@@ -121,7 +121,8 @@ Two Lua worlds that share nothing but messages:
 The stress tests, for after a bigger change: `allcars` uses every page, slider and swap in every
 vehicle (hours; `allcars:covet` runs one car), `monkey` clicks at random, `chaos`, `badData`,
 `badFiles`, `swapEdges`, `uiEdges` and `driveModes` go for the edges. What `allcars` and `monkey`
-do with a car is in `tools/carRobot.lua`.
+do with a car is in `tools/carRobot.lua`. `bodyLimits` takes the weight sliders of every vehicle to
+their ends and watches for unstable physics (half an hour): run it after any change to node weights.
 
 `level`, `reload`, `reloadcar`, `lua`, `vlua`, `tab` and `logs` are there for everything else.
 Tests can click and drag widgets by their label (`t.click`, `t.drag`). By hand in the game,

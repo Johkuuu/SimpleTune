@@ -114,7 +114,7 @@ end
 
 -- The page is scrolled with the mouse wheel until the widget is well inside it.
 function M.reach(t, label)
-  local area = t.pageArea()
+  local area, standing = t.pageArea(), 0
   for _ = 1, 60 do
     local item = t.find(label)
     local middle = (item[2] + item[4]) / 2
@@ -122,7 +122,8 @@ function M.reach(t, label)
     if not isAbove and not isBelow then return item end
     t.wheel(area, isAbove and 1 or -1)
     local now = t.find(label)
-    if now[2] == item[2] then return now end -- the page is at its end
+    standing = now[2] == item[2] and standing + 1 or 0
+    if standing > 2 then return now end -- the page is at its end
   end
   return t.find(label)
 end
@@ -160,7 +161,7 @@ function M.dragSliders(t, page, share)
       local isWhole = item.value == math.floor(item.value)
       local step = range >= 10 and 1 or range >= 4 and isWhole and 0.5 or 0 -- many settings are set in whole steps of what is on show
       t.check(string.format("%s: %s follows the mouse to %d %%", page, label, share * 100), math.abs(item.value - wanted) <= range * 0.04 + step + 1e-6,
-        string.format("shows %.4g, expected about %.4g, range %.4g to %.4g", item.value, wanted, item.min, item.max))
+        string.format("shows %.4g, expected about %.4g, range %.4g to %.4g%s", item.value, wanted, item.min, item.max, item.isVisible and "" or ", out of view"))
     end
   end
   return #labels

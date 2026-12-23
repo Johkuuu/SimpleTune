@@ -52,8 +52,9 @@ function M.checkEntry(entry, kind)
   if not isNameOrNil(entry.name) or not isTextOrNil(entry.mod) then return false, "its name or mod is not usable" end
   if not isList(entry.slotTypes, isText) then return false, "its slot types are no list of texts" end
   if kind == "engine" then
-    if not (isFiniteOrNil(entry.torque) and isFiniteOrNil(entry.powerKW) and isFiniteOrNil(entry.maxRPM)) then
-      return false, "its torque, power or engine speed is no finite number"
+    if not (isFiniteOrNil(entry.torque) and isFiniteOrNil(entry.powerKW) and isFiniteOrNil(entry.maxRPM)
+      and isFiniteOrNil(entry.weight)) then
+      return false, "its torque, power, engine speed or weight is no finite number"
     end
     if not isTextOrNil(entry.fuel) then return false, "its fuel is no text" end
   elseif kind == "gearbox" then

@@ -25,6 +25,7 @@ Two Lua worlds that share nothing but messages:
     `onJbeamLoadingPhase1`. No game or vehicle file is ever written. The gearbox goes last:
     `gearboxDonor.lua` builds it, `gearboxGraft.lua` puts it in, `couplingMatch.lua` and
     `shiftMatch.lua` fit it to the engine the car ends up with.
+    `weightMatch.lua` gives the car's engine nodes the weight of the swapped engine.
   - `simpleTune/parts.lua`, `drivetrain.lua`, `tires.lua`, `suspension.lua`,
     `steering.lua`, `body.lua` + their folders: part pickers, built on `parts/partGroup.lua`.
   - `simpleTune/tuner.lua`, `tireTuner.lua`, `chassisTuner.lua`, `bodyTuner.lua`
@@ -108,6 +109,9 @@ Two Lua worlds that share nothing but messages:
 `level`, `reload`, `reloadcar`, `lua`, `vlua`, `tab` and `logs` are there for everything else.
 Tests can click and drag widgets by their label (`t.click`, `t.drag`). By hand in the game,
 Ctrl+L reloads GE Lua and Ctrl+R the car; the log is `<user folder>/beamng.log`.
+
+Tests run without snow: `start` switches the mod Snow Anywhere off and `stop` puts the player's
+setting back. Test a new feature once with `snow on`, to see that the two mods get along.
 
 The test game always runs muted and on the second monitor: the first one is in use while
 tests run. Start it only with `game.ps1 start`, never by hand, and always end with `stop`,

@@ -121,6 +121,7 @@ M.engineTab = {
     text = "Every engine of the game and of your other mods, from all vehicles. Type a part of an engine's or vehicle's name to narrow the list, and click a row to select it.",
     points = {
       {"Power:", "Without turbo, supercharger or upgrades. Those are added on Parts & Boost."},
+      {"Weight:", "The bare engine. The car gets heavier or lighter by the difference to its own one."},
       {"From:", "The vehicle the engine comes from."}},
     note = "Rest the mouse on a row to see its redline. Drag a column's edge to resize it."},
   traffic = {title = "Traffic",
@@ -131,6 +132,7 @@ M.engineTab = {
   swap = {title = "Swap engine", tag = "rebuild",
     text = "Fits the selected engine to the car you are in and connects it to the car's own drivetrain.",
     points = {
+      {"Weight:", "The car gets the new engine's weight, in the place of its own one. It handles and stops accordingly."},
       {"After that:", "The engine's own parts are on Parts & Boost and its tune on Quick Tune."},
       {"Restore original:", "Puts the car's own engine back."}},
     note = "Electric cars keep their motors."}

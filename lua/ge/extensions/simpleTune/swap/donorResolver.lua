@@ -5,6 +5,7 @@
 
 local M = {}
 
+local engineWeight = require("simpleTune/index/engineWeight")
 local jbeamIO = require("jbeam/io")
 local slotSystem = require("jbeam/slotSystem")
 local variables = require("jbeam/variables")
@@ -87,8 +88,13 @@ end
 -- Raises an error if the engine can't be built. Returns:
 --   engine:   the finished "mainEngine" section
 --   sections: engine key -> the section it refers to (only those that exist)
+--   weight:   in kg, nil if it is not known
 function M.resolve(folder, partName, choices)
-  local root = build(folder, partName, choices, keepEngineSections)
+  local weight
+  local root = build(folder, partName, choices, function(parts)
+    weight = engineWeight.read(parts[1]) -- before its nodes are dropped
+    keepEngineSections(parts)
+  end)
   local engine = root.mainEngine
   if type(engine) ~= "table" or not engine.torque or not engine.maxRPM then
     error("part " .. folder .. "/" .. partName .. " is not a usable engine")
@@ -99,7 +105,7 @@ function M.resolve(folder, partName, choices)
     local section = engine[key] and root[engine[key]]
     if type(section) == "table" then sections[key] = section end
   end
-  return {engine = engine, sections = sections}
+  return {engine = engine, sections = sections, weight = weight}
 end
 
 -- Returns the engine's slots and fitted parts in the game's parts tree format,

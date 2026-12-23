@@ -5,6 +5,7 @@ local M = {}
 local readiness = require("simpleTune/ui/readiness")
 local swapPage = require("simpleTune/ui/swapPage")
 local texts = require("simpleTune/ui/partInfo").engineTab
+local widgets = require("simpleTune/ui/widgets")
 
 M.id = "engine"
 M.title = "Engine Swap"
@@ -21,19 +22,40 @@ end
 
 local function makeRow(engine)
   local units = simpleTune_units
-  local powerKW, torque, maxRPM = finite(engine.powerKW), finite(engine.torque), finite(engine.maxRPM)
+  local powerKW, torque, maxRPM, weight = finite(engine.powerKW), finite(engine.torque), finite(engine.maxRPM), finite(engine.weight)
   return {
-    cells = {powerKW and units.text("power", powerKW * kwToHp) or "-", torque and units.text("torque", torque) or "-", engine.fuel or "-"},
+    cells = {powerKW and units.text("power", powerKW * kwToHp) or "-", torque and units.text("torque", torque) or "-",
+      weight and units.text("weight", weight) or "-", engine.fuel or "-"},
     tooltip = string.format("%s\n%s\nRedline: %s", tostring(engine.displayName), tostring(engine.vehicleName),
       maxRPM and string.format("%d RPM", math.floor(maxRPM + 0.5)) or "not known")
   }
 end
 
+local shownWeight, shownRevision, weightText -- the text is made once per swap
+
+-- What the swapped engine weighs, and how much that changes the car.
+local function drawWeight(info)
+  local swap = info.swap
+  if not swap or not swap.applied then return end
+  local weight, revision = swap.weight, simpleTune_units.revision()
+  if not weight then
+    widgets.mutedText("The weight of one of the two engines is not known, so the car weighs what it did before.")
+    return
+  end
+  if weight ~= shownWeight or revision ~= shownRevision then
+    shownWeight, shownRevision = weight, revision
+    local change = weight.new - weight.own
+    weightText = string.format("%s, the car is %s %s", simpleTune_units.text("weight", weight.new),
+      simpleTune_units.text("weight", math.abs(change)), change < 0 and "lighter" or "heavier")
+  end
+  widgets.labelValue("Weight of this engine:", weightText)
+end
+
 M.draw = swapPage.new({
   noun = "engine",
   list = {
-    id = "simpleTuneEngines", makeRow = makeRow,
-    columns = {{"Engine", 3}, {"From", 3}, {"Power", 1}, {"Torque", 1.1}, {"Fuel", 1.1}}
+    id = "simpleTuneEngineList", makeRow = makeRow,
+    columns = {{"Engine", 2.9}, {"From", 2.5}, {"Power", 1}, {"Torque", 1.1}, {"Weight", 1}, {"Fuel", 1.3}}
   },
   texts = texts,
   note = "Power is the bare engine's, without turbo, supercharger or upgrades. Fitted with its "
@@ -43,6 +65,7 @@ M.draw = swapPage.new({
   swap = function(vehicleId, engine) simpleTune_swapper.swap(vehicleId, engine) end,
   restore = function(vehicleId) simpleTune_swapper.restore(vehicleId) end,
   getSwap = function(info) return info.swap end,
+  drawFitted = drawWeight,
   getBlockReason = readiness.getBlockReason
 })
 

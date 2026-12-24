@@ -9,7 +9,7 @@ game (see Testing). The repo root is the mod folder
 
 - Do not read `lua/ge/extensions/simpleTune/ui/infoTexts.lua` unless the task is to
   edit the info texts. It is long, pure text data.
-- Do not read `README.md` unless the task is to edit it.
+- Do not read `README.md` or `docs/DEVELOPMENT.md` unless the task is to edit them.
 - Search first, then open only the files a task needs. Never read the whole repo.
 
 ## Layout
@@ -61,7 +61,7 @@ Two Lua worlds that share nothing but messages:
   mod is activated; the rest follow through `M.dependencies`.
 - `tools/pack.ps1`: builds `simple_tune.zip` (the BeamNG repository upload) from HEAD
   with `git archive`. Only `lua/`, `scripts/`, `settings/` are shipped; everything
-  else in the repo (README, CLAUDE.md, LICENSE, `art/`, `tools/`) stays out. Never
+  else in the repo (README, CLAUDE.md, LICENSE, `docs/`, `art/`, `tools/`) stays out. Never
   rename the zip: the repository replaces old versions by file name.
 - `tools/game.ps1`: developer tool that drives a running game from PowerShell through
   the game's own MCP server (local only): run GE or car Lua, reload, read the log, take
@@ -101,10 +101,13 @@ Two Lua worlds that share nothing but messages:
   level and reuse them. Multiply pixel sizes by `theme.scale()`.
 - Bump `version` in `simpleTune.lua` and the "**Version x.y.z is ...**" line in `README.md` together
   (`check.sh` and `pack.ps1` look for it). The parts cache key includes the version, so a bump rescans once.
-- The README keeps the latest release and the version in development apart. Its page table, pictures and
-  most texts describe the release. What only the new version has goes into "Released and in development"
-  (in the source code, being worked on, later) and into the "Only in x.y.z" parts. A pull request that adds something for
-  players updates those. At a release, move them into the main text and change the version tables.
+- `README.md` describes the latest release. What only the version in development has goes into
+  `docs/DEVELOPMENT.md` (in the source code, being worked on, later, what is simplified, limits); the README only
+  sums it up in a few lines. A pull request that adds something for players updates `docs/DEVELOPMENT.md`. At a
+  release, move that into the README's main text and change the version tables.
+- One home for each fact in the README: how an effect is made or estimated in "What is simplified or made up", what
+  it means for the player in "Known limits". Link instead of repeating. Numbers that change with a game update stand
+  only in the list "Tested on one game version".
 - Texts about how the mod is made say "Claude", never which model.
 - UI and README text must stay honest about what is simulated or made up.
 

@@ -125,7 +125,10 @@ return {
     core_vehicles.removeAllExceptCurrent()
     t.spawn("covet", "turbo")
     t.tune({power = 1.5})
-    simpleTune_swapper.swap(t.state().vehicleId, t.pickEngine())
+    -- Never remove a car that is still being rebuilt: the graphics card once stopped with a memory
+    -- fault at that moment, which the game did not survive.
+    t.rebuild("the swap", function() simpleTune_swapper.swap(t.state().vehicleId, t.pickEngine()) end)
+    t.sleep(1)
     core_vehicles.removeCurrent()
     t.sleep(1)
     t.check("no car", not getPlayerVehicle(0))

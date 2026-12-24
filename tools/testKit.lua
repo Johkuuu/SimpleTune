@@ -122,19 +122,21 @@ function t.rebuild(what, action)
 end
 
 -- A new car appears where the last one was. After hours of driving that can be past the edge of
--- the map, where it falls forever.
+-- the map, where it falls forever. Without a car it appears where the camera is, which can be worse.
+-- Returns the place for that case.
 local function returnToStart()
   local vehicle, start = getPlayerVehicle(0), scenetree.findObject("spawn_default")
-  if not vehicle or not start then return end
+  if not start then return end
   local place = start:getPosition()
+  if not vehicle then return place end
   if vehicle:getPosition():distance(place) > maxDistance then spawn.safeTeleport(vehicle, place, quat(0, 0, 0, 1)) end
 end
 
 -- config: the name of a .pc file of the model, without the ending.
 function t.spawn(model, config)
-  returnToStart()
+  local place = returnToStart()
   return t.rebuild(model .. " " .. config, function()
-    core_vehicles.replaceVehicle(model, {config = "vehicles/" .. model .. "/" .. config .. ".pc"})
+    core_vehicles.replaceVehicle(model, {config = "vehicles/" .. model .. "/" .. config .. ".pc", pos = place})
   end)
 end
 

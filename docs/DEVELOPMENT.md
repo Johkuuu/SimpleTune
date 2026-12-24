@@ -37,7 +37,8 @@ These are on the `main` branch.
   you change the drive mode.
 - **Safer body weight limits** for each car. At both ends of the sliders the physics now stay stable
   in every vehicle of the game (0.41). If they still become unstable, for example with a mod, the
-  weight goes back to stock and the game shows a message.
+  weight goes back to stock and a message tells you. If the car was already thrown far away by then,
+  the game can still remove it.
 - **Engine swaps** refuse an engine that the game could not start.
 - **The window** opens on Quick Tune, and Esc closes an open list before it closes the window.
 - **A big test** used every page and slider in every vehicle of the game (0.41), and swapped the

@@ -115,6 +115,12 @@ return {
     t.wait("trouble", function() return (simpleTune_bodyTuner.getSettings().weight or 1) == 1 end, 10)
     t.sleep(4)
     local count = t.takeUnstable()
+    if not getPlayerVehicle(0) then
+      -- The game puts the car back where it is by then. If that is far out in space, it blows up again.
+      t.check("the game removed the car only after a second time", count == 2, count)
+      t.note("the car was thrown too far away, so the game has removed it")
+      return
+    end
     t.check("the physics did blow up, but only once", count == 1, count)
     t.check("the game has kept the car", t.state().vehicleId == vehicleId and getPlayerVehicle(0) ~= nil)
     t.equal("the balance is back too", simpleTune_bodyTuner.getSettings().balance or 0, 0)

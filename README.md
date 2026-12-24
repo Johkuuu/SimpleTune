@@ -267,7 +267,8 @@ for BeamNG.drive **0.41**, the only version it was tested on:
 - Any change on Suspension & Brakes puts adaptive dampers and sway bars back to stock until you change
   the drive mode again.
 - After a part change or an engine swap the car can be back at its stock weight, while the page still
-  shows the body weight you set. It comes back when you reset the car or move the slider.
+  shows the body weight you set. Move the slider to get it back. A reset brings it back too, but not
+  quite right, and the physics can then become unstable when you go back to stock.
 - Two engines are missing from the list, because they share their name and power with another one: a
   1.5L DOHC of the Covet and a 2.0L DOHC of the Pessima.
 

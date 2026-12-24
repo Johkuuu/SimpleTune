@@ -127,6 +127,25 @@ return {
       t.sleep(0.5)
     end
   end},
+  {name = "Handling: the weight is right when it is set at the moment of a reset", run = function(t)
+    local getMass = "local mass = 0 for _, node in pairs(v.data.nodes) do mass = mass + obj:getNodeMass(node.cid) end return mass"
+    for try = 1, 4 do
+      t.spawn("etk800", "844_250_A")
+      t.sleep(3)
+      local own = t.car(getMass)
+      simpleTune_bodyTuner.change({weight = 1.3})
+      t.sleep(2.5)
+      local heavy = t.car(getMass)
+      t.car('require("simpleTune/weight").init()') -- as if the car had just been built and had no weight yet
+      t.sleep(1.5)
+      be:resetVehicle(0)
+      t.sleep(3)
+      t.near("try " .. try .. ": as heavy as without a reset", t.car(getMass), heavy, 0.002)
+      simpleTune_bodyTuner.reset()
+      t.sleep(2)
+      t.near("try " .. try .. ": back at its own weight", t.car(getMass), own, 0.002)
+    end
+  end},
   {name = "Handling: the loud turbo gets along with a mod that wraps it", run = function(t)
     t.spawn("covet", "turbo")
     t.tune({exhaust = "straight"})

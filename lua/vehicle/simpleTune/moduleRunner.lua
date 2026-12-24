@@ -2,7 +2,7 @@
 -- Responsibility: pass the settings on to the modules, also after a reset.
 --
 -- A module has init(), getInfo() and apply(settings), and may have update(dt), which
--- is called every frame once the car has settings.
+-- is called every frame once the car has settings, and onReset().
 
 local M = {}
 
@@ -90,8 +90,9 @@ function M.new(modules)
   -- that could not read the car at the start stays off.
   function runner.onReset()
     for name, functionName in pairs(broken) do
-      if functionName == "apply" or functionName == "update" then broken[name] = nil end
+      if functionName == "apply" or functionName == "update" or functionName == "onReset" then broken[name] = nil end
     end
+    callAll("onReset")
     schedule()
   end
 

@@ -13,9 +13,9 @@ local steepestSlope = 3         -- per meter
 local searchSteps = 20
 local reachMargin = 0.85
 
-local settleTime = 1 -- seconds after the car appeared
+local settleTime = 1 -- seconds after the car appeared or was reset
 
-local startTime     -- os.clock() when the car appeared
+local startTime     -- os.clock() when the car appeared, or was reset before its weight was changed
 local isChanged     -- true once the weight has been changed
 local waiting       -- settings that came too early, see M.update
 local nodes         -- see bodyNodes.readNodes and nodeLoads.lua
@@ -148,6 +148,12 @@ function M.apply(settings)
   end
   local scale, slope = shape.scale, shape.slope
   for _, node in ipairs(nodes) do obj:setNodeMass(node.id, getNodeMass(node, scale, slope)) end
+end
+
+-- Right after a reset the game reports the weights from the car's files for all nodes, also for those
+-- it manages itself. Taking these for free ones made the car too light and its physics unstable.
+function M.onReset()
+  if not isChanged then startTime = os.clock() end
 end
 
 -- Settings that came too early are applied as soon as the car is ready for them. The second try of

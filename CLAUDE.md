@@ -97,8 +97,10 @@ Two Lua worlds that share nothing but messages:
 - Data read from disk (cache, setups, car config, files of other mods) is untrusted: check types, clamp numbers.
 - No per-frame allocations in `ui/`: create `ImVec2`, pointers and buffers at file
   level and reuse them. Multiply pixel sizes by `theme.scale()`.
-- Bump `version` in `simpleTune.lua` and the version line in `README.md` together.
+- Bump `version` in `simpleTune.lua` and the version line in `README.md` together. Until that version
+  is released, the README says "in development" there and names the latest release. Change it at the release.
   The parts cache key includes the version, so a bump rescans once.
+- Texts about how the mod is made say "Claude", never which model.
 - UI and README text must stay honest about what is simulated or made up.
 
 ## Testing

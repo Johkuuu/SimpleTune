@@ -4,15 +4,17 @@
 
 A BeamNG.drive mod for engine swaps and simple tuning, in one in-game window (F4).
 
-**Version 1.2.0 · built and tested on BeamNG.drive 0.41.0.0 · Windows**
+**Version 1.2.0 (in development, not released yet) · for BeamNG.drive 0.41 · Windows**
+
+The latest finished version is [1.1.0](https://github.com/Johkuuu/SimpleTune/releases/latest). This
+page already describes 1.2.0: Gearbox Swap, Launch & Boost, Dyno, the ratio slider for every
+gear and the weight of swapped engines are not in 1.1.0.
 
 ## Read this first: how this mod was made
 
-SimpleTune is **vibe coded**. Every line of code, every comment and every text in
-this repository, including this README, was written by an AI model:
-**Claude Fable 5.2** (`claude-fable-5-2`) by Anthropic, working in Claude Code. The Dyno
-page and the test tools of version 1.2.0 were written by its sibling **Claude Opus 5.6**
-(`claude-opus-5-6`).
+SimpleTune is **vibe coded**. **Claude**, an AI model by Anthropic, does the coding: it wrote
+every line of code, every comment and every text in this repository, including this README.
+Other services have been used too, for example to analyze the code and the mod as a whole.
 
 - The human author ([@Johkuuu](https://github.com/Johkuuu)) directed the work in plain
   language: what to build, what to change, what felt wrong. The author did not write

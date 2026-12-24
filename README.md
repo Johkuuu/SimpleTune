@@ -13,8 +13,8 @@ page and change the car while you drive. Made for BeamNG.drive 0.41 on Windows.
 **Quick start**
 
 1. Press Subscribe on the [SimpleTune page](https://www.beamng.com/resources/simpletune.40837/), or
-   put the zip of the [latest release](https://github.com/Johkuuu/SimpleTune/releases/latest) into the
-   game's `mods` folder ([where it is](#install)).
+   put `simple_tune.zip` from the [latest release](https://github.com/Johkuuu/SimpleTune/releases/latest),
+   still zipped, into the `mods` folder of your BeamNG user folder ([where it is](#install)).
 2. Start the game and load a map with a car.
 3. Press **F4**.
 
@@ -188,13 +188,12 @@ and they are listed here so that nobody mistakes them for data.
 - **Turbos without a boost value.** Some turbos get their boost from their own car's computer. They
   are given half of what their compressor can do.
 - **Too much power is possible.** With both kits fitted the game multiplies the two effects. The
-  result can be far beyond what the engine is built for. In 1.1.0 the kits don't bring a bigger
-  radiator.
+  result can be far beyond what the engine is built for. The kits don't bring a bigger radiator.
 
 ### Engine swaps
 
-- **Only the engine's data changes**, in memory, when the car is built. In 1.1.0 the car keeps the
-  looks and the weight of its original engine.
+- **Only the engine's data changes**, in memory, when the car is built. The car keeps the looks and
+  the weight of its original engine.
 - **Simple rules** adapt the cooling, the strength of the clutch, the revs at which the gearbox
   shifts and the kind of fuel. The gear ratios stay the car's own.
 - **Fuel.** The game knows how much energy is in gasoline, diesel and kerosene. For a mod engine that
@@ -217,14 +216,14 @@ and they are listed here so that nobody mistakes them for data.
 
 ### Tested on one game version
 
-SimpleTune was tested on BeamNG.drive **0.41** only. It uses internal game functions and data that can
-change in any update. In a few places it reads the game's internal variables through Lua's debug
-library, which is fragile. These numbers are for 0.41:
+SimpleTune uses internal game functions and data that can change in any update. In a few places it
+reads the game's internal variables through Lua's debug library, which is fragile. These numbers are
+for BeamNG.drive **0.41**, the only version it was tested on:
 
 - **Combustion engines** in the game: 155. 23 of them belong to traffic cars.
 - **Turbos and superchargers** in the game: 248. Every one was checked for being readable, but only a
   few were fitted and driven.
-- **First scan** of the vehicle files: about 10 to 40 seconds.
+- **First scan** of the vehicle files with 1.1.0: about 10 to 40 seconds.
 - **Warnings in the game's log** that the mod's code is slow to load: about 0.2 s when your car is
   spawned or rebuilt and up to 0.3 s for some parts after a Lua reload. This is expected.
 
@@ -233,8 +232,9 @@ library, which is fragile. These numbers are for 0.41:
 - **Tested vehicles.** Most features were driven on a handful of vehicles, mainly the ETK 800,
   D-Series, SBR4, Covet, Piccolina and the electric SBR and Vivace variants.
 - **Not every swap drives well.** A very small engine can't move a truck, for example.
-- **Lightest body weight.** At the lightest setting a few vehicles, such as the Bruckell Lansdale, can
-  still become unstable, and the game then removes them. A fix is being worked on.
+- **Lightest body weight.** At the lightest setting a few vehicles, such as the Bruckell Lansdale,
+  can still become unstable, and the game then removes them. A fix is [being worked
+  on](docs/DEVELOPMENT.md#being-worked-on-now).
 - **Other mods.** Mods are made in many ways, so support for them is not a promise for every mod. It
   was tested with five vehicle mods from the BeamNG repository (Gavril Vertex NA2, 2020 Hirochi CCF,
   1994 ETK K-Series, 1980's Ibishu 300BX, Hirochi Prasu) and the Beam-Monsters Chassis Pack. Every
@@ -243,8 +243,8 @@ library, which is fragile. These numbers are for 0.41:
 - **Engines that are not found.** An engine that does not use the game's combustion engine, or that a
   mod names differently than the game does, is not in the list.
 - **Mods must stay active.** A car with an engine or a kit from a mod needs that mod. Without it the
-  car gets its own part back, and a saved build says which mod is missing. A build code needs the mod
-  too: it holds the names of the parts, not the parts themselves.
+  car gets its own part back, and a saved build says which mod is missing. A build code holds the
+  names of the parts, not the parts themselves, so a build made with another mod needs that mod.
 - **Electric cars.** Combustion engines can't go into electric cars or the other way round.
 - **Saved builds and build codes** leave out what SimpleTune doesn't change: paint, body panels, the
   frame, the dashboard and values set in the game's own tuning menu, except the wheel alignment.
@@ -258,8 +258,6 @@ library, which is fragile. These numbers are for 0.41:
   needs Windows.
 
 ### Known bugs in 1.1.0
-
-The fixes will come with 1.2.0.
 
 - An engine without a turbo in one of the game's rally cars with anti-lag makes the game disable the
   car when you lift off the throttle.
@@ -279,6 +277,7 @@ The fixes will come with 1.2.0.
 - **Dyno**, a new page: the power and torque curves of the engine.
 - **Gear ratio sliders**, one for every gear.
 - **Engine weight:** the car gets heavier or lighter with the engine you put in.
+- **Fixes** for the [known bugs in 1.1.0](#known-bugs-in-110).
 
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) has the full list, what is being worked on now, what comes
 later, and what is simplified or missing in 1.2.0.

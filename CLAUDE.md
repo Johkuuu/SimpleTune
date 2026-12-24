@@ -99,15 +99,19 @@ Two Lua worlds that share nothing but messages:
 - Data read from disk (cache, setups, car config, files of other mods) is untrusted: check types, clamp numbers.
 - No per-frame allocations in `ui/`: create `ImVec2`, pointers and buffers at file
   level and reuse them. Multiply pixel sizes by `theme.scale()`.
-- Bump `version` in `simpleTune.lua` and the "**Version x.y.z is ...**" line in `README.md` together
-  (`check.sh` and `pack.ps1` look for it). The parts cache key includes the version, so a bump rescans once.
+- Bump `version` in `simpleTune.lua`, the "**Version x.y.z is ...**" line in `README.md` (`check.sh` and
+  `pack.ps1` look for it) and the version in `docs/DEVELOPMENT.md` (nothing checks that one) together.
+  Headings with a version in them are link targets: check the links in both files afterwards. The parts cache
+  key includes the version, so a bump rescans once.
 - `README.md` describes the latest release. What only the version in development has goes into
-  `docs/DEVELOPMENT.md` (in the source code, being worked on, later, what is simplified, limits); the README only
-  sums it up in a few lines. A pull request that adds something for players updates `docs/DEVELOPMENT.md`. At a
-  release, move that into the README's main text and change the version tables.
-- One home for each fact in the README: how an effect is made or estimated in "What is simplified or made up", what
-  it means for the player in "Known limits". Link instead of repeating. Numbers that change with a game update stand
-  only in the list "Tested on one game version".
+  `docs/DEVELOPMENT.md` (in the source code, being worked on, later, what is simplified, limits); the README
+  only sums it up in a few lines. A pull request that adds something for players updates
+  `docs/DEVELOPMENT.md`, and the few lines in the README too if it is a main feature. At a release, move that
+  into the README's main text and change the version tables.
+- One home for each fact in the README: how an effect is made or estimated in "What is simplified or made up",
+  what it means for the player in "Known limits". Link instead of repeating. Numbers that change with a game
+  update stand only in its list "Tested on one game version". In `docs/DEVELOPMENT.md` such a number names its
+  game version.
 - Texts about how the mod is made say "Claude", never which model.
 - UI and README text must stay honest about what is simulated or made up.
 

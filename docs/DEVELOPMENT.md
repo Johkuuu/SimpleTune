@@ -56,14 +56,13 @@ These are not on the `main` branch yet.
 ## What is simplified or made up in 1.2.0
 
 The README lists [what is simplified](../README.md#what-is-simplified-or-made-up) in the released
-version. The same applies to 1.2.0, except for the radiator of the two kits and the weight of a
-swapped engine. New in 1.2.0:
+version. The same applies to 1.2.0, except that the radiator is matched to the two kits and a
+swapped engine changes the car's weight. New in 1.2.0:
 
 - **Weight of a swapped engine.** The weights are the game's own, for the engine block and what is
-  part of it. Turbo, intake, exhaust and gearbox keep the weight of the car's own parts, and the car
-  keeps the looks of its own engine. A heavier engine gets stronger mounts, or it would tear itself
-  out. Engines of traffic cars and the one of the WL-40 wheel loader don't say what they weigh, and
-  the car's weight then stays as it is.
+  part of it. Turbo, intake, exhaust and gearbox keep the weight of the car's own parts. A heavier
+  engine gets stronger mounts, or it would tear itself out. Engines of traffic cars and the one of
+  the WL-40 wheel loader don't say what they weigh, and the car's weight then stays as it is.
 - **Gearbox swaps.** The game's own simulation of the new gearbox runs from then on, but the weight
   and the looks stay, and a gear lever of the wrong kind stands still. The car keeps its own clutch
   or torque converter if the new gearbox takes the same kind. If not, one comes along and is matched
@@ -76,22 +75,23 @@ swapped engine. New in 1.2.0:
   drag cars. It works with the brake, the handbrake or the clutch pedal. It does not control
   wheelspin and does not know the best revs. An automatic with a torque converter holds the revs
   only as far as its converter lets the engine rev.
-- **Boost per gear** uses the game's own table of boost for each gear. It needs a turbo and a gearbox
-  with [fixed gears](#known-limits-of-120). Peak output and the Dyno page always show full boost.
+- **Boost per gear** uses the game's own table of boost for each gear. Peak output and the Dyno page
+  always show full boost.
 - **Dyno.** The curves are calculated from the game's engine data at full throttle and full boost,
   before losses in the gearbox and axles. Nitrous and turbo lag are not included.
 
 ## Known limits of 1.2.0
 
-The [known limits](../README.md#known-limits) of the released version apply to 1.2.0 too. Its
-[known bugs](../README.md#known-bugs-in-110) are fixed in the source code. New in 1.2.0:
+The [known limits](../README.md#known-limits) of the released version apply to 1.2.0 too, except for
+its [known bugs](../README.md#known-bugs-in-110): their fixes will come with 1.2.0. New in 1.2.0:
 
 - Gearboxes with a splitter or a high and low range behind them are not in the list. On BeamNG.drive
   0.41 these are five gearboxes, in trucks and the ATV.
 - Electric cars keep their own gearing and have no launch control or boost per gear.
 - A gearbox made for a very different car can gear the car far too short or too long. The gearing
   and gear sliders and the car's own final drives help with that.
-- A CVT has no fixed gears, so it gets no gear sliders and no boost per gear.
+- Boost per gear needs a turbo and a gearbox with fixed gears. A CVT has none, so it gets no gear
+  sliders and no boost per gear.
 - Gearboxes from other mods were only checked for being readable, not driven. A car with one needs that
   mod to stay active.
 - A build loaded on another car model also brings its swapped gearbox, launch control and boost per

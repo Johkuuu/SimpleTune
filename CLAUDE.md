@@ -103,7 +103,7 @@ Two Lua worlds that share nothing but messages:
   (`check.sh` and `pack.ps1` look for it). The parts cache key includes the version, so a bump rescans once.
 - The README keeps the latest release and the version in development apart. Its page table, pictures and
   most texts describe the release. What only the new version has goes into "Released and in development"
-  (built, being worked on, later) and into the "Only in x.y.z" parts. A pull request that adds something for
+  (in the source code, being worked on, later) and into the "Only in x.y.z" parts. A pull request that adds something for
   players updates those. At a release, move them into the main text and change the version tables.
 - Texts about how the mod is made say "Claude", never which model.
 - UI and README text must stay honest about what is simulated or made up.

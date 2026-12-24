@@ -69,17 +69,19 @@ The full list is in the [release notes](https://github.com/Johkuuu/SimpleTune/re
 
 ### In development: 1.2.0
 
-**Version 1.2.0 is not finished and not released.** Nothing in this section is in the download yet,
-and it can still change.
+**Version 1.2.0 is not finished and not released.** Nothing in this section is in the released
+version yet, and it can still change.
 
-**Built, waiting for the release** (on the `main` branch)
+#### Already in the source code, still being tested and fixed
+
+These are on the `main` branch.
 
 - **Gearbox Swap**, a new page: put a gearbox of the game or of your other mods into any car that
   has a combustion engine and a gearbox. Manual, automatic, dual-clutch, sequential or CVT.
 - **Launch & Boost**, a new page: launch control that holds the revs you choose until you let go of
   the brake, and turbo boost set separately for each gear.
-- **Dyno**, a new page: the power and torque curves of the engine, with the car as it came as faint
-  lines behind them.
+- **Dyno**, a new page: the power and torque curves of the engine. Faint lines behind them show the
+  car before you changed it.
 - **A ratio slider for every gear** on the Drivetrain page, with the speed each gear reaches.
 - **Weight of a swapped engine.** The car gets heavier or lighter with the engine you put in, and
   the engine list shows what each one weighs.
@@ -87,29 +89,33 @@ and it can still change.
   small engine gets a smaller torque converter if the car's own one would hold it down, and a rally
   car's anti-lag comes out when the engine has no turbo.
 - **Saved builds and build codes** also hold the swapped gearbox, the gear ratios, launch control
-  and boost per gear. If an engine or a kit can't be fitted, the page says so.
+  and boost per gear. If the engine or gearbox of a build can't be fitted, the page says so and its
+  tune is left out.
 - **Units** you pick in Settings are also used in the info texts and for wheel alignment.
-- **Drive modes.** Tuning something else no longer overwrites adaptive dampers and sway bars, or a
-  tire pressure set from the cab.
+- **The car's own settings stay.** Changing only the brakes no longer resets the dampers and sway
+  bars that the car's drive mode has set. Changing only the grip no longer resets a tire pressure you
+  set from inside the car.
 
-**Being worked on now** (not on the `main` branch yet)
+#### Being worked on now
+
+These are not on the `main` branch yet.
 
 - **A big test** that uses every page, slider and kind of swap in every vehicle of the game, and
   fixes for what it finds.
-- **Body weight limits** for each car, so that the sliders can't make its physics unstable. If that
-  happens anyway, the weight goes back to stock and the game shows a message.
-- **Drive modes.** Tuned damping, sway bars and boost stay tuned when you change the car's drive
+- **Safer body weight limits** for each car, so that the sliders are less likely to make its physics
+  unstable. If it still happens, the weight goes back to stock and the game shows a message.
+- **Drive modes.** Your damping, sway bar and boost settings stay when you change the car's drive
   mode.
 - **Engine swaps** refuse an engine that the game could not start.
 - **The window** opens on Quick Tune, and Esc closes an open list before it closes the window.
 
-**Later, in a version that is not decided yet**
+#### Later, in a version that is not decided yet
 
 - **3D models for the Straight Pipe** on the ETK 800-Series, K-Series and I-Series and the
   Autobello Piccolina. So far the pipe changes the sound and the power, not the looks.
 
-What is simplified in 1.2.0 and what it can't do is listed separately
-[below](#only-in-120-in-development).
+There are separate lists of [what is simplified in 1.2.0](#only-in-120-in-development) and
+[what it can't do](#only-in-120-in-development-1).
 
 ## What it does
 
@@ -121,10 +127,10 @@ the game and of your active mods to find engines and parts, and never changes th
 
 | Menu | Page | What you can do |
 |---|---|---|
-| **Engine** | Engine Swap | Put any combustion engine of the game or of your other mods into any car with a combustion engine. BeamNG.drive 0.41 has 155 of them. 23 are simplified engines of traffic cars, listed only when you switch on "Traffic". Engines from mods are marked "(mod)", and the switch "Mods" hides them. |
+| **Engine** | Engine Swap | Put any combustion engine of the game or of your other mods into any car with a combustion engine. BeamNG.drive 0.41 has 155 such engines. 23 of them are simplified engines of traffic cars, listed only when you switch on "Traffic". Engines from mods are marked "(mod)". Switch off "Mods" to hide them. |
 | | Parts & Boost | Fit the parts the game has for that engine: turbo, supercharger, intake, ECU, internals, exhaust, radiator, oil pan and nitrous. On top of those, SimpleTune adds a Straight Pipe exhaust, a Custom Turbo Manifold that takes any turbo and a Belt Supercharger Kit that takes any supercharger, from the game or from your mods. Both kits fit any combustion engine and can be used together. |
 | | Quick Tune | Power, rev limit, limiter drop, boost and an Indestructible engine option. Electric cars have power, motor braking and an Indestructible motors option. |
-| **Drivetrain** | Drivetrain | Fit the car's own gearboxes, transfer cases, differentials, final drives, clutches and torque converters, on electric cars also the motors. A slider makes the whole gearing shorter or longer. Cars with an adjustable center differential or a motor on each axle also have a front/rear power split. A differential that gets no drive is taken out, and fitted again when it gets drive back. |
+| **Drivetrain** | Drivetrain | Fit the car's own gearboxes, transfer cases, differentials, final drives, clutches and torque converters, on electric cars also the motors. A slider makes the whole gearing shorter or longer. Cars with an adjustable center differential or a motor on each axle also have a front/rear power split. A differential that gets no drive is taken out. When it gets drive back, one that matches the other axle is fitted. |
 | **Handling** | Tires & Grip | Tire type, wheels and tires, plus grip and pressure sliders. |
 | | Suspension & Brakes | Stiffness, damping, sway bar and ride height per axle, brake force, brake balance and handbrake. Presets (Comfort, Sport, Track, Drift, Off-road), and the car's own suspension and brake parts. |
 | | Steering | The game's own wheel alignment settings (toe, camber, caster and so on) within the game's limits, and the car's own steering parts. |
@@ -140,8 +146,8 @@ Good to know:
   and one with leaf springs has no height slider.
 - **Sliders** work while driving. Changing a part or an alignment value rebuilds the car on the
   spot, which also repairs it.
-- **Save a build to keep your sliders.** Slider settings that are not in a saved build are gone when
-  you close the game.
+- **Save a build to keep your work.** Slider settings that are not in a saved build are gone when you
+  pick another car or close the game.
 - **The first time** you open Engine Swap, all vehicle files are scanned, which takes about 10 to 40
   seconds. The result is kept until the game or SimpleTune is updated. After a change to your mods
   only the changed files are read again.
@@ -208,24 +214,25 @@ and they are listed here so that nobody mistakes them for data.
 - **Sound.** No recording is replaced: the pipe ends are opened and the game's exhaust equalizer is
   changed. The pipe is up to 6.4 dB louder than the engine's own recording, which is more than the
   game allows itself.
-- **Where the sound comes from.** How loudness and rasp follow revs and load is based on published
+- **What the sound is based on.** How loudness and rasp rise with the revs comes from published
   measurements of a 1.5 l four cylinder
-  ([Moustafa 1989](https://journals.ekb.eg/article_25871_00df6c1bb8333f1ae745727c083791c3.pdf)), and
-  where the pipe booms on measured gas temperatures
-  ([van der Walt 2002](https://eprints.soton.ac.uk/465030/1/905545.pdf)). Those are single engines,
-  read from scanned papers and used for every engine, scaled to its rev limit and to a bit under
-  half their strength. Everything else is chosen, not measured: the pops when you
-  lift off, the extra bass, the size of the boom, the share a diesel gets and what a turbine takes
-  away.
+  ([Moustafa 1989](https://journals.ekb.eg/article_25871_00df6c1bb8333f1ae745727c083791c3.pdf)). The
+  gas temperatures that decide where the pipe booms are measured too
+  ([van der Walt 2002](https://eprints.soton.ac.uk/465030/1/905545.pdf)). Both papers are about
+  single engines. Their numbers were read from scanned pages and are used for every engine, scaled to
+  its rev limit and to a bit under half their strength.
+- **What is chosen, not measured:** how much quieter and duller the pipe gets without load, the pops
+  when you lift off, the extra bass, the size of the boom, how little rasp a diesel gets and how much
+  a turbo takes away.
 
 ### Custom Turbo Manifold and Belt Supercharger Kit
 
 - **Neither exists in the game.** The data of the turbo or supercharger is copied from its own car
   and linked to your engine in memory when the car is built. It adds no looks, no weight and no
   crash damage of its own.
-- **Turbo size.** The game's turbos follow engine speed, not gas flow. So the turbo's map is
-  stretched to your engine's rev range (between 0.4 and 2.5 times), and engine size plays no part. A
-  supercharger keeps its pulley ratio.
+- **Turbo size.** The game's turbos follow engine speed, not gas flow. So the turbo's data is
+  stretched to your engine's rev range (0.4 to 2.5 times), and the size of the engine plays no part.
+  A supercharger keeps its pulley ratio.
 - **Turbos without a boost value.** Some turbos get their boost from their own car's computer. They
   are given half of what their compressor can do.
 - **Too much power is possible.** With both kits fitted the game multiplies the two effects. The
@@ -249,7 +256,9 @@ and they are listed here so that nobody mistakes them for data.
 - **Suspension presets** (including Drift) come from general setup practice. They were checked for
   applying correctly, not for lap times.
 - **Body weight and balance.** Only part of the car's weight can be removed or moved before the
-  game's physics become unstable, so the range depends on the car.
+  game's physics become unstable, so the range depends on the car. At the lightest setting a few
+  vehicles, such as the Bruckell Lansdale, can still become unstable, and the game then removes them.
+  A fix is being worked on.
 - **Downforce and air resistance** are plain forces on the body, not real aerodynamics. How much air
   the car itself pushes is estimated from its size, and downforce adds some air resistance.
 
@@ -258,14 +267,14 @@ and they are listed here so that nobody mistakes them for data.
 - **Weight of a swapped engine.** The weights are the game's own, for the engine block and what is
   part of it. Turbo, intake, exhaust and gearbox keep the weight of the car's own parts, and the car
   keeps the looks of its own engine. A heavier engine gets stronger mounts, or it would tear itself
-  out. Engines of traffic cars and a few others don't say what they weigh, and the car's weight then
-  stays as it is.
+  out. Engines of traffic cars and the one of the WL-40 wheel loader don't say what they weigh, and
+  the car's weight then stays as it is.
 - **Gearbox swaps.** The game's own simulation of the new gearbox runs from then on, but the weight
   and the looks stay, and a gear lever of the wrong kind stands still. The car keeps its own clutch
   or torque converter if the new gearbox takes the same kind. If not, one comes along and is matched
   to the engine with simple rules.
-- **Gear ratios.** The car's gearbox really gets the new ratios, also one you could not change like
-  this in real life, and while driving. The speed shown is the one at the rev limit, not one the
+- **Gear ratios.** The gearbox really gets the new ratios, even while you drive. In real life many
+  gearboxes can't be changed like this. The speed shown is the one at the rev limit, not one the
   engine is sure to reach. Where a step between two gears gets bigger, an automatic shifts up later,
   so that it doesn't shift back down at once.
 - **Launch control** uses the second rev limiter that the game's engines have for the two-step of
@@ -304,30 +313,39 @@ and they are listed here so that nobody mistakes them for data.
   code holds the names of the parts, not the parts themselves, so a build made with another mod needs
   that mod.
 - **Builds on another car model.** Only the engine, its parts and kits and the engine tune go along,
-  without the radiator and nitrous. In 1.2.0 a swapped gearbox goes along too.
+  without the radiator and nitrous. Between two electric models only the tune goes along.
 - **Not tested:** multiplayer (BeamMP), career mode, long drives, crash damage with tuned parts,
   towing trailers, heavy trucks with changed grip, and how most changes feel on a wheel or controller.
 - **Mods that change the same things** were not tested either, except Snow Anywhere!: its snow and
   the grip sliders work together.
 - **Log warnings.** The game logs that the mod's code is slow to load, about 0.2 s when your car is
   spawned or rebuilt and up to 0.3 s for some parts after a Lua reload. This is expected.
-- **Other systems than Windows.** Nothing in the mod is knowingly Windows specific, but it has never
-  been run elsewhere.
+- **Systems other than Windows.** The mod has never been run on one. As far as known, nothing in it
+  needs Windows.
 
-### Known bugs in 1.1.0, fixed in 1.2.0
+### Known bugs in 1.1.0 (the fixes will come with 1.2.0)
 
 - An engine without a turbo in one of the game's rally cars with anti-lag makes the game disable the
   car when you lift off the throttle.
-- A small engine in a heavy vehicle with an automatic gearbox hardly moves it.
+- A heavy vehicle with an automatic gearbox hardly moves with a small engine, because its torque
+  converter is too big for that engine.
+- Any change on Suspension & Brakes puts adaptive dampers and sway bars back to stock until you change
+  the drive mode again.
+- Two engines are missing from the list, because they share their name and power with another one: a
+  1.5L DOHC of the Covet and a 2.0L DOHC of the Pessima.
 
 ### Only in 1.2.0 (in development)
 
 - Gearboxes with a splitter or a high and low range behind them (five in the game, in trucks and the
-  ATV) are not in the list. Electric cars keep their own gearing.
+  ATV) are not in the list.
+- Electric cars keep their own gearing and have no launch control or boost per gear.
 - A gearbox made for a very different car can gear the car far too short or too long. The gearing
   and gear sliders and the car's own final drives help with that.
 - A CVT has no fixed gears, so it gets no gear sliders and no boost per gear.
-- Gearboxes from other mods were fitted, but not driven.
+- Gearboxes from other mods were only checked for being readable, not driven. A car with one needs that
+  mod to stay active.
+- A build loaded on another car model also brings its swapped gearbox, launch control and boost per
+  gear.
 - A build code made with 1.2.0 loses its gearbox and its gear and launch settings in 1.1.0.
 
 ## Code layout

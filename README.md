@@ -109,10 +109,11 @@ These are not on the `main` branch yet.
 - **Engine swaps** refuse an engine that the game could not start.
 - **The window** opens on Quick Tune, and Esc closes an open list before it closes the window.
 
-#### Later, in a version that is not decided yet
+#### Later, in versions that are not decided yet
 
-- **3D models for the Straight Pipe** on the ETK 800-Series, K-Series and I-Series and the
-  Autobello Piccolina. So far the pipe changes the sound and the power, not the looks.
+- **3D models for the Straight Pipe.** So far the pipe changes the sound and the power, not the
+  looks. The plan is to give every car its own model over time. The first ones are for the ETK
+  800-Series, K-Series and I-Series and the Autobello Piccolina.
 
 There are separate lists of [what is simplified in 1.2.0](#only-in-120-in-development) and
 [what it can't do](#only-in-120-in-development-1).

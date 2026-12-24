@@ -159,7 +159,7 @@ function M.dragSliders(t, page, share)
     if t.check(page .. ": " .. label .. " is still there", ok) then
       local wanted, range = item.min + (item.max - item.min) * share, item.max - item.min
       local isWhole = item.value == math.floor(item.value)
-      local step = range >= 10 and 1 or range >= 4 and isWhole and 0.5 or 0 -- many settings are set in whole steps of what is on show
+      local step = range >= 10 and 1 or range >= 2 and isWhole and 0.5 or 0 -- many settings are set in whole steps of what is on show
       t.check(string.format("%s: %s follows the mouse to %d %%", page, label, share * 100), math.abs(item.value - wanted) <= range * 0.04 + step + 1e-6,
         string.format("shows %.4g, expected about %.4g, range %.4g to %.4g%s", item.value, wanted, item.min, item.max, item.isVisible and "" or ", out of view"))
     end

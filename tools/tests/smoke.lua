@@ -1,4 +1,4 @@
--- SimpleTune: the main features on three cars, in about 20 seconds. Run it after every change.
+-- SimpleTune: the main features on two cars and a trailer, in about 20 seconds. Run it after every change.
 
 local pages = {"engine", "parts", "quickTune", "launch", "dyno", "drivetrain", "gearbox", "tires", "suspension", "steering", "body", "liveData", "presets", "settings"}
 

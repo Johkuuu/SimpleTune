@@ -39,7 +39,7 @@ These are on the `main` branch.
 - **Engine swaps** refuse an engine that the game could not start.
 - **The window** opens on Quick Tune, and Esc closes an open list before it closes the window.
 - **A big test** used every page and slider in every vehicle of the game (0.41), and swapped the
-  engine, the gearbox and both kits in each one with a combustion engine. What it found is fixed.
+  engine, the gearbox and both kits in each one that has them. What it found is fixed.
 
 ## Being worked on now
 
@@ -68,7 +68,8 @@ swapped engine changes the car's weight. New in 1.2.0:
 - **Gearbox swaps.** The game's own simulation of the new gearbox runs from then on, but the weight
   and the looks stay, and a gear lever of the wrong kind stands still. The car keeps its own clutch
   or torque converter if the new gearbox takes the same kind. If not, one comes along and is matched
-  to the engine with simple rules.
+  to the engine with simple rules. A gearbox of a mod that decides with its own code when to shift
+  does so with the game's code in a car that doesn't have it.
 - **Gear ratios.** The gearbox really gets the new ratios, even while you drive. In real life many
   gearboxes can't be changed like this. The speed shown is the one at the rev limit, not one the
   engine is sure to reach. Where a step between two gears gets bigger, an automatic shifts up later,

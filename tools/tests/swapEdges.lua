@@ -6,6 +6,7 @@ local drivetrainMatch = require("simpleTune/swap/drivetrainMatch")
 local engineCheck = require("simpleTune/swap/engineCheck")
 local engineStats = require("simpleTune/swap/engineStats")
 local shiftMatch = require("simpleTune/swap/shiftMatch")
+local vehicleCode = require("simpleTune/swap/vehicleCode")
 local vehicleConfig = require("simpleTune/vehicleConfig")
 
 local function curve(torque, maxRPM) return {{"rpm", "torque"}, {0, 0}, {1000, torque}, {maxRPM, torque}} end
@@ -16,13 +17,6 @@ end
 
 local function find(t, folder, part)
   return t.check("the engine " .. part, simpleTune_catalog.findEngine(folder, part)) or error("no engine " .. part, 0)
-end
-
-local function getUpvalue(func, name)
-  for i = 1, 60 do
-    local key, value = debug.getupvalue(func, i)
-    if key == name then return value end
-  end
 end
 
 -- The car's rev map, 0 without one, next to what its engine can do.
@@ -54,11 +48,10 @@ return {
   {name = "Swaps: code and data that only work in the engine's own car", run = function(t)
     local fileSystem, ownFile = FS, "/vehicles/testcar/lua/powertrain/ownTurbo.lua"
     local environment = setmetatable({FS = {fileExists = function(_, path) return path == ownFile or fileSystem:fileExists(path) end}}, {__index = _G})
-    local hasCode = getUpvalue(getUpvalue(engineCheck.apply, "dropForeignCode"), "hasCode")
-    setfenv(hasCode, environment)
+    setfenv(vehicleCode.exists, environment)
     local own, foreign = newEngine({turbochargerLuaFileName = "powertrain/ownTurbo"}), newEngine({turbochargerLuaFileName = "powertrain/ownTurbo"})
     local ok, err = pcall(function() engineCheck.apply(own, "testcar") engineCheck.apply(foreign, "covet") end)
-    setfenv(hasCode, _G)
+    setfenv(vehicleCode.exists, _G)
     t.check("both are taken", ok, err)
     t.equal("its own car has the code", own.turbochargerLuaFileName, "powertrain/ownTurbo")
     t.equal("another one doesn't", foreign.turbochargerLuaFileName, nil)

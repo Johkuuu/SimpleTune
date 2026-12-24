@@ -6,6 +6,7 @@ local M = {}
 local tableSchema = require("jbeam/tableSchema")
 local donorResolver = require("simpleTune/swap/donorResolver")
 local gearboxChain = require("simpleTune/swap/gearboxChain")
+local vehicleCode = require("simpleTune/swap/vehicleCode")
 
 local sectionNames = {"gearbox", "clutch", "torqueConverter", "vehicleController"}
 
@@ -52,10 +53,21 @@ local function checkRatios(gearbox, deviceType)
   if forward == 0 then error("it has no forward gears") end
 end
 
--- Raises an error if the gearbox can't be used in another car. Returns:
+-- Some mods bring code of their own that decides when the gearbox shifts. A car that doesn't find it
+-- starts without any way to drive it. Without a name here the game takes its own code for this type
+-- of gearbox. The two places are the ones the game looks in, the first only among the shared files.
+local function dropForeignLogic(controller, model)
+  local name = tostring(controller.shiftLogicName)
+  local isFound = vehicleCode.exists("controller/vehicleController/shiftLogic/" .. name)
+    or vehicleCode.exists("controller/shiftLogic-" .. name, model)
+  if not isFound then controller.shiftLogicName = nil end
+end
+
+-- model: the vehicle folder of the car it is for. Raises an error if the gearbox can't be used in
+-- another car. Returns:
 --   gearbox, coupling: their powertrain devices, coupling is nil if the engine drives it directly
 --   sections: "gearbox", "vehicleController" and the coupling's name -> that section
-function M.resolve(folder, partName)
+function M.resolve(folder, partName, model)
   local root = donorResolver.build(folder, partName, nil, keepGearboxSections)
   local devices = {}
   if type(root.powertrain) == "table" then tableSchema.processTableWithSchemaDestructive(root.powertrain, devices, {}, true) end
@@ -66,6 +78,7 @@ function M.resolve(folder, partName)
     donorResolver.dropUnresolved(sections[name])
   end
   checkRatios(sections.gearbox, chain.gearbox.type)
+  dropForeignLogic(sections.vehicleController, model)
   return {gearbox = chain.gearbox, coupling = chain.coupling, sections = sections}
 end
 

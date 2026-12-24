@@ -118,11 +118,11 @@ local function changeEngine(vehicleId, vehicle, entry, model)
 end
 
 -- Last, so that the gearbox is matched to the engine the car ends up with.
-local function swapGearbox(vehicleId, vehicle, request)
+local function swapGearbox(vehicleId, vehicle, request, model)
   local ok, err = pcall(function()
     if not partNames.isRequest(request) then error("its name is not usable") end
     if not hasCombustionEngine(vehicle) then error("this vehicle has no combustion engine") end
-    gearboxGraft.apply(vehicle, gearboxDonor.resolve(request.folder, request.part), engineStats.measure(vehicle))
+    gearboxGraft.apply(vehicle, gearboxDonor.resolve(request.folder, request.part, model), engineStats.measure(vehicle))
   end)
   vehicle[gearboxKey] = {applied = ok, id = request.id, name = request.name or "Unknown gearbox", mod = request.mod}
   if ok then
@@ -136,7 +136,7 @@ local function onJbeamLoadingPhase1(_, vehicleId, vehicle, _, config)
   if type(config) ~= "table" or type(config[vehicleConfig.key]) ~= "table" then return end
   local entry = vehicleConfig.clean(config[vehicleConfig.key])
   if entry.engine or entry.kits then changeEngine(vehicleId, vehicle, entry, config.model) end
-  if entry.gearbox then swapGearbox(vehicleId, vehicle, entry.gearbox) end
+  if entry.gearbox then swapGearbox(vehicleId, vehicle, entry.gearbox, config.model) end
   if vehicle[resultKey] and vehicle[resultKey].applied then match("shift points", drivetrainMatch.lowerDefaults, vehicle) end
 end
 

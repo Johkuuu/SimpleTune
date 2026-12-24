@@ -4,6 +4,8 @@
 
 local M = {}
 
+local vehicleCode = require("simpleTune/swap/vehicleCode")
+
 -- Curves that change the torque a little. The engine also runs without them.
 local optionalCurves = {"torqueModMult", "torqueModIntake", "torqueModExhaust", "torqueCompressionBrake"}
 
@@ -33,16 +35,9 @@ local function isCurve(rows)
   return true
 end
 
--- A car only finds the code of its own vehicle folder and what is shared by all cars.
-local function hasCode(name, model)
-  if type(name) ~= "string" then return false end
-  return FS:fileExists("lua/vehicle/" .. name .. ".lua")
-    or type(model) == "string" and FS:fileExists("/vehicles/" .. model .. "/lua/" .. name .. ".lua")
-end
-
 local function dropForeignCode(engine, model)
   for _, key in ipairs(codeKeys) do
-    if engine[key] ~= nil and not hasCode(engine[key], model) then engine[key] = nil end
+    if engine[key] ~= nil and not vehicleCode.exists(engine[key], model) then engine[key] = nil end
   end
 end
 

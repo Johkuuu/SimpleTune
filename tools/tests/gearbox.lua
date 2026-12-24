@@ -121,6 +121,28 @@ return {
     end
     t.note(string.format("%d gearboxes, %d without traffic and duplicates: %s", #simpleTune_catalog.getGearboxes(), listed, serialize(counts)))
   end},
+  {name = "Gearbox: shift code that only its own car has", run = function(t)
+    t.loadCatalog()
+    local gearboxDonor = require("simpleTune/swap/gearboxDonor")
+    local function getLogic(gearbox, model)
+      local ok, donor = pcall(gearboxDonor.resolve, gearbox.folder, gearbox.part, model)
+      return ok and donor.sections.vehicleController.shiftLogicName or nil
+    end
+    local first, count = nil, 0
+    for i, gearbox in ipairs(simpleTune_catalog.getGearboxes()) do
+      local own = getLogic(gearbox, gearbox.folder)
+      if own and not getLogic(gearbox, "covet") then
+        count, first = count + 1, first or gearbox
+        t.check("only gearboxes of mods bring such code", gearbox.mod, gearbox.id .. ": " .. tostring(own))
+      end
+      if i % 5 == 0 then t.frames() end
+    end
+    t.note(count .. " gearboxes with code of their own car")
+    if not first then return end
+    t.spawn("covet", "turbo")
+    checkBox(t, first.id, select(2, swap(t, first.folder, first.part)))
+    checkDrive(t, "covet with " .. first.id, 8, 8)
+  end},
   {name = "Gearbox: the page and its buttons", run = function(t)
     t.loadCatalog()
     t.spawn("covet", "turbo")

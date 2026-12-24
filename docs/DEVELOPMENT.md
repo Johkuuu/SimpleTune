@@ -19,7 +19,7 @@ These are on the `main` branch.
   the brake, and turbo boost set separately for each gear.
 - **Dyno**, a new page: the power and torque curves of the engine. Faint lines behind them show the
   car before you changed it.
-- **A ratio slider for every gear** on the Drivetrain page, with the speed each gear reaches.
+- **A ratio slider for every forward gear** on the Drivetrain page, with the speed each gear reaches.
 - **Weight of a swapped engine.** The car gets heavier or lighter with the engine you put in, and
   the engine list shows what each one weighs.
 - **Better fitting after a swap.** The radiator is matched to the turbo and supercharger kits too, a
@@ -63,6 +63,8 @@ swapped engine changes the car's weight. New in 1.2.0:
   part of it. Turbo, intake, exhaust and gearbox keep the weight of the car's own parts. A heavier
   engine gets stronger mounts, or it would tear itself out. Engines of traffic cars and the one of
   the WL-40 wheel loader don't say what they weigh, and the car's weight then stays as it is.
+- **Torque converter after an engine swap.** How much smaller it gets for a small engine comes from a
+  simple rule that Claude chose, not from a real part.
 - **Gearbox swaps.** The game's own simulation of the new gearbox runs from then on, but the weight
   and the looks stay, and a gear lever of the wrong kind stands still. The car keeps its own clutch
   or torque converter if the new gearbox takes the same kind. If not, one comes along and is matched

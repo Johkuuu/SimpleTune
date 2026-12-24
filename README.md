@@ -275,7 +275,7 @@ for BeamNG.drive **0.41**, the only version it was tested on:
 - **Gearbox Swap**, a new page: put a gearbox from another car or mod into yours.
 - **Launch & Boost**, a new page: launch control, and turbo boost set for each gear.
 - **Dyno**, a new page: the power and torque curves of the engine.
-- **Gear ratio sliders**, one for every gear.
+- **Gear ratio sliders**, one for every forward gear.
 - **Engine weight:** the car gets heavier or lighter with the engine you put in.
 - **Fixes** for the [known bugs in 1.1.0](#known-bugs-in-110).
 

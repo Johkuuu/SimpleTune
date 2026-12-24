@@ -40,9 +40,12 @@ These are on the `main` branch.
   weight goes back to stock and a message tells you. If the car was already thrown far away by then,
   the game can still remove it.
 - **Engine swaps** refuse an engine that the game could not start.
+- **Electric cars with different motors** can show a little less power than in 1.1.0. The car has not
+  changed: the peak of all motors together is shown now, not the sum of each motor's own peak.
 - **The window** opens on Quick Tune, and Esc closes an open list before it closes the window.
 - **Replacing the mod while the game runs.** If you switch an older SimpleTune off in the mod manager and
-  put 1.2.0 in its place, the new version takes over at once. Restarting the game after an update is
+  put 1.2.0 in its place, the window is the new one at once. A car that is already on the map keeps the
+  old code until you reload it (Ctrl+R), and a message says so. Restarting the game after an update is
   still the safe way: a zip that is overwritten while the game uses it can't be read until then.
 - **A big test** used every page and slider in every vehicle of the game (0.41), and swapped the
   engine, the gearbox and both kits in each one that has them. What it found is fixed.
@@ -77,7 +80,9 @@ swapped engine changes the car's weight. New in 1.2.0:
   and the looks stay, and a gear lever of the wrong kind stands still. The car keeps its own clutch
   or torque converter if the new gearbox takes the same kind. If not, one comes along and is matched
   to the engine with simple rules. A gearbox of a mod that decides with its own code when to shift
-  does so with the game's code in a car that doesn't have it.
+  does so with the game's code in a car that doesn't have it. The same goes for a turbo, supercharger
+  or cooling that a mod's engine runs with its own code. If the game's code can't run such a turbo or
+  supercharger, the engine comes without it, and only the console says so.
 - **Gear ratios.** The gearbox really gets the new ratios, even while you drive. In real life many
   gearboxes can't be changed like this. The speed shown is the one at the rev limit, not one the
   engine is sure to reach. Where a step between two gears gets bigger, an automatic shifts up later,
@@ -98,7 +103,8 @@ its [known bugs](../README.md#known-bugs-in-110) and the lightest body weight: t
 with 1.2.0. New in 1.2.0:
 
 - The big test drove each car for a few seconds and with one engine, one gearbox and one turbo and
-  supercharger picked at random. So most of the possible swaps have still never been driven. One
+  supercharger picked at random. It used each vehicle in the game's default version of it, as did the
+  test of the body weight limits. So most of the possible swaps have still never been driven. One
   trailer, the frameless dump trailer, was left out: the game stops it with an error of its own.
 - Gearboxes with a splitter or a high and low range behind them are not in the list. On BeamNG.drive
   0.41 these are five gearboxes, in trucks and the ATV.

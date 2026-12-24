@@ -13,7 +13,7 @@ local im = ui_imgui
 
 local x, y, width, height -- where the window was in the last frame, nil before the first one
 local grabX, grabY = 0, 0 -- from the mouse to the window's corner
-local wasDown, isMoving = false, false
+local wasDown, isMoving, isResizing = false, false, false
 local position, pivot = im.ImVec2(0, 0), im.ImVec2(0, 0) -- reused, so that nothing is created per frame
 
 -- A window that is larger than the screen keeps its title bar in view.
@@ -30,7 +30,9 @@ function M.beforeBegin(minSize, maxSize)
   maxSize.x, maxSize.y = math.max(screenWidth, minSize.x), math.max(screenHeight, minSize.y)
   im.SetNextWindowSizeConstraints(minSize, maxSize)
   im.SetNextWindowViewport(viewport.ID) -- never becomes a window of its own outside the game
-  if not x then return end
+  -- ImGui works out the new size from the window's corner. Moving that while a side is dragged
+  -- past the end of the screen would make the window grow on every frame, so it waits.
+  if not x or isResizing then return end
 
   local wantedX, wantedY = x, y
   if isMoving and im.IsMouseDown(0) then
@@ -66,6 +68,8 @@ end
 -- Call inside the window, every frame it is drawn.
 function M.remember()
   local corner, size = im.GetWindowPos(), im.GetWindowSize()
+  local hasNewSize = x ~= nil and (size.x ~= width or size.y ~= height)
+  isResizing = im.IsMouseDown(0) and (isResizing or wasDown and hasNewSize and not isMoving)
   watchDrag(corner.x, corner.y)
   x, y, width, height = corner.x, corner.y, size.x, size.y
 end

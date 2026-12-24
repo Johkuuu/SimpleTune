@@ -8,6 +8,7 @@ local M = {}
 
 local couplingMatch = require("simpleTune/swap/couplingMatch")
 local engineStats = require("simpleTune/swap/engineStats")
+local shiftMatch = require("simpleTune/swap/shiftMatch")
 
 local logTag = "simpleTune"
 local idleMargin = 1.15   -- never shift down or launch closer to idle than this
@@ -19,6 +20,13 @@ local controllerRPMKeys = {
   "cvtLowRPM", "cvtHighRPM"
 }
 local clutchRPMKeys = {"engageRPMStart", "engageRPMEnd"}
+
+-- What the game takes for a car that says nothing, and the most it can be: a share of the
+-- redline. A truck engine would never reach the game's values.
+local defaultRPMs = {
+  lowShiftDownRPM = {2000, 0.31}, highShiftDownRPM = {3500, 0.54}, lowShiftUpRPM = {2500, 0.42}, highShiftUpRPM = {5000, 0.77},
+  clutchLaunchStartRPM = {2000, 0.31}, clutchLaunchTargetRPM = {3000, 0.46}
+}
 
 local function scaleRPM(section, keys, factor, minRPM)
   if type(section) ~= "table" then return end
@@ -56,13 +64,27 @@ local function fillTank(tank, fuel)
   tank.energyDensity, tank.fuelLiquidDensity = values.energyDensity, values.liquidDensity
 end
 
+local function usesTank(engine, tankName)
+  local storage = engine.energyStorage
+  return storage == tankName or type(storage) == "table" and tableContains(storage, tankName)
+end
+
+-- A second engine that runs from the same tank has to take the new fuel too, or it would
+-- find nothing in there it can burn.
+local function convertOtherEngines(vehicle, tankName, fuel)
+  for _, device in pairs(vehicle.powertrain or {}) do
+    local engine = type(device) == "table" and device.type == "combustionEngine" and vehicle[device.name]
+    if type(engine) == "table" and usesTank(engine, tankName) then engine.requiredEnergyType = fuel end
+  end
+end
+
 local function convertTanks(vehicle)
-  local engine = vehicle.mainEngine
-  local names = type(engine.energyStorage) == "table" and engine.energyStorage or {engine.energyStorage}
+  local fuel = vehicle.mainEngine.requiredEnergyType or "gasoline"
   for _, tank in pairs(vehicle.energyStorage or {}) do
-    if type(tank) == "table" and tank.type == "fuelTank" and tableContains(names, tank.name) then
+    if type(tank) == "table" and tank.type == "fuelTank" and usesTank(vehicle.mainEngine, tank.name) then
       vehicle[tank.name] = vehicle[tank.name] or {}
-      fillTank(vehicle[tank.name], engine.requiredEnergyType or "gasoline")
+      fillTank(vehicle[tank.name], fuel)
+      convertOtherEngines(vehicle, tank.name, fuel)
     end
   end
 end
@@ -79,7 +101,9 @@ local function matchRevs(vehicle, engine, before, after)
   if not (before.redline and after.redline and before.redline > 0) then return end
   local factor = after.redline / before.redline
   local minRPM = (tonumber(engine.idleRPM) or 0) * idleMargin
+  vehicle.vehicleController = vehicle.vehicleController or {}
   scaleRPM(vehicle.vehicleController, controllerRPMKeys, factor, minRPM)
+  shiftMatch.scaleMap(vehicle.vehicleController, factor, minRPM)
   scaleRPM(vehicle.clutch, clutchRPMKeys, factor, minRPM)
 end
 
@@ -107,6 +131,19 @@ function M.apply(vehicle, before)
   for _, step in ipairs(steps) do
     local ok, err = pcall(step[2])
     if not ok then log("W", logTag, string.format("Could not match the %s to the engine: %s", step[1], tostring(err))) end
+  end
+end
+
+-- Lowers what the game takes for a car that says nothing, for an engine that revs lower. Call it
+-- last: a swapped gearbox would take these values for shift points the engine asks for.
+function M.lowerDefaults(vehicle)
+  local redline = engineStats.measure(vehicle).redline
+  if not redline then return end
+  local minRPM = (tonumber(vehicle.mainEngine.idleRPM) or 0) * idleMargin
+  vehicle.vehicleController = vehicle.vehicleController or {}
+  for key, default in pairs(defaultRPMs) do
+    local highest = math.max(default[2] * redline, minRPM)
+    if vehicle.vehicleController[key] == nil and highest < default[1] then vehicle.vehicleController[key] = highest end
   end
 end
 

@@ -16,6 +16,7 @@ local widgets = require("simpleTune/ui/widgets")
 --          find            (folder, part) -> the catalog entry, nil if it is gone
 --          swap, restore   (vehicleId, entry), (vehicleId)
 --          getSwap         (info) -> {applied, id, name, mod}, nil if the car has its own
+--          hasRequest      (vehicleId) -> true if a swap is stored, also if the car can't run with it
 --          drawFitted      (info) draws more about what is fitted, may be left out
 --          showsFitted     true to name what is fitted, for what the window's header doesn't show
 --          getBlockReason  (info) -> why this car can't be changed, nil if it can
@@ -42,6 +43,9 @@ function M.new(options)
     local reason = options.getBlockReason(state.info)
     if reason then
       widgets.mutedText(reason)
+      -- The swap itself can be why the car reports no engine, so there is a way back. Not while the
+      -- car is being rebuilt: a second click on "Swap" would land on it.
+      if state.info and options.hasRequest(state.vehicleId) and widgets.button("Restore original", true) then options.restore(state.vehicleId) end
       return
     end
     local swap, selected = options.getSwap(state.info), list.getSelected()

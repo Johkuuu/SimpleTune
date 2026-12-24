@@ -53,6 +53,12 @@ local function highestSetting(value)
   return result
 end
 
+-- What the wastegate lets through at most, however much more the compressor could do.
+function M.getAllowedPSI(turbo)
+  local start = highestSetting(turbo.wastegateStart) or 0
+  return start + ((highestSetting(turbo.wastegateLimit) or start + 0.01) - start) * 0.5
+end
+
 local function turboCoef(turbo, share, mapRPM, allowedPSI)
   local rpm = share * mapRPM
   local exhaust = math.min(interpolate(turbo.engineDef, rpm, 3), 1)
@@ -88,8 +94,7 @@ local estimators = {}
 function estimators.turbocharger(turbo)
   local mapRPM = 0
   for _, row in ipairs(turbo.engineDef) do mapRPM = math.max(mapRPM, type(row) == "table" and tonumber(row[1]) or 0) end
-  local start = highestSetting(turbo.wastegateStart) or 0
-  local allowedPSI = start + ((highestSetting(turbo.wastegateLimit) or start + 0.01) - start) * 0.5
+  local allowedPSI = M.getAllowedPSI(turbo)
   local sum = 0
   for _, share in ipairs(revShares) do sum = sum + turboCoef(turbo, share, mapRPM, allowedPSI) end
   return sum / #revShares - 1

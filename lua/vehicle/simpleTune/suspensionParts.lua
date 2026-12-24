@@ -37,9 +37,28 @@ local function getBypassNames()
   local names = {}
   for _, controller in pairs(v.data.controller or {}) do
     local section = controller.fileName == "bypassDampers" and v.data[controller.name]
-    for _, damper in pairs(section and tableFromHeaderTable(section.dampers or {}) or {}) do names[damper.beamName] = true end
+    for _, damper in pairs(section and tableFromHeaderTable(section.dampers or {}) or {}) do names[damper.beamName or ""] = true end
   end
   return names
+end
+
+-- Hydraulics set the length of their beams, and pumps like those of a lowrider the stiffness
+-- too, so they are no springs to tune. Returns a function: beam -> true if it is one of them.
+local function newHydraulicsFinder()
+  local names, ids = {}, {}
+  for _, controller in pairs(v.data.controller or {}) do
+    if controller.fileName == "hydraulicSuspension" then
+      local options = v.data[controller.name]
+      local section = v.data[controller.hydraulicBeams or type(options) == "table" and options.hydraulicBeams or "hydraulicsData"]
+      for _, row in pairs(type(section) == "table" and section or {}) do
+        if type(row) == "table" and row.beamName then names[row.beamName] = true end
+      end
+    end
+  end
+  for _, hydro in pairs(v.data.hydros or {}) do
+    if hydro.beamCID then ids[hydro.beamCID] = true end
+  end
+  return function(beam) return ids[beam.cid] or beam.name and names[beam.name] or false end
 end
 
 -- Returns a function: node ID -> "front" or "rear", going by the closest wheel.
@@ -111,7 +130,7 @@ end
 -- Returns {front = axle, rear = axle}, see newAxle.
 function M.read()
   local axles = {front = newAxle(), rear = newAxle()}
-  local findAxle, bypassNames = newAxleFinder(), getBypassNames()
+  local findAxle, bypassNames, isHydraulic = newAxleFinder(), getBypassNames(), newHydraulicsFinder()
 
   local function add(list, nodeId, item)
     local axle = item and axles[findAxle(nodeId)]
@@ -119,7 +138,7 @@ function M.read()
   end
 
   for _, beam in pairs(v.data.beams or {}) do
-    if beam.partOrigin and not beam.wheelID and v.data.nodes[beam.id1] and v.data.nodes[beam.id2] then
+    if beam.partOrigin and not beam.wheelID and not isHydraulic(beam) and v.data.nodes[beam.id1] and v.data.nodes[beam.id2] then
       local partName = beam.partOrigin:lower()
       add("springs", beam.id1, readSpring(beam, partName))
       add("dampers", beam.id1, readDamper(beam, partName, bypassNames))

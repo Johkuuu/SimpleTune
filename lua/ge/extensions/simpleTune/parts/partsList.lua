@@ -4,6 +4,7 @@ local M = {}
 
 local jbeamIO = require("jbeam/io")
 local originals = require("simpleTune/parts/originals")
+local slotRules = require("simpleTune/parts/slotRules")
 local slotTree = require("simpleTune/parts/slotTree")
 
 -- The slots of a newly fitted part are not in the tree before the game rebuilds the
@@ -28,28 +29,34 @@ local function isRemembered(remembered, path)
 end
 
 -- parts: slot path -> part name ("" is empty). Changes the tree.
--- A part that doesn't exist, for example because its mod was removed, leaves its slot as
--- it is. Returns the updated originals, see originals.lua, the number of those parts, and
--- the number of parts for slots that this version of the car doesn't have.
+-- The list can come from a stranger's build code. A part that doesn't exist, for example
+-- because its mod was removed, or that the slot can't take leaves its slot as it is. Returns
+-- the updated originals, see originals.lua, the number of those parts, and the number of
+-- parts for slots that this version of the car doesn't have.
 function M.fit(ioCtx, tree, remembered, parts)
   local paths, known = tableKeys(parts), jbeamIO.getAvailableParts(ioCtx) or {}
+  local canHold = slotRules.new(ioCtx, tree)
   local skipped, unplaced = 0, 0
   table.sort(paths, function(a, b) -- a part comes before its own sub-parts
     if #a ~= #b then return #a < #b end
     return a < b
   end)
   for _, path in ipairs(paths) do
-    local slot = slotTree.find(tree, path)
-    if parts[path] ~= "" and not known[parts[path]] then
+    local slot, partName = slotTree.find(tree, path), parts[path]
+    if partName ~= "" and not known[partName] then
       skipped = skipped + 1
-    elseif slot and (slot.chosenPartName or "") ~= parts[path] then
-      remembered = originals.remember(remembered, tree, path)
-      slotTree.setPart(ioCtx, slot, parts[path])
-    elseif not slot and isRemembered(remembered, path) then
-      slot = addSlot(tree, path)
-      if slot then slot.chosenPartName = parts[path] end
-    elseif not slot and parts[path] ~= "" then
-      unplaced = unplaced + 1
+    elseif not slot or (slot.chosenPartName or "") ~= partName then
+      local isAllowed = canHold(path, partName)
+      if isAllowed == false then
+        skipped = skipped + 1
+      elseif isAllowed and slot then
+        remembered = originals.remember(remembered, tree, path)
+        slotTree.setPart(ioCtx, slot, partName)
+      elseif isAllowed and isRemembered(remembered, path) then
+        addSlot(tree, path).chosenPartName = partName
+      elseif partName ~= "" then
+        unplaced = unplaced + 1
+      end
     end
   end
   return remembered, skipped, unplaced

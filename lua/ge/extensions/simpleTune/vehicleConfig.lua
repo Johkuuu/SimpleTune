@@ -11,6 +11,8 @@ local M = {}
 
 M.key = "simpleTune"
 
+local maxLevels = 50 -- slots inside slots; the game goes no deeper either
+
 local ownRebuilds = {} -- vehicleId -> how many times this mod has rebuilt the vehicle
 
 local function getConfig(vehicleId)
@@ -37,6 +39,20 @@ local function cleanPart(request, withParts)
   return clean
 end
 
+-- A copy of a remembered slot (see parts/originals.lua) and what is inside it, nil if it is
+-- not one.
+local function cleanSlot(slot, level)
+  if type(slot) ~= "table" or type(slot.path) ~= "string" or level > maxLevels then return nil end
+  local clean = {path = slot.path, chosenPartName = stringOrNil(slot.chosenPartName)}
+  if type(slot.children) == "table" then
+    clean.children = {}
+    for name, child in pairs(slot.children) do
+      if type(name) == "string" then clean.children[name] = cleanSlot(child, level + 1) end
+    end
+  end
+  return clean
+end
+
 -- The entry comes from a car config, which may be a shared .pc file edited by hand. Returns a
 -- copy with every section of the expected type; anything else is left out.
 function M.clean(entry)
@@ -51,7 +67,7 @@ function M.clean(entry)
   if type(entry.originalParts) == "table" then
     clean.originalParts = {}
     for path, slot in pairs(entry.originalParts) do
-      if type(path) == "string" and type(slot) == "table" then clean.originalParts[path] = deepcopy(slot) end
+      if type(path) == "string" then clean.originalParts[path] = cleanSlot(slot, 1) end
     end
   end
   if type(entry.originalAlignment) == "table" then
@@ -109,6 +125,13 @@ function M.isSameCar(tune, vehicleId)
   local origin = getOriginFile(vehicleId)
   if origin or tune.originFile then return origin == tune.originFile end
   return ownRebuilds[vehicleId] ~= nil and ownRebuilds[vehicleId] ~= tune.rebuild
+end
+
+-- For onVehicleReplaced: true if the game has put the same car in its own place, as its livery
+-- editor and the career's repair shop do. Such a car brings its whole config along, one that the
+-- player picks comes from a file.
+function M.isPutBack(tune, vehicleId)
+  return M.getConfigFile(vehicleId) == nil and M.isSameCar(tune, vehicleId)
 end
 
 -- Notes in the tune which car it belongs to now, for the next isSameCar.

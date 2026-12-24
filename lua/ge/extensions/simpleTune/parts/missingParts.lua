@@ -59,8 +59,8 @@ function M.findExtras(build, skippedParts, unplacedParts)
   if missingGearbox then return "The build was loaded without its gearbox. " .. missingGearbox end
   if missingKit then return "The build was loaded without its kit. " .. missingKit end
   if skippedParts > 0 then
-    return string.format("The build was loaded, but %d of its parts were not found and were left as they are. "
-      .. "They may come from a mod that is not active.", skippedParts)
+    return string.format("The build was loaded, but %d of its parts were not found or don't fit this car, so the car's own "
+      .. "ones stay. They may come from a mod that is not active.", skippedParts)
   end
   if unplacedParts > 0 then
     return string.format("The build was loaded. Parts left out, as this version of the car has no place for them: %d.",

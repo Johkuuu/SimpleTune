@@ -41,6 +41,7 @@ end
 local ways = {
   {"throttle, then brake", first = {throttle = 1}, wait = 0.15, held = {throttle = 1, brake = 1}},
   {"brake, then throttle", first = {brake = 1}, wait = 0.3, held = {throttle = 1, brake = 1}},
+  {"brake until it drives back, then throttle", first = {brake = 1}, wait = 0.8, held = {throttle = 1, brake = 1}},
   {"handbrake", before = {throttle = 0.6, parkingbrake = 1}, first = {parkingbrake = 1}, wait = 1, held = {throttle = 1, parkingbrake = 1}}
 }
 
@@ -52,7 +53,7 @@ local function checkLaunch(t, name, way, revs, reach)
   press(t, way.first)
   t.sleep(way.wait)
   press(t, way.held)
-  t.sleep(2)
+  t.sleep(2.5)
   local held, car = watch(t, 1.5), read(t)
   t.note(string.format("%s: %.0f to %.0f RPM, boost %.1f psi, speed %.2f m/s, gear %s", what, held.low, held.high, held.boost, held.moving, tostring(car.gear)))
   t.equal(what .. ": state", car.state, "holding")

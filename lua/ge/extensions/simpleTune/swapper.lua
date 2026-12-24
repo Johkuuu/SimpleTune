@@ -40,13 +40,13 @@ local function match(what, func, ...)
   if not ok then log("W", logTag, "Could not match the car's " .. what .. " to the engine: " .. tostring(err)) end
 end
 
--- before: the engineStats of the car's own engine. Returns the weight of both engines, see
--- weightMatch.lua, or nil if the car's weight could not be changed.
-local function swapEngine(vehicle, request, before)
+-- before: the engineStats of the car's own engine. model: the car's vehicle folder. Returns the
+-- weight of both engines, see weightMatch.lua, or nil if the car's weight could not be changed.
+local function swapEngine(vehicle, request, before, model)
   if not hasCombustionEngine(vehicle) then error("this vehicle has no combustion engine to replace") end
   if not before then error("the car's own engine could not be measured") end
   -- The donor is complete before the vehicle is touched, so a bad donor leaves it stock.
-  local donor = donorResolver.resolve(request.folder, request.part, request.parts)
+  local donor = donorResolver.resolve(request.folder, request.part, request.parts, model)
   local oldEngine = vehicle.mainEngine
   engineGraft.apply(vehicle, donor)
 
@@ -58,7 +58,7 @@ local function swapEngine(vehicle, request, before)
   log("W", logTag, "Could not match the car's weight to the engine: " .. tostring(weight))
 end
 
-local function swapFromConfig(vehicleId, vehicle, entry, before)
+local function swapFromConfig(vehicleId, vehicle, entry, before, model)
   local request = entry.engine
   if not request then return end
   if not partNames.isRequest(request) then
@@ -67,7 +67,7 @@ local function swapFromConfig(vehicleId, vehicle, entry, before)
     return
   end
 
-  local ok, result = pcall(swapEngine, vehicle, request, before)
+  local ok, result = pcall(swapEngine, vehicle, request, before, model)
   vehicle[resultKey] = {applied = ok, id = request.id, name = request.name, mod = request.mod, weight = ok and result or nil}
   if ok then
     log("I", logTag, string.format("Vehicle %s now has engine %s", tostring(vehicleId), tostring(request.id)))
@@ -107,22 +107,22 @@ local function matchWhole(vehicle, before)
   match("anti-lag", antiLag.removeWithoutTurbo, vehicle)
 end
 
-local function changeEngine(vehicleId, vehicle, entry)
+local function changeEngine(vehicleId, vehicle, entry, model)
   -- The car as it came, measured before anything is fitted. Nil if that fails.
   local isMeasured, before = pcall(function() return hasCombustionEngine(vehicle) and engineStats.measure(vehicle) or nil end)
   if not isMeasured then log("W", logTag, "Could not measure the car's own engine: " .. tostring(before)) end
-  swapFromConfig(vehicleId, vehicle, entry, isMeasured and before or nil)
+  swapFromConfig(vehicleId, vehicle, entry, isMeasured and before or nil, model)
   local ok, err = pcall(fitKits, vehicle, entry)
   if not ok then log("E", logTag, "Could not fit the turbo and supercharger kits: " .. tostring(err)) end
   matchWhole(vehicle, isMeasured and before or nil)
 end
 
 -- Last, so that the gearbox is matched to the engine the car ends up with.
-local function swapGearbox(vehicleId, vehicle, request)
+local function swapGearbox(vehicleId, vehicle, request, model)
   local ok, err = pcall(function()
     if not partNames.isRequest(request) then error("its name is not usable") end
     if not hasCombustionEngine(vehicle) then error("this vehicle has no combustion engine") end
-    gearboxGraft.apply(vehicle, gearboxDonor.resolve(request.folder, request.part), engineStats.measure(vehicle))
+    gearboxGraft.apply(vehicle, gearboxDonor.resolve(request.folder, request.part, model), engineStats.measure(vehicle))
   end)
   vehicle[gearboxKey] = {applied = ok, id = request.id, name = request.name or "Unknown gearbox", mod = request.mod}
   if ok then
@@ -135,8 +135,9 @@ end
 local function onJbeamLoadingPhase1(_, vehicleId, vehicle, _, config)
   if type(config) ~= "table" or type(config[vehicleConfig.key]) ~= "table" then return end
   local entry = vehicleConfig.clean(config[vehicleConfig.key])
-  if entry.engine or entry.kits then changeEngine(vehicleId, vehicle, entry) end
-  if entry.gearbox then swapGearbox(vehicleId, vehicle, entry.gearbox) end
+  if entry.engine or entry.kits then changeEngine(vehicleId, vehicle, entry, config.model) end
+  if entry.gearbox then swapGearbox(vehicleId, vehicle, entry.gearbox, config.model) end
+  if vehicle[resultKey] and vehicle[resultKey].applied then match("shift points", drivetrainMatch.lowerDefaults, vehicle) end
 end
 
 -- Called from the window's draw code, so a problem is logged instead of raised. The vehicle
@@ -158,6 +159,14 @@ local function getResult(vehicleId, key)
   return data and data.vdata and data.vdata[key]
 end
 
+-- True if a swap is stored for the car, also when the car could not start with it. Asked every
+-- frame, so it reads the stored entry as it is and copies nothing.
+local function hasRequest(vehicleId, key)
+  local data = vehicleId and core_vehicle_manager.getVehicleData(vehicleId)
+  local entry = data and data.config and data.config[vehicleConfig.key]
+  return type(entry) == "table" and entry[key] ~= nil
+end
+
 -- nil if the vehicle has its own engine or gearbox, otherwise {applied, id, name, mod}. An
 -- engine also has weight = {own, new}: the car's own engine and this one in kg, nil if the
 -- car's weight is unchanged.
@@ -177,5 +186,6 @@ M.swapGearbox = function(vehicleId, gearbox) setRequest(vehicleId, "gearbox", ge
 M.restoreGearbox = function(vehicleId) setRequest(vehicleId, "gearbox", nil) end
 M.getGearboxSwap = getGearboxSwap
 M.getKits = getKits
+M.hasRequest = hasRequest
 
 return M

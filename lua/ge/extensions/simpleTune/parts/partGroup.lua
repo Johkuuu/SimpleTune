@@ -30,6 +30,8 @@ function M.new(groupId)
     if not vehicleId then return {} end
     if not view or view.vehicleId ~= vehicleId then
       local ok, result = pcall(readView, groupId, vehicleId)
+      -- The game raises an error once for the parts of a mod that has just been switched off.
+      if not ok then ok, result = pcall(readView, groupId, vehicleId) end
       if not ok then log("E", logTag, "Could not read the parts (" .. groupId .. "): " .. tostring(result)) end
       view = ok and result or {vehicleId = vehicleId}
     end

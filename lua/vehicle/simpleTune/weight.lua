@@ -4,19 +4,18 @@
 local M = {}
 
 local bodyNodes = require("simpleTune/bodyNodes")
+local nodeLoads = require("simpleTune/nodeLoads")
 
 local minFactor, maxFactor = 0.3, 3 -- limits for moving weight, for a single node
-local lightestScale = 0.3       -- no node loses more than 70 %
+local lightestScale = 0.1       -- every node is at its limit by then, see nodeLoads.lua
 local heaviestScale = 4
 local steepestSlope = 3         -- per meter
 local searchSteps = 20
 local reachMargin = 0.85
 
-local settleTime = 1 -- seconds after the car appeared
-
-local startTime     -- os.clock() when the car appeared
 local isChanged     -- true once the weight has been changed
-local nodes         -- see bodyNodes.readNodes
+local waiting       -- settings that came too early
+local nodes         -- see bodyNodes.readNodes and nodeLoads.lua
 local bodyMass      -- kg, stock
 local wheelMass     -- kg
 local fixedMass     -- kg, everything that is not changed here: wheels, fuel and so on
@@ -24,6 +23,7 @@ local center        -- y of the body's center of mass
 local spread        -- sum of mass * (distance to the center)^2
 local wheelbase     -- y of the front axle minus y of the rear axle, nil with one axle
 local frontShare    -- share of the stock weight that rests on the front wheels
+local info          -- what getInfo returns
 
 local function readBody(bodyNodeList)
   nodes = bodyNodeList
@@ -58,7 +58,7 @@ local function getMass(scale, slope)
   return mass, moment
 end
 
--- Some nodes can't follow (see bodyNodes.lua), so the others have to change more.
+-- Some nodes can't follow (see nodeLoads.lua), so the others have to change more.
 local function findScale(weight, slope)
   local low, high = lightestScale, heaviestScale
   for _ = 1, searchSteps do
@@ -85,15 +85,6 @@ end
 
 local shape = {} -- {weight, balance, scale, slope}: the last search and its result
 
--- Must run before anything is changed.
-function M.init()
-  shape.weight = nil
-  wheelMass = bodyNodes.readWheelMass()
-  readBody(bodyNodes.readNodes())
-  fixedMass = wheelMass
-  startTime, isChanged = os.clock(), false
-end
-
 -- How far the weight can move at stock weight with the given slope, as a share of the
 -- car's weight. Somewhat less than calculated, as some nodes turn out to be managed by the game.
 local function getReach(slope)
@@ -101,26 +92,47 @@ local function getReach(slope)
   return (moment - bodyMass * center) / ((fixedMass + bodyMass) * wheelbase) * reachMargin
 end
 
+local function readInfo()
+  if bodyMass <= 0 then return nil end
+  local weight = {body = bodyMass, wheels = wheelMass, minWeight = getMass(lightestScale, 0) / bodyMass}
+  if wheelbase and spread > 0 then
+    local reachA, reachB = getReach(-steepestSlope), getReach(steepestSlope)
+    weight.frontShare = frontShare
+    weight.balanceMin, weight.balanceMax = math.min(reachA, reachB, 0), math.max(reachA, reachB, 0)
+  end
+  return {weight = weight}
+end
+
+-- Must run before anything is changed.
+function M.init()
+  shape.weight = nil
+  wheelMass = bodyNodes.readWheelMass()
+  local bodyNodeList = bodyNodes.readNodes()
+  nodeLoads.setMinMasses(bodyNodeList)
+  readBody(bodyNodeList)
+  fixedMass = wheelMass
+  info = readInfo()
+  isChanged, waiting = false, nil
+end
+
 -- Returns {weight = {body, wheels, frontShare, minWeight, balanceMin, balanceMax}}: kg,
 -- kg, 0 to 1 (nil if it can't be moved), how light the body can get (1 = stock), and
 -- how much of the weight can move to the front wheels (negative: to the rear).
-function M.getInfo()
-  if not bodyMass or bodyMass <= 0 then return nil end
-  local info = {body = bodyMass, wheels = wheelMass, minWeight = getMass(lightestScale, 0) / bodyMass}
-  if wheelbase and spread > 0 then
-    local reachA, reachB = getReach(-steepestSlope), getReach(steepestSlope)
-    info.frontShare = frontShare
-    info.balanceMin, info.balanceMax = math.min(reachA, reachB, 0), math.max(reachA, reachB, 0)
-  end
-  return {weight = info}
-end
+-- The same each time, also once the first change has left out the nodes the game manages.
+function M.getInfo() return info end
 
 -- settings: see simpleTune/bodyTuner.lua on the GE side
-function M.apply(settings)
+function M.apply(settings, isSettled)
+  waiting = nil
   if not bodyMass or bodyMass <= 0 then return end
   if not isChanged then
-    -- Too early to tell which nodes the game manages. The settings come again later.
-    if os.clock() - startTime < settleTime then return end
+    -- Right after a spawn or reset the game reports the weights from the car's files for all nodes, also
+    -- for those it manages itself, and the fuel comes on little by little. Taking these nodes for free
+    -- ones made the car too light and its physics unstable.
+    if not isSettled then
+      waiting = settings
+      return
+    end
     readBody(bodyNodes.withoutGameManaged(nodes))
     shape.weight = nil
     fixedMass = bodyNodes.readTotalMass() - bodyMass
@@ -135,6 +147,11 @@ function M.apply(settings)
   end
   local scale, slope = shape.scale, shape.slope
   for _, node in ipairs(nodes) do obj:setNodeMass(node.id, getNodeMass(node, scale, slope)) end
+end
+
+-- Settings that came too early are applied as soon as the car is ready for them.
+function M.update(_, isSettled)
+  if waiting and isSettled then M.apply(waiting, true) end
 end
 
 return M

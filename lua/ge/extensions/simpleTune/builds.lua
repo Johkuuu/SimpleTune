@@ -184,6 +184,7 @@ local function load(build, settings)
   end
   local ok, result, unplaced = pcall(fitBuild, vehicleId, build)
   if ok then
+    pendingTune.time = os.time() -- the rebuild itself can take long
     if pendingTune.isSameModel then pendingTune.alignment = build.alignment end
     return missingParts.findExtras(build, result, unplaced)
   end
@@ -235,21 +236,28 @@ end
 -- One frame later, so that the tuner knows the new engine for sure.
 local function onUpdate()
   if not pendingTune then return end
-  if not pendingTune.isReady then
-    -- Otherwise the tune would be applied to some later respawn of this vehicle.
-    if os.time() - pendingTune.time > pendingSeconds then pendingTune = nil end
+  -- The player is in another car: the tune waits until they are back, which makes the car
+  -- report again.
+  if simpleTune_bridge.getState().vehicleId ~= pendingTune.vehicleId then
+    pendingTune.isReady, pendingTune.time = false, os.time()
     return
   end
-  if simpleTune_bridge.getState().vehicleId == pendingTune.vehicleId then
-    if finishAlignment() then return end -- the car is rebuilt once more first
-    -- Another car keeps its own gearbox, so gearing made for this one wouldn't fit.
-    local apply = pendingTune.isSameModel and simpleTune_tuner.setAll or simpleTune_tuner.setEngine
-    if pendingTune.settings then apply(pendingTune.settings) end
-    -- Older builds have no tires (before version 0.10.0), chassis (0.11.0) or body (0.12.0).
-    local tuners = {tires = simpleTune_tireTuner, chassis = simpleTune_chassisTuner, body = simpleTune_bodyTuner}
-    for name, tuner in pairs(tuners) do
-      if pendingTune.isSameModel and pendingTune[name] then tuner.setAll(pendingTune[name]) end
+  if not pendingTune.isReady then
+    -- Otherwise the tune would be applied to some later respawn of this vehicle.
+    if os.time() - pendingTune.time > pendingSeconds then
+      pendingTune = nil
+      log("W", logTag, "The car did not come back in time, so the build's tune is not applied")
     end
+    return
+  end
+  if finishAlignment() then return end -- the car is rebuilt once more first
+  -- Another car keeps its own gearbox, so gearing made for this one wouldn't fit.
+  local apply = pendingTune.isSameModel and simpleTune_tuner.setAll or simpleTune_tuner.setEngine
+  if pendingTune.settings then apply(pendingTune.settings) end
+  -- Older builds have no tires (before version 0.10.0), chassis (0.11.0) or body (0.12.0).
+  local tuners = {tires = simpleTune_tireTuner, chassis = simpleTune_chassisTuner, body = simpleTune_bodyTuner}
+  for name, tuner in pairs(tuners) do
+    if pendingTune.isSameModel and pendingTune[name] then tuner.setAll(pendingTune[name]) end
   end
   pendingTune = nil
 end

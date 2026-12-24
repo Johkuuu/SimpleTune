@@ -119,10 +119,14 @@ function M.newLookup()
     end
   end
 
+  local function isInside(path, folder) return path:sub(1, #folder) == folder end
+  local isUserInGame = isInside(userPath, gamePath) -- a player can have the user folder there
+
   return function(filename)
     local realPath = FS:getFileRealPath(filename):gsub("\\", "/")
-    if realPath:sub(1, #gamePath) == gamePath then return "game" end
-    local path = realPath:sub(1, #userPath) == userPath and "/" .. realPath:sub(#userPath + 1):gsub("^/+", "") or realPath
+    local isUserFile = isInside(realPath, userPath)
+    if isInside(realPath, gamePath) and not (isUserInGame and isUserFile) then return "game" end
+    local path = isUserFile and "/" .. realPath:sub(#userPath + 1):gsub("^/+", "") or realPath
     local lowerPath = path:lower()
     local archivePath = lowerPath:match("^(.-%.zip)")
     local archive = archivePath and archives[archivePath]

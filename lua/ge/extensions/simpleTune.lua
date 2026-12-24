@@ -4,11 +4,13 @@
 
 local M = {}
 
-M.dependencies = {"simpleTune_bridge", "simpleTune_swapper", "simpleTune_parts", "simpleTune_tuner", "simpleTune_ui_mainWindow"}
+M.dependencies = {"simpleTune_bridge", "simpleTune_swapper", "simpleTune_parts", "simpleTune_tuner", "simpleTune_physicsGuard",
+  "simpleTune_ui_mainWindow"}
 
 local logTag = "simpleTune"
 local version = "1.2.0"
 local noVehicle = -1 -- the ID the game uses for "no vehicle"
+local walkerModel = "unicycle" -- what the player is in while walking
 
 local activeVehicleId = noVehicle
 
@@ -18,8 +20,14 @@ local function describeVehicle(vehicleId)
   return string.format("%s (id %d)", tostring(vehicle.JBeam), vehicleId)
 end
 
+-- The game's figure of a walking player is a vehicle too, but there is nothing to tune on it.
+local function isWalker(vehicleId)
+  local vehicle = vehicleId and vehicleId ~= noVehicle and getObjectByID(vehicleId)
+  return vehicle and vehicle.JBeam == walkerModel
+end
+
 local function setActiveVehicle(vehicleId)
-  activeVehicleId = vehicleId or noVehicle
+  activeVehicleId = not isWalker(vehicleId) and vehicleId or noVehicle
   log("I", logTag, "Active vehicle: " .. describeVehicle(activeVehicleId))
   simpleTune_bridge.attach(activeVehicleId ~= noVehicle and activeVehicleId or nil)
 end

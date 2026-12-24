@@ -4,8 +4,8 @@
 -- the results for game.ps1, which starts this file ("test") and reads simpleTuneTest.
 --
 -- A test file returns a list of {name = "...", run = function(t) ... end}. A test fails when
--- a check fails, something takes too long, SimpleTune logs an error or a warning, or the game
--- switches a car off because of an error in the car's Lua.
+-- a check fails, something takes too long, the game finds a car's physics unstable, SimpleTune logs
+-- an error or a warning, or the game switches a car off because of an error in the car's Lua.
 
 local M = {results = {}, done = false}
 rawset(_G, "simpleTuneTest", M) -- the car's answers and game.ps1 come in through this
@@ -16,11 +16,18 @@ local job -- the running job, see core_jobsystem
 local current -- the result of the running test
 local replies, lastReply = {}, 0
 local originals = {} -- ImGui functions replaced while testing
-local items = {} -- widget label -> {left, top, right, bottom, frame}
+-- widget label -> {left, top, right, bottom, frame, label, kind = the ImGui function, isVisible, combo = the
+-- list it is in, and for a slider value, min, max}
+local items = {}
+local openCombo -- label of the list that is being drawn
+local isPageOpen = false -- the page of the window is being drawn
+local pageArea -- {left, top, right, bottom} of the page
 local mouse -- {x, y} while the test holds the mouse, otherwise nil
 local clipboard = "" -- the player's own clipboard is left alone
 local widgetFunctions = {"Button", "InvisibleButton", "Selectable1", "InputText", "SliderFloat", "BeginCombo", "Checkbox"}
 local harmlessLog = "quite slow"
+local maxDistance = 300 -- meters from the middle of the map
+local testMark = "simpleTuneTest begins: " -- a log line per test, so that trouble in the log can be told to belong to one
 
 local function state() return simpleTune_bridge.getState() end
 
@@ -49,8 +56,29 @@ local function fail(text)
   table.insert(current.failed, text)
 end
 
+-- The game notes every car whose physics blew up. It takes such a car away the second time.
+local function getUnstableCars()
+  local ok, shared = pcall(require, "mcp/shared")
+  return ok and shared.instabilityLog or {}
+end
+
+-- For a test that makes the physics blow up on purpose. Returns how often they did since the last check.
+function t.takeUnstable()
+  local count = #getUnstableCars()
+  table.clear(getUnstableCars())
+  return count
+end
+
+local function checkPhysics(what)
+  local cars = getUnstableCars()
+  if #cars == 0 then return end
+  fail(string.format("the physics of %s became unstable %d times before: %s", tostring(cars[1].jbeam), #cars, what))
+  table.clear(cars)
+end
+
 function t.check(what, isTrue, detail)
   current.checks = current.checks + 1
+  checkPhysics(what)
   if not isTrue then fail(what .. (detail ~= nil and " (" .. tostring(detail) .. ")" or "")) end
   return isTrue
 end
@@ -93,10 +121,22 @@ function t.rebuild(what, action)
   return state().info
 end
 
+-- A new car appears where the last one was. After hours of driving that can be past the edge of
+-- the map, where it falls forever. Without a car it appears where the camera is, which can be worse.
+-- Returns the place for that case.
+local function returnToStart()
+  local vehicle, start = getPlayerVehicle(0), scenetree.findObject("spawn_default")
+  if not start then return end
+  local place = start:getPosition()
+  if not vehicle then return place end
+  if vehicle:getPosition():distance(place) > maxDistance then spawn.safeTeleport(vehicle, place, quat(0, 0, 0, 1)) end
+end
+
 -- config: the name of a .pc file of the model, without the ending.
 function t.spawn(model, config)
+  local place = returnToStart()
   return t.rebuild(model .. " " .. config, function()
-    core_vehicles.replaceVehicle(model, {config = "vehicles/" .. model .. "/" .. config .. ".pc"})
+    core_vehicles.replaceVehicle(model, {config = "vehicles/" .. model .. "/" .. config .. ".pc", pos = place})
   end)
 end
 
@@ -130,8 +170,9 @@ end
 -- Runs code in the car's Lua and returns its value (a number, text or plain table).
 function t.car(code)
   lastReply = lastReply + 1
-  local id = lastReply
-  getPlayerVehicle(0):queueLuaCommand(string.format([[
+  local id, vehicle = lastReply, getPlayerVehicle(0)
+  if not vehicle then error("the car is gone", 0) end
+  vehicle:queueLuaCommand(string.format([[
     local run, ok, value = loadstring(%q)
     if run then ok, value = pcall(run) else ok, value = false, "the code can't be read" end
     if not ok then value = tostring(value) end
@@ -190,13 +231,33 @@ local function watchWidgets()
           local a, b, c = original(label, ...)
           if type(label) == "string" then
             local from, to = im.GetItemRectMin(), im.GetItemRectMax()
-            items[label] = {from.x, from.y, to.x, to.y, frame}
+            local item = {from.x, from.y, to.x, to.y, frame, label = label, kind = name, isVisible = im.IsItemVisible(), combo = openCombo, isOnPage = isPageOpen}
+            if name == "SliderFloat" then
+              local value, min, max = ...
+              item.value, item.min, item.max = value[0], min, max
+            elseif name == "BeginCombo" and a then
+              openCombo = label
+            end
+            items[label] = item
           end
           return a, b, c
         end
       end)
     end
   end
+  replace("BeginChild1", function(original)
+    return function(name, ...)
+      local isShown = original(name, ...)
+      if name == "simpleTuneTab" then
+        isPageOpen = true
+        local position, size = im.GetWindowPos(), im.GetWindowSize()
+        pageArea = {position.x, position.y, position.x + size.x, position.y + size.y}
+      end
+      return isShown
+    end
+  end)
+  replace("EndChild", function(original) return function() isPageOpen = false original() end end)
+  replace("EndCombo", function(original) return function() openCombo = nil original() end end)
   replace("SetClipboardText", function() return function(text) clipboard = text end end)
   replace("GetClipboardText", function() return function() return clipboard end end)
 end
@@ -208,6 +269,20 @@ function t.find(label)
       if item[5] >= frame - 1 and (name == label or name:match("^(.-)##") == label) then return item end
     end
   end, 3)
+end
+
+-- Every widget that was drawn on the last frame, from top to bottom. kind: the ImGui function, nil for all.
+function t.items(kind)
+  local list = {}
+  for _, item in pairs(items) do
+    if item[5] >= frame - 1 and (not kind or item.kind == kind) then table.insert(list, item) end
+  end
+  table.sort(list, function(a, b)
+    if a[2] ~= b[2] then return a[2] < b[2] end
+    if a[1] ~= b[1] then return a[1] < b[1] end
+    return a.label < b.label
+  end)
+  return list
 end
 
 local function moveTo(item, share)
@@ -226,6 +301,7 @@ function t.click(label, share)
   moveTo(t.find(label), share or 0.5)
   press(true)
   press(false)
+  t.frames() -- what the click changes is drawn on the next frame
 end
 
 -- Presses at one place of a widget and lets go at another, for sliders.
@@ -242,6 +318,60 @@ function t.scroll(label, notches)
   moveTo(t.find(label), 0.5)
   im.ImGuiIO_AddMouseWheelEvent(im.GetIO(), 0, notches)
   t.frames(10)
+end
+
+-- Where the page is on the screen: {left, top, right, bottom}.
+function t.pageArea() return pageArea end
+
+-- Turns the wheel once in the middle of an area.
+function t.wheel(area, notches)
+  mouse = mouse or {}
+  mouse.x, mouse.y = area[1] + (area[3] - area[1]) * 0.985, (area[2] + area[4]) / 2
+  t.frames(1)
+  im.ImGuiIO_AddMouseWheelEvent(im.GetIO(), 0, notches)
+  t.frames(3)
+end
+
+-- Types into the text field that was clicked last.
+function t.type(text)
+  im.ImGuiIO_AddInputCharactersUTF8(im.GetIO(), text)
+  t.frames(3)
+end
+
+-- Presses a key of ImGui and lets it go, for example im.Key_Enter.
+function t.key(key)
+  for _, isDown in ipairs({true, false}) do
+    im.ImGuiIO_AddKeyEvent(im.GetIO(), key, isDown)
+    t.frames(3)
+  end
+end
+
+-- A click with Ctrl held down, which turns a slider into a text field. The game sets Ctrl to what
+-- the real keyboard says on every frame, so it goes down in the very frame of the click.
+function t.ctrlClick(label)
+  moveTo(t.find(label), 0.5)
+  im.ImGuiIO_AddKeyEvent(im.GetIO(), im.Mod_Ctrl, true)
+  press(true)
+  press(false)
+end
+
+-- Holds the mouse button down at any place of the screen or lets it go there, for the window itself.
+function t.mouse(x, y, isDown)
+  mouse = mouse or {}
+  mouse.x, mouse.y = x, y
+  t.frames(2)
+  if isDown ~= nil then press(isDown) end
+end
+
+-- What the mod reads when a build code is pasted, and where it puts one that is copied.
+function t.setClipboard(text) clipboard = text end
+function t.getClipboard() return clipboard end
+
+-- A helper file in the folder of this one, for example "carRobot.lua". Returns what the file returns.
+-- For the top of a test file: simpleTuneTest.include.
+function M.include(name)
+  local path = M.folder .. name
+  return assert(loadstring(readFile(path) or "error('no such file: " .. name .. "')", "@" .. path))()
 end
 
 -- Takes the mouse off every widget.
@@ -273,10 +403,11 @@ end
 
 -- Running -----------------------------------------------------------------------------
 
-local function readLog(position)
-  local ok, text, size = pcall(require("mcp/shared").readLogFrom, position)
-  if ok then return text or "", size end
-  return "", position
+local logSeconds, logTest = 0, "" -- the time of the last line that was read, and the test it belongs to
+
+local function readLog()
+  local ok, text = pcall(require("mcp/shared").readLogFrom, 0)
+  return ok and text or ""
 end
 
 local function isExpected(line)
@@ -293,46 +424,62 @@ local function isTrouble(line)
   return (line:find("|E|", 1, true) or line:find("|W|", 1, true)) and line:lower():find("simpletune", 1, true)
 end
 
--- The trouble in the log since the run began. The game writes its log with a delay.
-local function findLogTrouble(position)
-  job.sleep(1.5)
-  local lines = {}
-  for line in readLog(position):gmatch("[^\r\n]+") do
-    if isTrouble(line) and not isExpected(line) then table.insert(lines, line:sub(1, 300)) end
+-- Adds the trouble in the log since the last call to M.log. Every line begins with the seconds
+-- since the game was started, and that is what tells new lines from old ones: the game throws
+-- away the oldest quarter of a long log, so a place in the file means nothing later on.
+local function collectLogTrouble()
+  local newest = logSeconds
+  for line in readLog():gmatch("[^\r\n]+") do
+    local seconds = tonumber(line:match("^%s*(%d+%.%d+)|"))
+    if seconds and seconds > logSeconds then
+      newest = math.max(newest, seconds)
+      logTest = line:match(testMark .. "(.*)") or logTest
+      if isTrouble(line) and not isExpected(line) then table.insert(M.log, "[" .. logTest .. "] " .. line:sub(1, 300)) end
+    end
   end
-  return lines
+  logSeconds = newest
 end
 
 local function runTest(test)
   current = {name = test.name, checks = 0, failed = {}, notes = {}}
   M.running = test.name
+  log("I", "test", testMark .. test.name)
+  table.clear(getUnstableCars())
   local clock = hptimer()
   local ok, err = xpcall(function() test.run(t) end, function(message) return tostring(message) end)
+  checkPhysics("the end of the test")
   if not ok then fail(tostring(err)) end
   pcall(t.releaseMouse)
   current.seconds = clock:stop() / 1000
   table.insert(M.results, current)
+  collectLogTrouble() -- after every test: a long run writes more than the log can hold
 end
 
 -- files: {path inside the user folder, filter = only the tests with this text in their name}.
 function M.start(files)
-  M.expected = {}
+  M.expected, M.log = {}, {}
+  M.folder = files[1].path:match("^(.*/)tests/")
   extensions.core_jobsystem.create(holdMouse, 1)
   extensions.core_jobsystem.create(function(newJob)
     job = newJob
-    local _, logStart = readLog(nil)
+    collectLogTrouble()
+    table.clear(M.log) -- what was there before the run
     watchWidgets()
     for _, file in ipairs(files) do
       local path = file.path
       local chunk, err = loadstring(readFile(path) or "error('no such file')", "@" .. path)
       local ok, tests = pcall(chunk or function() error(err, 0) end)
-      if not ok then tests = {{name = path, run = function() error(tests, 0) end}} end
+      if not ok then
+        local message = tests
+        tests = {{name = path .. " " .. file.filter, run = function() error(message, 0) end}}
+      end
       for _, test in ipairs(tests) do
         if test.name:find(file.filter, 1, true) then runTest(test) end
       end
     end
     for name, original in pairs(originals) do im[name] = original end
-    M.log = findLogTrouble(logStart)
+    job.sleep(1.5) -- the game writes its log with a delay
+    collectLogTrouble()
     M.done = true
   end, 1)
 end

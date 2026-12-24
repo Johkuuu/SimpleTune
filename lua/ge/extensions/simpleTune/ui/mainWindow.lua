@@ -33,7 +33,7 @@ local fillSize = im.ImVec2(0, 0) -- the rest of the window
 local windowOpen = im.BoolPtr(false)
 local tabErrors = {} -- tab id -> error message, so a broken tab is logged once
 local partErrors = {} -- frame part name -> last error message, so it is logged once
-local activeTabId
+local activeTabId = "quickTune" -- the page the window opens with, until the player goes to another one
 local shownTabs = {} -- reused every frame
 local lastPages = {} -- category id -> id of the page last looked at
 
@@ -60,8 +60,9 @@ local function toggle()
   setOpen(not windowOpen[0])
 end
 
+-- Esc closes a list that is open first, and the window only after that.
 local function close()
-  if isOnShow() then setOpen(false) end
+  if isOnShow() and not widgets.closeList() then setOpen(false) end
 end
 
 local function drawTab(tab, state)
@@ -163,9 +164,10 @@ end
 -- The car is rebuilt once, when the player lets go of an alignment slider, not on every
 -- step of a drag. That is watched here and not on the Steering page, because the page or
 -- the whole window can go away in the middle of a drag (Esc, F4, a game menu), and what
--- was set would then wait until the page is opened again or get lost.
+-- was set would then wait until the page is opened again or get lost. A number can also be
+-- typed into a slider (Ctrl and a click): it counts when the player is done with the text.
 local function commitAlignment()
-  if not im.IsMouseDown(0) then simpleTune_steering.commit() end
+  if not im.IsMouseDown(0) and not im.IsAnyItemActive() then simpleTune_steering.commit() end
 end
 
 local function onUpdate()
@@ -222,7 +224,7 @@ end
 
 local function onDeserialized(data)
   if not data then return end
-  activeTabId = data.tab
+  activeTabId = data.tab or activeTabId
   if data.open then setOpen(true) end
 end
 

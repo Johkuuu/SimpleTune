@@ -18,7 +18,8 @@ Two Lua worlds that share nothing but messages:
 
 - **GE (game engine) Lua**: `lua/ge/extensions/`. One VM for the whole game.
   - `simpleTune.lua`: entry point, holds `version`.
-  - `simpleTune/bridge.lua`: the only file that talks to vehicle Lua.
+  - `simpleTune/bridge.lua`: the only file that talks to vehicle Lua. It remembers what every
+    car was sent, so that a tuned car the player is not in gets it back after a respawn.
   - `simpleTune/catalog.lua` + `index/`: scan the `/vehicles/` jbeam files of the game and
     of other mods into a parts index, cached in `/temp/simpleTune/partsIndex.json`. After a
     change to the player's mods only new or changed files are read (`index/modFiles.lua`).
@@ -26,15 +27,20 @@ Two Lua worlds that share nothing but messages:
     `onJbeamLoadingPhase1`. No game or vehicle file is ever written. The gearbox goes last:
     `gearboxDonor.lua` builds it, `gearboxGraft.lua` puts it in, `couplingMatch.lua` and
     `shiftMatch.lua` fit it to the engine the car ends up with.
+    `engineCheck.lua` refuses a donor engine the game could not start and drops broken extras.
+    `vehicleCode.lua` tells whether a car has the Lua code that a part of another car asks for.
     `weightMatch.lua` gives the car's engine nodes the weight of the swapped engine. What depends
     on the engine and the kits together (clutch, radiator, anti-lag) is matched once, after both.
   - `simpleTune/parts.lua`, `drivetrain.lua`, `tires.lua`, `suspension.lua`,
     `steering.lua`, `body.lua` + their folders: part pickers. All but `parts.lua` are built on
-    `parts/partGroup.lua`.
+    `parts/partGroup.lua`. `parts/slotRules.lua` holds the game's rules for which part fits which
+    slot.
   - `simpleTune/tuner.lua`, `tireTuner.lua`, `chassisTuner.lua`, `bodyTuner.lua`
     (the last three via `liveTuner.lua`): slider settings, sent to the car. The gears' own
     ratios are the settings `gear1`, `gear2`... (`gearRatios.lua`), those of the Launch & Boost
     page are in `launchSettings.lua`.
+  - `simpleTune/physicsGuard.lua`: puts the body weight back to stock if the game finds the car's
+    physics unstable. How light a node may get is worked out in `lua/vehicle/simpleTune/nodeLoads.lua`.
   - `simpleTune/vehicleConfig.lua`: the mod's entry in a car's config (`simpleTune` key).
   - `simpleTune/builds.lua`, `setups.lua`, `setupCheck.lua`: saved builds in
     `/settings/simpleTune/setups.json`.
@@ -53,7 +59,9 @@ Two Lua worlds that share nothing but messages:
   - `extensions/simpleTuneVlua.lua`: entry point, loaded by the bridge.
   - `simpleTune/*.lua`: one module per effect (torque curve, rev limiter, boost,
     exhaust, tires, chassis, body...). `dynoCurve.lua` picks the points of the torque curve that
-    are sent with the peaks.
+    are sent with the peaks. `boost.lua` only passes on to `turboBoost.lua` and
+    `superchargerBoost.lua`. Damping, sway bars and boost belong to the car's drive modes too:
+    a tune is a factor or an offset on top of what the mode sets (`adaptiveSuspension.lua`).
 - `lua/ge/extensions/core/input/actions/simple_tune.json` and
   `settings/inputmaps/keyboard_simple_tune.json`: the F4 and Esc actions and their default
   keys. Esc has its own action map, active only while the window is on show (`ui/closeKey.lua`).
@@ -123,9 +131,17 @@ Two Lua worlds that share nothing but messages:
    in the mod folder and reloads what has changed.
 3. `test` runs `tools/tests/smoke.lua` in the game, `test smoke,dyno` the files named. A test also
    fails when SimpleTune logs an error or a warning, or the game disables a car after a Lua error. Add a test for a new feature, and a new
-   page to the list in `smoke.lua`.
+   page to the list in `smoke.lua` and in `carRobot.lua`.
 4. Look at the pictures: `shot`, and the sheets that `test` and `views` put together.
 5. `stop`.
+
+The stress tests, for after a bigger change: `allcars` uses every page, slider and swap in every
+vehicle (hours; `allcars:covet` runs one car), `monkey` clicks at random, `chaos`, `badData`,
+`badFiles`, `swapEdges`, `uiEdges` and `driveModes` go for the edges. What `allcars` and `monkey`
+do with a car is in `tools/carRobot.lua`. `bodyLimits` takes the weight sliders of every vehicle to
+their ends and watches for unstable physics (half an hour): run it after any change to node weights.
+`drivetrain` switches the transfer cases of every car there and back (half an hour): run it after any
+change to the part pickers of the drivetrain.
 
 `level`, `reload`, `reloadcar`, `lua`, `vlua`, `tab` and `logs` are there for everything else.
 Tests can click and drag widgets by their label (`t.click`, `t.drag`). By hand in the game,

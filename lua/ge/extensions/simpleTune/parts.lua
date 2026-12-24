@@ -65,6 +65,7 @@ local function getView()
   if not vehicleId then return {} end
   if not view or view.vehicleId ~= vehicleId then
     local ok, result = pcall(readView, vehicleId)
+    if not ok then ok, result = pcall(readView, vehicleId) end -- see partGroup.lua
     if not ok then log("E", logTag, "Could not read the engine parts: " .. tostring(result)) end
     view = ok and result or {vehicleId = vehicleId}
   end

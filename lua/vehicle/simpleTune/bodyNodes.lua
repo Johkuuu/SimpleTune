@@ -6,52 +6,9 @@ local M = {}
 
 local driveline = require("simpleTune/driveline")
 
-local usualShare = 0.5 -- half of the nodes have a lower stiffness for their weight
-local maxSpring = 1e12 -- N/m
 local managedTolerance = 0.01
 
--- Returns node ID -> the summed stiffness and damping of everything attached to it.
-local function readLoads()
-  local springs, damps = {}, {}
-  for _, beam in pairs(v.data.beams or {}) do
-    -- Rigid links have no real stiffness value; their nodes are left alone (see below).
-    local spring = math.max(tonumber(beam.beamSpring) or 0, tonumber(beam.beamLimitSpring) or 0)
-    local damp = math.max(tonumber(beam.beamDamp) or 0, tonumber(beam.beamLimitDamp) or 0)
-    if spring ~= spring or spring > maxSpring then spring = math.huge end
-    if damp ~= damp or damp > maxSpring then damp = math.huge end
-    for _, id in ipairs({beam.id1, beam.id2}) do
-      springs[id], damps[id] = (springs[id] or 0) + spring, (damps[id] or 0) + damp
-    end
-  end
-  return springs, damps
-end
-
--- Returns the value that "share" of the sorted list lies below.
-local function getPercentile(values, share)
-  table.sort(values)
-  return values[math.max(1, math.ceil(#values * share))] or 0
-end
-
--- The physics blow up if a node is too light for the springs attached to it, and the
--- game's cars are built close to that limit. So only the nodes that are heavy for their
--- springs may lose weight, and only until they are like an ordinary node of this car.
-local function setMinMasses(nodes)
-  local springs, damps = readLoads()
-  local springRatios, dampRatios = {}, {}
-  for _, node in ipairs(nodes) do
-    local spring, damp = springs[node.id] or 0, damps[node.id] or 0
-    if spring < math.huge then table.insert(springRatios, spring / node.mass) end
-    if damp < math.huge then table.insert(dampRatios, damp / node.mass) end
-  end
-  local usualSpring, usualDamp = getPercentile(springRatios, usualShare), getPercentile(dampRatios, usualShare)
-  for _, node in ipairs(nodes) do
-    local forSpring = usualSpring > 0 and (springs[node.id] or 0) / usualSpring or node.mass
-    local forDamp = usualDamp > 0 and (damps[node.id] or 0) / usualDamp or node.mass
-    node.minMass = math.min(math.max(forSpring, forDamp), node.mass)
-  end
-end
-
--- Returns a list of {id, mass, minMass, y}. y is the position along the car, in meters.
+-- Returns a list of {id, mass, y}. y is the position along the car, in meters.
 function M.readNodes()
   local nodes = {}
   for _, node in pairs(v.data.nodes or {}) do
@@ -60,7 +17,6 @@ function M.readNodes()
       table.insert(nodes, {id = node.cid, mass = mass, y = node.pos.y})
     end
   end
-  setMinMasses(nodes)
   return nodes
 end
 

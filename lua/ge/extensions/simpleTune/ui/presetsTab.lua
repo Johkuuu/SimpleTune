@@ -19,7 +19,8 @@ M.order = 40
 local nameLength = 48
 local nameText = im.ArrayChar(nameLength)
 local errorMessage
-local pendingDelete -- name waiting for a second click
+local pendingDelete -- the saved build whose Delete button waits for a second click
+local lastFrame -- the frame this page was drawn in last
 
 local function getName()
   return ffi.string(nameText):match("^%s*(.-)%s*$")
@@ -29,6 +30,7 @@ local function save(name, state, settings)
   local build = simpleTune_builds.getCurrent()
   local saved = build and simpleTune_setups.save(name, state.info.displayName, settings, build)
   errorMessage = not saved and "The build could not be saved. See the console for details." or nil
+  pendingDelete = nil
 end
 
 local function drawSave(state, settings)
@@ -69,23 +71,25 @@ end
 -- hasEngine: false for a car without any engine or motor, for example because a build left it out
 local function drawLoadButtons(setup, hasEngine)
   if setup.build then
-    if widgets.button("Load", simpleTune_bridge.getState().info ~= nil and simpleTune_builds.fitsCurrentDrive(setup.build)) then
+    local hasReported = simpleTune_bridge.getState().info ~= nil
+    if widgets.button("Load", hasReported and simpleTune_builds.fitsCurrentDrive(setup.build)) then
       errorMessage = simpleTune_builds.load(setup.build, setup.settings)
     end
-    if im.IsItemHovered() then widgets.showTooltip(getLoadHint(setup.build, hasEngine)) end
+    -- Also on a grey button, to say why it is grey.
+    if hasReported and im.IsItemHovered(im.HoveredFlags_AllowWhenDisabled) then widgets.showTooltip(getLoadHint(setup.build, hasEngine)) end
     im.SameLine()
   end
-  if widgets.button("Tune only", hasEngine) then simpleTune_tuner.setEngine(setup.settings) end
+  if widgets.button("Tune only", hasEngine) then simpleTune_tuner.setQuickTune(setup.settings) end
 end
 
 local function drawDeleteButton(setup)
-  local isPending = pendingDelete == setup.name
+  local isPending = pendingDelete == setup
   if not im.Button(isPending and "Confirm###delete" or "Delete###delete") then return nil end
-  pendingDelete = not isPending and setup.name or nil
-  return isPending and setup.name or nil
+  pendingDelete = not isPending and setup or nil
+  return isPending and setup or nil
 end
 
--- Returns the name to delete once the player has confirmed it.
+-- Returns the build to delete once the player has confirmed it.
 -- row: the position in the list. It tells the buttons of the rows apart, whatever
 -- characters the names have.
 local function drawRow(setup, hasEngine, row)
@@ -108,7 +112,15 @@ local function drawRow(setup, hasEngine, row)
   return deleted
 end
 
+-- A click on Delete is forgotten when the player looks at something else in between.
+local function forgetOldClick()
+  local frame = im.GetFrameCount()
+  if lastFrame ~= frame - 1 then pendingDelete = nil end
+  lastFrame = frame
+end
+
 function M.draw(state)
+  forgetOldClick()
   if not readiness.drawCatalogStatus() then return end
   widgets.mutedText("A build is the whole car as you have set it up, saved under a name.")
   local info = state.info

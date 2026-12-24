@@ -61,7 +61,7 @@ function M.paste()
   end
   log("I", logTag, "Added a build from a code, made with " .. build.model)
   local added = string.format("Added \"%s\", made with %s. ", name, build.vehicleName)
-  local missing = missingParts.findEngine(build) or missingParts.findKit(build)
+  local missing = missingParts.findEngine(build) or missingParts.findGearbox(build) or missingParts.findKit(build)
   setMessage(added .. (missing or "Press Load to fit it."), missing and "warning")
 end
 

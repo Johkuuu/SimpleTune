@@ -130,12 +130,27 @@ local function getOptionLabel(option, index)
   return cached.label
 end
 
+local openListFrame, closeListFrame = -10, -10 -- the last frame with an open list, and when to close it
+
+-- Closes the list that is open, if any, when it is drawn next. Returns whether there was one.
+function M.closeList()
+  local frame = im.GetFrameCount()
+  if frame - openListFrame > 1 then return false end
+  closeListFrame = frame
+  return true
+end
+
 -- options: list of {name}. Returns the option the player picked, otherwise nil.
 function M.dropdown(id, options, currentName, isCurrent)
   local picked
   comboIds[id] = comboIds[id] or "##" .. id
   im.SetNextItemWidth(im.GetContentRegionAvailWidth())
   if im.BeginCombo(comboIds[id], currentName, im.ComboFlags_HeightLarge) then
+    openListFrame = im.GetFrameCount()
+    if openListFrame - closeListFrame <= 1 then
+      closeListFrame = -10
+      im.CloseCurrentPopup()
+    end
     for i, option in ipairs(options) do
       local current = isCurrent(option)
       if im.Selectable1(getOptionLabel(option, i), current) then picked = option end

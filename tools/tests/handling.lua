@@ -1,19 +1,19 @@
 -- SimpleTune: the settings of one thing leave the others alone, whether the car itself or
--- another mod has changed them. About a minute.
+-- another mod has changed them. The body weight after rebuilds and resets. About 4 minutes.
 
--- Counts how often the suspension module writes to dampers and sway bars, until stopCounting.
+-- Counts how often the suspension module writes to dampers, sway bars and springs, until stopCounting.
 -- Only its own functions see the stand-in for the game's vehicle object: the game's C++ code
 -- crashes if the real one is replaced for everybody.
 local startCounting = [==[
   local find, suspension = require("simpleTune/upvalues").find, require("simpleTune/suspension")
   local applyAxle = find(suspension.apply, "applyAxle")
-  local counts, standIn = {dampers = 0, bars = 0}, {}
+  local counts, standIn = {dampers = 0, bars = 0, springs = 0}, {}
   function standIn:setBoundedBeamDamp(...) counts.dampers = counts.dampers + 1 obj:setBoundedBeamDamp(...) end
   function standIn:setTorsionbarSpringDamp(...) counts.bars = counts.bars + 1 obj:setTorsionbarSpringDamp(...) end
-  function standIn:setBeamSpringDamp(...) obj:setBeamSpringDamp(...) end
+  function standIn:setBeamSpringDamp(...) counts.springs = counts.springs + 1 obj:setBeamSpringDamp(...) end
   function standIn:setBeamLength(...) obj:setBeamLength(...) end
   local env = setmetatable({obj = standIn}, {__index = _G})
-  local changed = {applyAxle, find(applyAxle, "applyDamper")}
+  local changed = {find(applyAxle, "applySpring"), find(find(applyAxle, "applyDampers"), "applyDamper"), find(find(applyAxle, "applySwayBars"), "applySwayBar")}
   for _, func in ipairs(changed) do setfenv(func, env) end
   rawset(_G, "simpleTuneTestCounts", {counts = counts, changed = changed})]==] -- the game warns about globals made any other way
 local stopCounting = [[
@@ -51,7 +51,13 @@ return {
     counts = countWrites(t, function() simpleTune_chassisTuner.change({dampingFront = 1.3}) end)
     t.check("the damping does", counts.dampers > 0)
     t.equal("but to no sway bar", counts.bars, 0)
-    counts = countWrites(t, function() simpleTune_chassisTuner.change({dampingFront = 1}) end)
+    counts = countWrites(t, function() simpleTune_chassisTuner.change({antiRollFront = 1.2}) end)
+    t.check("the sway bar setting does", counts.bars > 0)
+    counts = countWrites(t, function() t.car('controller.getController("driveModes").nextDriveMode()') end)
+    t.check("another drive mode gets the damping", counts.dampers > 0)
+    t.check("and the sway bars", counts.bars > 0)
+    t.equal("but leaves springs alone, a crash can have bent them", counts.springs, 0)
+    counts = countWrites(t, function() simpleTune_chassisTuner.change({dampingFront = 1, antiRollFront = 1}) end)
     t.check("going back to stock does as well", counts.dampers > 0)
     counts = countWrites(t, function() t.car("obj:requestReset(RESET_PHYSICS)") end)
     t.equal("after that a reset leaves the dampers to the drive mode again", counts.dampers, 0)
@@ -98,6 +104,68 @@ return {
     t.sleep(4)
     t.near("the reset brings it", t.car(getMass), heavy, 0.01)
     simpleTune_bodyTuner.reset()
+  end},
+  {name = "Handling: the weight setting survives a rebuild", run = function(t)
+    local getMass = "local mass = 0 for _, node in pairs(v.data.nodes) do mass = mass + obj:getNodeMass(node.cid) end return mass"
+    for _, car in ipairs({{"etk800", "844_250_A"}, {"covet", "15zxi_M"}, {"us_semi", "tc83_longhaul"}}) do
+      local model = car[1]
+      t.spawn(model, car[2])
+      t.sleep(3)
+      local own = t.car(getMass)
+      simpleTune_bodyTuner.change({weight = 1.3})
+      t.sleep(2.5)
+      local heavy = t.car(getMass)
+      t.check(model .. ": the car gets heavier", heavy > own * 1.05, heavy)
+      for try = 1, 3 do -- the time a rebuild takes differs from one to the next
+        t.rebuild(model, function()
+          core_vehicle_partmgmt.setConfig(core_vehicle_manager.getVehicleData(t.state().vehicleId).config)
+        end)
+        t.sleep(3)
+        t.near(string.format("%s: as heavy after rebuild %d", model, try), t.car(getMass), heavy, 0.01)
+      end
+      simpleTune_bodyTuner.reset()
+      t.sleep(0.5)
+    end
+  end},
+  {name = "Handling: the weight is right when it is set at the moment of a reset", run = function(t)
+    local getMass = "local mass = 0 for _, node in pairs(v.data.nodes) do mass = mass + obj:getNodeMass(node.cid) end return mass"
+    local function rebuild() core_vehicle_manager.reloadVehicle(0) end
+    local function reset() be:resetVehicle(0) end
+    local function whilePaused(action)
+      simTimeAuthority.pause(true)
+      t.sleep(0.5)
+      local ok, err = pcall(action)
+      t.sleep(2)
+      simTimeAuthority.pause(false)
+      if not ok then error(err, 0) end
+    end
+    for _, case in ipairs({
+      {"a reset", reset}, {"another reset", reset},
+      {"a reset while paused", function() whilePaused(reset) end},
+      {"a reset and then the weight while paused", function() whilePaused(function()
+        simpleTune_bodyTuner.reset()
+        t.sleep(0.3)
+        reset()
+        t.sleep(0.3)
+        simpleTune_bodyTuner.change({weight = 1.3})
+      end) end},
+      {"a rebuild while paused", function() whilePaused(rebuild) end}
+    }) do
+      t.spawn("etk800", "844_250_A")
+      t.sleep(3)
+      local own = t.car(getMass)
+      simpleTune_bodyTuner.change({weight = 1.3})
+      t.sleep(2.5)
+      local heavy = t.car(getMass)
+      t.car('require("simpleTune/weight").init()') -- as if the car had just been built and had no weight yet
+      t.sleep(1.5)
+      case[2]()
+      t.sleep(4)
+      t.near(case[1] .. ": as heavy as without it", t.car(getMass), heavy, 0.002)
+      simpleTune_bodyTuner.reset()
+      t.sleep(2)
+      t.near(case[1] .. ": back at its own weight", t.car(getMass), own, 0.002)
+    end
   end},
   {name = "Handling: the loud turbo gets along with a mod that wraps it", run = function(t)
     t.spawn("covet", "turbo")

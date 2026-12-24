@@ -44,7 +44,8 @@ mod as a whole.
 - **Testing by Claude.** Claude tests inside the running game: it uses the window, reads values
   back from the game and reads the game's log. That shows whether a feature does what it was built
   to do. Since the work on 1.2.0 began there are also automated tests (`tools/tests`), which drive
-  the running game through the main features.
+  the running game through the features. One of them goes through every page, slider and kind of swap
+  in every vehicle of the game.
 - **Testing by the author.** The author has tested the features all along by playing: driving with
   them and telling Claude what felt wrong. That was informal, not a test plan.
 - **One PC, one game version.** All testing in the game was done on the author's PC with
@@ -83,7 +84,7 @@ the game and of your active mods to find engines and parts, and never changes th
 | **Engine** | Engine Swap | Put any combustion engine of the game or of your other mods into any car with a combustion engine. The simplified engines of traffic cars are listed only when you switch on "Traffic". Engines from mods are marked "(mod)". Switch off "Mods" to hide them. |
 | | Parts & Boost | Fit the parts the game has for that engine: turbo, supercharger, intake, ECU, internals, exhaust, radiator, oil pan and nitrous. On top of those, SimpleTune adds a Straight Pipe exhaust, a Custom Turbo Manifold that takes any turbo and a Belt Supercharger Kit that takes any supercharger, from the game or from your mods. Both kits fit any combustion engine and can be used together. |
 | | Quick Tune | Power, rev limit, limiter drop, boost and an Indestructible engine option. Electric cars have power, motor braking and an Indestructible motors option. |
-| **Drivetrain** | Drivetrain | Fit the car's own gearboxes, transfer cases, differentials, final drives, clutches and torque converters, on electric cars also the motors. A slider makes the whole gearing shorter or longer. Cars with an adjustable center differential or a motor on each axle also have a front/rear power split. A differential that gets no drive is taken out. When it gets drive back, one that matches the other axle is fitted. |
+| **Drivetrain** | Drivetrain | Fit the car's own gearboxes, transfer cases, differentials, final drives, clutches and torque converters, on electric cars also the motors. A slider makes the whole gearing shorter or longer. Cars with an adjustable center differential or a motor on each axle also have a front/rear power split. |
 | **Handling** | Tires & Grip | Tire type, wheels and tires, plus grip and pressure sliders. |
 | | Suspension & Brakes | Stiffness, damping, sway bar and ride height per axle, brake force, brake balance and handbrake. Presets (Comfort, Sport, Track, Drift, Off-road), and the car's own suspension and brake parts. |
 | | Steering | The game's own wheel alignment settings (toe, camber, caster and so on) within the game's limits, and the car's own steering parts. |
@@ -233,8 +234,8 @@ for BeamNG.drive **0.41**, the only version it was tested on:
   D-Series, SBR4, Covet, Piccolina and the electric SBR and Vivace variants.
 - **Not every swap drives well.** A very small engine can't move a truck, for example.
 - **Lightest body weight.** At the lightest setting a few vehicles, such as the Bruckell Lansdale,
-  can still become unstable, and the game then removes them. A fix is [being worked
-  on](docs/DEVELOPMENT.md#being-worked-on-now).
+  can still become unstable, and the game then removes them. The fix [will come with
+  1.2.0](docs/DEVELOPMENT.md#already-in-the-source-code-still-being-tested-and-fixed).
 - **Other mods.** Mods are made in many ways, so support for them is not a promise for every mod. It
   was tested with five vehicle mods from the BeamNG repository (Gavril Vertex NA2, 2020 Hirochi CCF,
   1994 ETK K-Series, 1980's Ibishu 300BX, Hirochi Prasu) and the Beam-Monsters Chassis Pack. Every
@@ -265,6 +266,11 @@ for BeamNG.drive **0.41**, the only version it was tested on:
   converter is too big for that engine.
 - Any change on Suspension & Brakes puts adaptive dampers and sway bars back to stock until you change
   the drive mode again.
+- After a part change or an engine swap the car can be back at its stock weight, while the page still
+  shows the body weight you set. Move the slider to get it back. A reset brings it back too, but not
+  quite right, and the physics can then become unstable when you go back to stock.
+- An axle that gets drive from another transfer case, for example the front one of a rear-wheel-drive
+  car, gets no differential by itself. Pick one on the Drivetrain page.
 - Two engines are missing from the list, because they share their name and power with another one: a
   1.5L DOHC of the Covet and a 2.0L DOHC of the Pessima.
 
@@ -284,7 +290,7 @@ later, and what is simplified or missing in 1.2.0.
 
 ## Code layout
 
-This describes the `main` branch: about 15,000 lines of Lua in small files, one job each.
+This describes the `main` branch: about 16,000 lines of Lua in small files, one job each.
 
 - `lua/ge/extensions/simpleTune.lua` and `simpleTune/`: the game-side code. Scanning and caching
   parts (`index/`), engine and gearbox swaps (`swap/`), part lists (`parts/`), build codes (`share/`),

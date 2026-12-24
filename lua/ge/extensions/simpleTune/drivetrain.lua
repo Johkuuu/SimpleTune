@@ -19,7 +19,8 @@ local logTag = "simpleTune"
 
 local ioCtxError -- the last error reading the car's parts
 local shown -- {slots = the list it was made from, devices, list, hiddenLabels}
--- Set when the player fits a part: {vehicleId, time, rounds, noDrive, known, done}, the last three slot path -> true.
+-- Set when the player fits a part: {vehicleId, time, rounds, noDrive, known, done, fits}, the three before the last
+-- slot path -> true. fits: what to change in the rebuilt car, see partGroup.lua; nil until it is known.
 local pending
 
 local pendingSeconds = 30 -- a rebuild that takes longer has failed
@@ -87,7 +88,8 @@ local function findMatch(ioCtx, devices, slots, before, slot)
   return option and option.part ~= slot.chosen and option or nil
 end
 
--- What has to change now that the car is rebuilt with the part the player picked.
+-- What has to change now that the car is rebuilt with the part the player picked. A rebuilt car
+-- can report twice before the next frame, so nothing is noted here.
 local function findFollowUps(before)
   local slots = group.getSlots()
   local ioCtx, devices = getDrive()
@@ -102,10 +104,7 @@ local function findFollowUps(before)
     elseif drive and isBack and matched[slot.category] and not before.done[slot.path] then
       -- A differential comes back empty, its final drive with the default ratio.
       local option = (slot.chosen == "" or slot.category ~= "differential") and findMatch(ioCtx, devices, slots, before, slot)
-      if option then
-        table.insert(fits, {slot = slot, option = option})
-        before.done[slot.path] = true
-      end
+      if option then table.insert(fits, {slot = slot, option = option, isMatch = true}) end
     end
   end
   return fits
@@ -144,21 +143,35 @@ function M.onSimpleTuneEngineReady(vehicleId)
   if not ok then
     log("E", logTag, "Could not match the drivetrain parts: " .. tostring(fits))
   elseif #fits > 0 then
-    before.rounds = before.rounds + 1
-    before.time = os.time()
-    if before.rounds < maxRounds then pending = before end -- a fitted part can bring new slots
-    group.fitAll("Matching the drivetrain parts to the new one", fits)
+    before.fits, pending = fits, before
   end
 end
 
--- The follow-ups belong to the car the part was fitted to.
-function M.onVehicleSwitched()
-  pending = nil
+-- One frame later: a rebuild in the middle of onSimpleTuneEngineReady would leave the
+-- modules that come after this one with the report of a car that is gone.
+function M.onUpdate()
+  if not pending or not pending.fits then return end
+  local before, fits = pending, pending.fits
+  before.fits, before.rounds, before.time = nil, before.rounds + 1, os.time()
+  if before.rounds >= maxRounds then pending = nil end -- a fitted part can bring new slots
+  for _, fit in ipairs(fits) do
+    if fit.isMatch then before.done[fit.slot.path] = true end
+  end
+  group.fitAll("Matching the drivetrain parts to the new one", fits)
 end
 
-function M.onVehicleDestroyed(vehicleId)
+-- The follow-ups belong to the car the part was fitted to. The game also raises this when it
+-- has rebuilt the car the player is in.
+function M.onVehicleSwitched(_, newVehicleId)
+  if pending and newVehicleId ~= pending.vehicleId then pending = nil end
+end
+
+local function onVehicleGone(vehicleId)
   if pending and pending.vehicleId == vehicleId then pending = nil end
 end
+
+M.onVehicleReplaced = onVehicleGone
+M.onVehicleDestroyed = onVehicleGone
 
 -- Every drivetrain slot, for saved builds. Nil if they could not be read.
 M.getSlots = group.getSlots

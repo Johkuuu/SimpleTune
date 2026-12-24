@@ -1,7 +1,8 @@
 # SimpleTune
 
-BeamNG.drive mod: swap any engine of the game or of other mods into any car and tune it from one ImGui
-window (F4). Lua only, no build step, no test runner. The repo root is the mod folder
+BeamNG.drive mod: swap any combustion engine of the game or of other mods into any car that has one and
+tune it from one ImGui window (F4). The mod is Lua only, without a build step. Its tests run inside the
+game (see Testing). The repo root is the mod folder
 (`mods/unpacked/simple_tune`).
 
 ## Reading rules
@@ -30,8 +31,9 @@ Two Lua worlds that share nothing but messages:
     `weightMatch.lua` gives the car's engine nodes the weight of the swapped engine. What depends
     on the engine and the kits together (clutch, radiator, anti-lag) is matched once, after both.
   - `simpleTune/parts.lua`, `drivetrain.lua`, `tires.lua`, `suspension.lua`,
-    `steering.lua`, `body.lua` + their folders: part pickers, built on `parts/partGroup.lua`.
-    `parts/slotRules.lua` holds the game's rules for which part fits which slot.
+    `steering.lua`, `body.lua` + their folders: part pickers. All but `parts.lua` are built on
+    `parts/partGroup.lua`. `parts/slotRules.lua` holds the game's rules for which part fits which
+    slot.
   - `simpleTune/tuner.lua`, `tireTuner.lua`, `chassisTuner.lua`, `bodyTuner.lua`
     (the last three via `liveTuner.lua`): slider settings, sent to the car. The gears' own
     ratios are the settings `gear1`, `gear2`... (`gearRatios.lua`), those of the Launch & Boost
@@ -49,7 +51,7 @@ Two Lua worlds that share nothing but messages:
     Keep it this simple: no choices and no buttons.
   - `simpleTune/units.lua`: the only place that knows units. Every number with a unit goes through
     it, also in info texts: write `{length:0.02}` there, never "2 cm". A slider in a unit stores
-    `units.fromSlider`. `test units` reads every page in several sets of units.
+    `units.fromSlider`. `test units` reads every page but Settings in several sets of units.
   - `simpleTune/ui/`: the window. `*Tab.lua` files are found by `ui/tabRegistry.lua`
     by file name, so nothing requires them.
 - **Vehicle Lua**: `lua/vehicle/`. One VM per car, recreated on every respawn or part change.
@@ -104,8 +106,13 @@ Two Lua worlds that share nothing but messages:
 - Data read from disk (cache, setups, car config, files of other mods) is untrusted: check types, clamp numbers.
 - No per-frame allocations in `ui/`: create `ImVec2`, pointers and buffers at file
   level and reuse them. Multiply pixel sizes by `theme.scale()`.
-- Bump `version` in `simpleTune.lua` and the version line in `README.md` together.
-  The parts cache key includes the version, so a bump rescans once.
+- Bump `version` in `simpleTune.lua` and the "**Version x.y.z is ...**" line in `README.md` together
+  (`check.sh` and `pack.ps1` look for it). The parts cache key includes the version, so a bump rescans once.
+- The README keeps the latest release and the version in development apart. Its page table, pictures and
+  most texts describe the release. What only the new version has goes into "Released and in development"
+  (in the source code, being worked on, later) and into the "Only in x.y.z" parts. A pull request that adds something for
+  players updates those. At a release, move them into the main text and change the version tables.
+- Texts about how the mod is made say "Claude", never which model.
 - UI and README text must stay honest about what is simulated or made up.
 
 ## Testing
@@ -125,6 +132,8 @@ vehicle (hours; `allcars:covet` runs one car), `monkey` clicks at random, `chaos
 `badFiles`, `swapEdges`, `uiEdges` and `driveModes` go for the edges. What `allcars` and `monkey`
 do with a car is in `tools/carRobot.lua`. `bodyLimits` takes the weight sliders of every vehicle to
 their ends and watches for unstable physics (half an hour): run it after any change to node weights.
+`drivetrain` switches the transfer cases of every car there and back (half an hour): run it after any
+change to the part pickers of the drivetrain.
 
 `level`, `reload`, `reloadcar`, `lua`, `vlua`, `tab` and `logs` are there for everything else.
 Tests can click and drag widgets by their label (`t.click`, `t.drag`). By hand in the game,
@@ -139,5 +148,5 @@ seconds on the second monitor, behind the other windows. Start it only with `gam
 hand, and always end with `stop`, also after a crash, because `stop` puts the player's display,
 graphics and volume settings back.
 In every test round open the page that was changed and run `views`: it shows the game in
-several window sizes, borderless, fullscreen and with several quality presets, and takes
+several window sizes, borderless, fullscreen and with the lowest and the highest quality preset, and takes
 a `shot` of each. Look at all of them.

@@ -41,6 +41,9 @@ These are on the `main` branch.
   the game can still remove it.
 - **Engine swaps** refuse an engine that the game could not start.
 - **The window** opens on Quick Tune, and Esc closes an open list before it closes the window.
+- **Replacing the mod while the game runs.** If you switch an older SimpleTune off in the mod manager and
+  put 1.2.0 in its place, the new version takes over at once. Restarting the game after an update is
+  still the safe way: a zip that is overwritten while the game uses it can't be read until then.
 - **A big test** used every page and slider in every vehicle of the game (0.41), and swapped the
   engine, the gearbox and both kits in each one that has them. What it found is fixed.
 

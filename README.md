@@ -3,22 +3,29 @@
 # SimpleTune
 
 A BeamNG.drive mod for engine swaps and simple tuning, in one in-game window. Press **F4**, pick a
-page and change the car while you drive.
+page and change the car while you drive. Made for BeamNG.drive 0.41 on Windows.
 
 | | Version | Where to get it |
 |---|---|---|
 | **Released** | **1.1.0** | [GitHub release](https://github.com/Johkuuu/SimpleTune/releases/latest) or the [BeamNG mod repository](https://www.beamng.com/resources/simpletune.40837/) |
 | **In development** | 1.2.0, not finished | only as source code, on the `main` branch of this repository |
 
-Made for BeamNG.drive 0.41 on Windows.
+**Quick start**
+
+1. Press Subscribe on the [SimpleTune page](https://www.beamng.com/resources/simpletune.40837/), or
+   put `simple_tune.zip` from the [latest release](https://github.com/Johkuuu/SimpleTune/releases/latest),
+   still zipped, into the `mods` folder of your BeamNG user folder ([where it is](#install)).
+2. Start the game and load a map with a car.
+3. Press **F4**.
 
 **On this page:** [How it was made](#read-this-first-how-this-mod-was-made) ·
-[Released and in development](#released-and-in-development) ·
+[Released: 1.1.0](#released-110) ·
 [What it does](#what-it-does) ·
 [Screenshots](#screenshots) ·
 [Install](#install) ·
 [What is simplified or made up](#what-is-simplified-or-made-up) ·
 [Known limits](#known-limits) ·
+[In development: 1.2.0](#in-development-120) ·
 [Code layout](#code-layout) ·
 [License](#license-and-credits)
 
@@ -49,12 +56,10 @@ then.
 Treat it as an experiment that works on the author's machine. It may break with a game update. Use
 it at your own risk and expect bugs.
 
-## Released and in development
+## Released: 1.1.0
 
-### Released: 1.1.0
-
-This is the version you get from GitHub Releases and from the BeamNG mod repository. It has
-everything listed under [What it does](#what-it-does). New in 1.1.0:
+This is the version you get from GitHub Releases and from the BeamNG mod repository. This page
+describes it, pictures included, unless the text says otherwise. New in 1.1.0:
 
 - **Engines from your other mods** in Engine Swap. The Custom Turbo Manifold and the Belt
   Supercharger Kit take the turbos and superchargers of mods too.
@@ -67,60 +72,7 @@ everything listed under [What it does](#what-it-does). New in 1.1.0:
 
 The full list is in the [release notes](https://github.com/Johkuuu/SimpleTune/releases/tag/v1.1.0).
 
-### In development: 1.2.0
-
-**Version 1.2.0 is not finished and not released.** Nothing in this section is in the released
-version yet, and it can still change.
-
-#### Already in the source code, still being tested and fixed
-
-These are on the `main` branch.
-
-- **Gearbox Swap**, a new page: put a gearbox of the game or of your other mods into any car that
-  has a combustion engine and a gearbox. Manual, automatic, dual-clutch, sequential or CVT.
-- **Launch & Boost**, a new page: launch control that holds the revs you choose until you let go of
-  the brake, and turbo boost set separately for each gear.
-- **Dyno**, a new page: the power and torque curves of the engine. Faint lines behind them show the
-  car before you changed it.
-- **A ratio slider for every gear** on the Drivetrain page, with the speed each gear reaches.
-- **Weight of a swapped engine.** The car gets heavier or lighter with the engine you put in, and
-  the engine list shows what each one weighs.
-- **Better fitting after a swap.** The radiator is matched to the turbo and supercharger kits too, a
-  small engine gets a smaller torque converter if the car's own one would hold it down, and a rally
-  car's anti-lag comes out when the engine has no turbo.
-- **Saved builds and build codes** also hold the swapped gearbox, the gear ratios, launch control
-  and boost per gear. If the engine or gearbox of a build can't be fitted, the page says so and its
-  tune is left out.
-- **Units** you pick in Settings are also used in the info texts and for wheel alignment.
-- **The car's own settings stay.** Changing only the brakes no longer resets the dampers and sway
-  bars that the car's drive mode has set. Changing only the grip no longer resets a tire pressure you
-  set from inside the car.
-
-#### Being worked on now
-
-These are not on the `main` branch yet.
-
-- **A big test** that uses every page, slider and kind of swap in every vehicle of the game, and
-  fixes for what it finds.
-- **Safer body weight limits** for each car, so that the sliders are less likely to make its physics
-  unstable. If it still happens, the weight goes back to stock and the game shows a message.
-- **Drive modes.** Your damping, sway bar and boost settings stay when you change the car's drive
-  mode.
-- **Engine swaps** refuse an engine that the game could not start.
-- **The window** opens on Quick Tune, and Esc closes an open list before it closes the window.
-
-#### Later, in versions that are not decided yet
-
-- **3D models for the Straight Pipe.** So far the pipe changes the sound and the power, not the
-  looks. The plan is to give every car its own model over time. The first ones are for the ETK
-  800-Series, K-Series and I-Series and the Autobello Piccolina.
-
-There are separate lists of [what is simplified in 1.2.0](#only-in-120-in-development) and
-[what it can't do](#only-in-120-in-development-1).
-
 ## What it does
-
-This section describes the released version, 1.1.0.
 
 SimpleTune works on the game's own vehicles and on vehicles from other mods, as far as those are
 built like the game's. It ships no models, sounds or vehicle files. It reads the vehicle files of
@@ -128,7 +80,7 @@ the game and of your active mods to find engines and parts, and never changes th
 
 | Menu | Page | What you can do |
 |---|---|---|
-| **Engine** | Engine Swap | Put any combustion engine of the game or of your other mods into any car with a combustion engine. BeamNG.drive 0.41 has 155 such engines. 23 of them are simplified engines of traffic cars, listed only when you switch on "Traffic". Engines from mods are marked "(mod)". Switch off "Mods" to hide them. |
+| **Engine** | Engine Swap | Put any combustion engine of the game or of your other mods into any car with a combustion engine. The simplified engines of traffic cars are listed only when you switch on "Traffic". Engines from mods are marked "(mod)". Switch off "Mods" to hide them. |
 | | Parts & Boost | Fit the parts the game has for that engine: turbo, supercharger, intake, ECU, internals, exhaust, radiator, oil pan and nitrous. On top of those, SimpleTune adds a Straight Pipe exhaust, a Custom Turbo Manifold that takes any turbo and a Belt Supercharger Kit that takes any supercharger, from the game or from your mods. Both kits fit any combustion engine and can be used together. |
 | | Quick Tune | Power, rev limit, limiter drop, boost and an Indestructible engine option. Electric cars have power, motor braking and an Indestructible motors option. |
 | **Drivetrain** | Drivetrain | Fit the car's own gearboxes, transfer cases, differentials, final drives, clutches and torque converters, on electric cars also the motors. A slider makes the whole gearing shorter or longer. Cars with an adjustable center differential or a motor on each axle also have a front/rear power split. A differential that gets no drive is taken out. When it gets drive back, one that matches the other axle is fitted. |
@@ -149,15 +101,13 @@ Good to know:
   spot, which also repairs it.
 - **Save a build to keep your work.** Slider settings that are not in a saved build are gone when you
   pick another car or close the game.
-- **The first time** you open Engine Swap, all vehicle files are scanned, which takes about 10 to 40
-  seconds. The result is kept until the game or SimpleTune is updated. After a change to your mods
-  only the changed files are read again.
+- **The first time** you open Engine Swap, all vehicle files are scanned
+  ([how long it takes](#tested-on-one-game-version)). The result is kept until the game or SimpleTune
+  is updated. After a change to your mods only the changed files are read again.
 - **The gauges** show the game's own simulation. Power is torque times revs at the engine, not at
   the wheels. The game does not simulate the air-fuel ratio, so there is no gauge for it.
 
 ## Screenshots
-
-All pictures show the released version, 1.1.0.
 
 ![Engine Swap: the engine list with a V10 chosen for an ETK 800](art/screenshots/engine_swap.jpg)
 
@@ -215,6 +165,7 @@ and they are listed here so that nobody mistakes them for data.
 - **Sound.** No recording is replaced: the pipe ends are opened and the game's exhaust equalizer is
   changed. The pipe is up to 6.4 dB louder than the engine's own recording, which is more than the
   game allows itself.
+- **Looks.** The pipe changes the sound and the power, not the looks of the car.
 - **What the sound is based on.** How loudness and rasp rise with the revs comes from published
   measurements of a 1.5 l four cylinder
   ([Moustafa 1989](https://journals.ekb.eg/article_25871_00df6c1bb8333f1ae745727c083791c3.pdf)). The
@@ -237,13 +188,12 @@ and they are listed here so that nobody mistakes them for data.
 - **Turbos without a boost value.** Some turbos get their boost from their own car's computer. They
   are given half of what their compressor can do.
 - **Too much power is possible.** With both kits fitted the game multiplies the two effects. The
-  result can be far beyond what the engine is built for. In 1.1.0 the kits don't bring a bigger
-  radiator.
+  result can be far beyond what the engine is built for. The kits don't bring a bigger radiator.
 
 ### Engine swaps
 
-- **Only the engine's data changes**, in memory, when the car is built. In 1.1.0 the car keeps the
-  looks and the weight of its original engine.
+- **Only the engine's data changes**, in memory, when the car is built. The car keeps the looks and
+  the weight of its original engine.
 - **Simple rules** adapt the cooling, the strength of the clutch, the revs at which the gearbox
   shifts and the kind of fuel. The gear ratios stay the car's own.
 - **Fuel.** The game knows how much energy is in gasoline, diesel and kerosene. For a mod engine that
@@ -257,48 +207,34 @@ and they are listed here so that nobody mistakes them for data.
 - **Suspension presets** (including Drift) come from general setup practice. They were checked for
   applying correctly, not for lap times.
 - **Body weight and balance.** Only part of the car's weight can be removed or moved before the
-  game's physics become unstable, so the range depends on the car. At the lightest setting a few
-  vehicles, such as the Bruckell Lansdale, can still become unstable, and the game then removes them.
-  A fix is being worked on.
+  game's physics become unstable, so the range depends on the car. The lightest
+  setting has a [known limit](#limits).
 - **Downforce and air resistance** are plain forces on the body, not real aerodynamics. How much air
   the car itself pushes is estimated from its size, and downforce adds some air resistance.
 
-### Only in 1.2.0 (in development)
-
-- **Weight of a swapped engine.** The weights are the game's own, for the engine block and what is
-  part of it. Turbo, intake, exhaust and gearbox keep the weight of the car's own parts, and the car
-  keeps the looks of its own engine. A heavier engine gets stronger mounts, or it would tear itself
-  out. Engines of traffic cars and the one of the WL-40 wheel loader don't say what they weigh, and
-  the car's weight then stays as it is.
-- **Gearbox swaps.** The game's own simulation of the new gearbox runs from then on, but the weight
-  and the looks stay, and a gear lever of the wrong kind stands still. The car keeps its own clutch
-  or torque converter if the new gearbox takes the same kind. If not, one comes along and is matched
-  to the engine with simple rules.
-- **Gear ratios.** The gearbox really gets the new ratios, even while you drive. In real life many
-  gearboxes can't be changed like this. The speed shown is the one at the rev limit, not one the
-  engine is sure to reach. Where a step between two gears gets bigger, an automatic shifts up later,
-  so that it doesn't shift back down at once.
-- **Launch control** uses the second rev limiter that the game's engines have for the two-step of
-  drag cars. It works with the brake, the handbrake or the clutch pedal. It does not control
-  wheelspin and does not know the best revs. An automatic with a torque converter holds the revs
-  only as far as its converter lets the engine rev.
-- **Boost per gear** uses the game's own table of boost for each gear. It needs a turbo and a gearbox
-  with fixed gears. Peak output and the Dyno page always show full boost.
-- **Dyno.** The curves are calculated from the game's engine data at full throttle and full boost,
-  before losses in the gearbox and axles. Nitrous and turbo lag are not included.
-
 ## Known limits
 
-### In both versions
+### Tested on one game version
 
-- **Game version.** Tested on BeamNG.drive 0.41 only. The mod uses internal game functions and data
-  that can change in any update. In a few places it reads the game's internal variables through Lua's
-  debug library, which is fragile.
+SimpleTune uses internal game functions and data that can change in any update. In a few places it
+reads the game's internal variables through Lua's debug library, which is fragile. These numbers are
+for BeamNG.drive **0.41**, the only version it was tested on:
+
+- **Combustion engines** in the game: 155. 23 of them belong to traffic cars.
+- **Turbos and superchargers** in the game: 248. Every one was checked for being readable, but only a
+  few were fitted and driven.
+- **First scan** of the vehicle files with 1.1.0: about 10 to 40 seconds.
+- **Warnings in the game's log** that the mod's code is slow to load: about 0.2 s when your car is
+  spawned or rebuilt and up to 0.3 s for some parts after a Lua reload. This is expected.
+
+### Limits
+
 - **Tested vehicles.** Most features were driven on a handful of vehicles, mainly the ETK 800,
-  D-Series, SBR4, Covet, Piccolina and the electric SBR and Vivace variants. Every turbo and
-  supercharger of the game was checked for being readable (248 units), but only a few were fitted and
-  driven.
+  D-Series, SBR4, Covet, Piccolina and the electric SBR and Vivace variants.
 - **Not every swap drives well.** A very small engine can't move a truck, for example.
+- **Lightest body weight.** At the lightest setting a few vehicles, such as the Bruckell Lansdale,
+  can still become unstable, and the game then removes them. A fix is [being worked
+  on](docs/DEVELOPMENT.md#being-worked-on-now).
 - **Other mods.** Mods are made in many ways, so support for them is not a promise for every mod. It
   was tested with five vehicle mods from the BeamNG repository (Gavril Vertex NA2, 2020 Hirochi CCF,
   1994 ETK K-Series, 1980's Ibishu 300BX, Hirochi Prasu) and the Beam-Monsters Chassis Pack. Every
@@ -307,24 +243,21 @@ and they are listed here so that nobody mistakes them for data.
 - **Engines that are not found.** An engine that does not use the game's combustion engine, or that a
   mod names differently than the game does, is not in the list.
 - **Mods must stay active.** A car with an engine or a kit from a mod needs that mod. Without it the
-  car gets its own part back, and a saved build says which mod is missing.
+  car gets its own part back, and a saved build says which mod is missing. A build code holds the
+  names of the parts, not the parts themselves, so a build made with another mod needs that mod.
 - **Electric cars.** Combustion engines can't go into electric cars or the other way round.
 - **Saved builds and build codes** leave out what SimpleTune doesn't change: paint, body panels, the
-  frame, the dashboard and values set in the game's own tuning menu, except the wheel alignment. A
-  code holds the names of the parts, not the parts themselves, so a build made with another mod needs
-  that mod.
+  frame, the dashboard and values set in the game's own tuning menu, except the wheel alignment.
 - **Builds on another car model.** Only the engine, its parts and kits and the engine tune go along,
   without the radiator and nitrous. Between two electric models only the tune goes along.
 - **Not tested:** multiplayer (BeamMP), career mode, long drives, crash damage with tuned parts,
   towing trailers, heavy trucks with changed grip, and how most changes feel on a wheel or controller.
 - **Mods that change the same things** were not tested either, except Snow Anywhere!: its snow and
   the grip sliders work together.
-- **Log warnings.** The game logs that the mod's code is slow to load, about 0.2 s when your car is
-  spawned or rebuilt and up to 0.3 s for some parts after a Lua reload. This is expected.
 - **Systems other than Windows.** The mod has never been run on one. As far as known, nothing in it
   needs Windows.
 
-### Known bugs in 1.1.0 (the fixes will come with 1.2.0)
+### Known bugs in 1.1.0
 
 - An engine without a turbo in one of the game's rally cars with anti-lag makes the game disable the
   car when you lift off the throttle.
@@ -335,19 +268,19 @@ and they are listed here so that nobody mistakes them for data.
 - Two engines are missing from the list, because they share their name and power with another one: a
   1.5L DOHC of the Covet and a 2.0L DOHC of the Pessima.
 
-### Only in 1.2.0 (in development)
+## In development: 1.2.0
 
-- Gearboxes with a splitter or a high and low range behind them (five in the game, in trucks and the
-  ATV) are not in the list.
-- Electric cars keep their own gearing and have no launch control or boost per gear.
-- A gearbox made for a very different car can gear the car far too short or too long. The gearing
-  and gear sliders and the car's own final drives help with that.
-- A CVT has no fixed gears, so it gets no gear sliders and no boost per gear.
-- Gearboxes from other mods were only checked for being readable, not driven. A car with one needs that
-  mod to stay active.
-- A build loaded on another car model also brings its swapped gearbox, launch control and boost per
-  gear.
-- A build code made with 1.2.0 loses its gearbox and its gear and launch settings in 1.1.0.
+**Version 1.2.0 is not finished and not released.** None of this is in the released version:
+
+- **Gearbox Swap**, a new page: put a gearbox from another car or mod into yours.
+- **Launch & Boost**, a new page: launch control, and turbo boost set for each gear.
+- **Dyno**, a new page: the power and torque curves of the engine.
+- **Gear ratio sliders**, one for every gear.
+- **Engine weight:** the car gets heavier or lighter with the engine you put in.
+- **Fixes** for the [known bugs in 1.1.0](#known-bugs-in-110).
+
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) has the full list, what is being worked on now, what comes
+later, and what is simplified or missing in 1.2.0.
 
 ## Code layout
 
@@ -366,8 +299,7 @@ This describes the `main` branch: about 15,000 lines of Lua in small files, one 
 
 ## License and credits
 
-MIT, see [LICENSE](LICENSE). The license was picked as a common default for open source. It covers
-this repository only.
+MIT, see [LICENSE](LICENSE). It covers this repository only.
 
 BeamNG.drive is a product of BeamNG GmbH. This mod is not made, endorsed or supported by BeamNG GmbH
 or by Anthropic. It contains no game files.

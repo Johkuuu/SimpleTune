@@ -28,6 +28,7 @@ Two Lua worlds that share nothing but messages:
     `gearboxDonor.lua` builds it, `gearboxGraft.lua` puts it in, `couplingMatch.lua` and
     `shiftMatch.lua` fit it to the engine the car ends up with.
     `engineCheck.lua` refuses a donor engine the game could not start and drops broken extras.
+    `vehicleCode.lua` tells whether a car has the Lua code that a part of another car asks for.
     `weightMatch.lua` gives the car's engine nodes the weight of the swapped engine. What depends
     on the engine and the kits together (clutch, radiator, anti-lag) is matched once, after both.
   - `simpleTune/parts.lua`, `drivetrain.lua`, `tires.lua`, `suspension.lua`,

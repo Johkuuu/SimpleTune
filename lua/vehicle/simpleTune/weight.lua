@@ -13,13 +13,8 @@ local steepestSlope = 3         -- per meter
 local searchSteps = 20
 local reachMargin = 0.85
 
--- What has to pass after the car appeared or was reset: seconds, and frames in which it was not paused.
-local settleTime, settleFrames = 1, 3
-
-local startTime     -- os.clock() when the car appeared, or was reset before its weight was changed
-local frames = 0    -- counted from then on
 local isChanged     -- true once the weight has been changed
-local waiting       -- settings that came too early, see M.update
+local waiting       -- settings that came too early
 local nodes         -- see bodyNodes.readNodes and nodeLoads.lua
 local bodyMass      -- kg, stock
 local wheelMass     -- kg
@@ -117,7 +112,7 @@ function M.init()
   readBody(bodyNodeList)
   fixedMass = wheelMass
   info = readInfo()
-  startTime, frames, isChanged, waiting = os.clock(), 0, false, nil
+  isChanged, waiting = false, nil
 end
 
 -- Returns {weight = {body, wheels, frontShare, minWeight, balanceMin, balanceMax}}: kg,
@@ -126,15 +121,15 @@ end
 -- The same each time, also once the first change has left out the nodes the game manages.
 function M.getInfo() return info end
 
-local function isSettled() return frames >= settleFrames and os.clock() - startTime >= settleTime end
-
 -- settings: see simpleTune/bodyTuner.lua on the GE side
-function M.apply(settings)
+function M.apply(settings, isSettled)
   waiting = nil
   if not bodyMass or bodyMass <= 0 then return end
   if not isChanged then
-    -- Too early to tell which nodes the game manages.
-    if not isSettled() then
+    -- Right after a spawn or reset the game reports the weights from the car's files for all nodes, also
+    -- for those it manages itself, and the fuel comes on little by little. Taking these nodes for free
+    -- ones made the car too light and its physics unstable.
+    if not isSettled then
       waiting = settings
       return
     end
@@ -154,19 +149,9 @@ function M.apply(settings)
   for _, node in ipairs(nodes) do obj:setNodeMass(node.id, getNodeMass(node, scale, slope)) end
 end
 
--- Right after a reset the game reports the weights from the car's files for all nodes, also for those
--- it manages itself. Taking these for free ones made the car too light and its physics unstable.
-function M.onReset()
-  if not isChanged then startTime, frames = os.clock(), 0 end
-end
-
--- Settings that came too early are applied as soon as the car is ready for them. The second try of
--- moduleRunner.lua is not enough: it counts the game's time, which can run ahead of the clock
--- right after a rebuild.
-function M.update(dt)
-  if isChanged then return end
-  if dt > 0 then frames = frames + 1 end
-  if waiting and isSettled() then M.apply(waiting) end
+-- Settings that came too early are applied as soon as the car is ready for them.
+function M.update(_, isSettled)
+  if waiting and isSettled then M.apply(waiting, true) end
 end
 
 return M

@@ -63,13 +63,14 @@ it at your own risk and expect bugs.
 
 - **Gearbox Swap**, a new page: put a gearbox of the game or of your other mods into your car.
 - **Launch & Boost**, a new page: launch control, and turbo boost set separately for each gear.
-- **Dyno**, a new page: the power and torque curves of the engine, with the car as it came behind them.
+- **Dyno**, a new page: the power and torque curves of the engine, with faint lines for the car
+  before you changed it.
 - **A ratio slider for every forward gear** on the Drivetrain page, with the speed each gear reaches.
 - **Weight of a swapped engine.** The car gets heavier or lighter with the engine you put in, and the
   engine list shows what each one weighs.
-- **Better fitting after a swap.** The radiator is matched to the turbo and supercharger kits too, a
-  small engine gets a smaller torque converter if the car's own one would hold it down, and a rally
-  car's anti-lag comes out when the engine has no turbo.
+- **Better fitting.** The radiator is matched to the turbo and supercharger kits too, with or without an
+  engine swap. After a swap a small engine gets a smaller torque converter if the car's own one would
+  hold it down, and a rally car's anti-lag comes out when the engine has no turbo.
 - **Safer body weight limits** for each car, so that the physics stay stable.
 - **Fixes**, for example for drive modes that lost their dampers and sway bars, a body weight that got
   lost when the car was rebuilt, and transfer cases that left an axle without a differential.
@@ -78,13 +79,15 @@ The full list is in the [release notes](https://github.com/Johkuuu/SimpleTune/re
 
 **If you come from 1.1.0:**
 
-- **Restart the game after the update.** If you replace the mod while the game runs, the window is the
-  new one at once, but a car that is already on the map keeps the old code until you reload it (Ctrl+R).
-- **Your saved builds and build codes still work.** A build made with 1.2.0 loses its gearbox and its
-  gear and launch settings in 1.1.0.
-- **Two numbers can differ.** In many cars the body weight can't be taken as low or as high as before.
-  An electric car with different motors can show a little less power, although it has not changed: the
-  peak of all motors together is shown now, not the sum of each motor's own peak.
+- **Close the game before the update, or restart it afterwards.** A zip that is overwritten while the
+  game runs can't be read until the restart, and a car that is already on the map keeps the old code.
+- **Your saved builds and build codes still work.** A swapped engine in them can now change the car's
+  weight too, so the car can drive differently. A build made with 1.2.0 loses its gearbox and its gear
+  and launch settings in 1.1.0.
+- **Two numbers can differ.** In many cars the body can't be made as light as before, and its weight
+  can't be moved as far to the front or rear. An electric car with different motors can show a little
+  less power, although it has not changed: the peak of all motors together is shown now, not the sum of
+  each motor's own peak.
 
 ## What it does
 
@@ -100,7 +103,7 @@ the game and of your active mods to find engines and parts, and never changes th
 | | Launch & Boost | Launch control: stand still, hold the brake and the throttle, and the engine holds the revs you chose until you let go of the brake. Turbo boost can be set separately for each gear. |
 | | Dyno | The power and torque curves of the engine, on electric cars of the motors. Faint lines behind them show the car before you changed it. |
 | **Drivetrain** | Drivetrain | Fit the car's own gearboxes, transfer cases, differentials, final drives, clutches and torque converters, on electric cars also the motors. A slider makes the whole gearing shorter or longer, and every forward gear has a ratio slider of its own that shows the speed the gear reaches. Cars with an adjustable center differential or a motor on each axle also have a front/rear power split. |
-| | Gearbox Swap | Put a gearbox of the game or of your other mods into any car that has a combustion engine and a gearbox: manual, automatic, dual-clutch, sequential or CVT. |
+| | Gearbox Swap | Put a gearbox of the game or of your other mods into any car that has a combustion engine and a gearbox: manual, automatic, dual-clutch, sequential or CVT. The "Traffic" and "Mods" switches work as on Engine Swap. |
 | **Handling** | Tires & Grip | Tire type, wheels and tires, plus grip and pressure sliders. |
 | | Suspension & Brakes | Stiffness, damping, sway bar and ride height per axle, brake force, brake balance and handbrake. Presets (Comfort, Sport, Track, Drift, Off-road), and the car's own suspension and brake parts. |
 | | Steering | The game's own wheel alignment settings (toe, camber, caster and so on) within the game's limits, and the car's own steering parts. |
@@ -120,9 +123,9 @@ Good to know:
   car that has them.
 - **Save a build to keep your work.** Slider settings that are not in a saved build are gone when you
   pick another car or close the game.
-- **The first time** you open Engine Swap or Gearbox Swap, all vehicle files are scanned
-  ([how long it takes](#tested-on-one-game-version)). The result is kept until the game or SimpleTune
-  is updated. After a change to your mods only the changed files are read again.
+- **The first time** you open Engine Swap, Parts & Boost, Gearbox Swap or Presets, all vehicle files
+  are scanned ([how long it takes](#tested-on-one-game-version)). The result is kept until the game or
+  SimpleTune is updated. After a change to your mods only the changed files are read again.
 - **The gauges** show the game's own simulation. Power is torque times revs at the engine, not at
   the wheels. The game does not simulate the air-fuel ratio, so there is no gauge for it.
 
@@ -206,8 +209,8 @@ and they are listed here so that nobody mistakes them for data.
 - **Turbos without a boost value.** Some turbos get their boost from their own car's computer. They
   are given half of what their compressor can do.
 - **Too much power is possible.** With both kits fitted the game multiplies the two effects. The
-  result can be far beyond what the engine is built for. The car gets a radiator that can take it, if
-  the game has one.
+  result can be far beyond what the engine is built for. The cooling of the car's radiator is raised to
+  suit that power, by a simple rule and without an upper limit. An engine without a radiator gets none.
 
 ### Engine swaps
 
@@ -233,6 +236,8 @@ and they are listed here so that nobody mistakes them for data.
   the looks stay, and a gear lever of the wrong kind stands still.
 - **Clutch or torque converter.** The car keeps its own one if the new gearbox takes the same kind. If
   not, one comes along and is matched to the engine with simple rules.
+- **Shift points.** The way it shifts comes with the new gearbox. The revs at which it shifts are moved to
+  suit your engine, also with simple rules.
 - **Shift code of mods.** A gearbox of a mod that decides with its own code when to shift does so with
   the game's code in a car that doesn't have that code.
 - **Ratios.** The gearbox really gets the new ratios, even while you drive. In real life many gearboxes
@@ -273,8 +278,8 @@ reads the game's internal variables through Lua's debug library, which is fragil
 for BeamNG.drive **0.41**, the only version it was tested on:
 
 - **Combustion engines** in the game: 155. 23 of them belong to traffic cars.
-- **Gearboxes** in the game: 202. Five more, in trucks and the ATV, are not in the list, because they
-  have a splitter or a high and low range behind them.
+- **Gearboxes** in the game: 202. 20 of them belong to traffic cars. Five more, in trucks and the ATV,
+  are not in the list, because they have a splitter or a high and low range behind them.
 - **Turbos and superchargers** in the game: 248. Every one was checked for being readable, but only a
   part of them was fitted and driven.
 - **First scan** of the vehicle files: about 10 to 40 seconds.
@@ -290,7 +295,7 @@ for BeamNG.drive **0.41**, the only version it was tested on:
   the frameless dump trailer, was left out: the game stops it with an error of its own. For longer than
   that, most features were driven on a handful of vehicles, mainly the ETK 800, D-Series, SBR4, Covet,
   Piccolina and the electric SBR and Vivace variants.
-- **Not every swap drives well.** A very small engine can't move a truck, for example. A gearbox made for
+- **Not every swap drives well.** A very small engine hardly moves a truck, for example. A gearbox made for
   a very different car can gear the car far too short or too long. The gearing and gear sliders and the
   car's own final drives help with that.
 - **Body weight.** At both ends of the sliders the physics stayed stable in every vehicle of the game,
@@ -316,12 +321,14 @@ for BeamNG.drive **0.41**, the only version it was tested on:
 - **Saved builds and build codes** leave out what SimpleTune doesn't change: paint, body panels, the
   frame, the dashboard and values set in the game's own tuning menu, except the wheel alignment.
 - **Builds on another car model.** Only the engine with its parts, kits and tune and a swapped gearbox go
-  along, without the radiator and nitrous. Launch control and boost per gear are part of the tune. Between
-  two electric models only the tune goes along.
+  along, without the radiator and nitrous. Launch control and boost per gear are part of the tune. The
+  sliders of the Drivetrain page are not, so a swapped gearbox comes with its own ratios. Between two
+  electric models only the tune goes along.
 - **Not tested:** multiplayer (BeamMP), career mode, long drives, crash damage with tuned parts,
   towing trailers, heavy trucks with changed grip, and how most changes feel on a wheel or controller.
-- **Mods that change the same things** were not tested either, except Snow Anywhere!: its snow and
-  the grip sliders work together.
+- **Mods that change the same things** were not tested either, except
+  [Snow Anywhere!](https://www.beamng.com/resources/snow-anywhere.40297/): its snow and the grip sliders
+  work together.
 - **Systems other than Windows.** The mod has never been run on one. As far as known, nothing in it
   needs Windows.
 

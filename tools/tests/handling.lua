@@ -105,6 +105,28 @@ return {
     t.near("the reset brings it", t.car(getMass), heavy, 0.01)
     simpleTune_bodyTuner.reset()
   end},
+  {name = "Handling: the weight setting survives a rebuild", run = function(t)
+    local getMass = "local mass = 0 for _, node in pairs(v.data.nodes) do mass = mass + obj:getNodeMass(node.cid) end return mass"
+    for _, car in ipairs({{"etk800", "844_250_A"}, {"covet", "15zxi_M"}, {"us_semi", "tc83_longhaul"}}) do
+      local model = car[1]
+      t.spawn(model, car[2])
+      t.sleep(3)
+      local own = t.car(getMass)
+      simpleTune_bodyTuner.change({weight = 1.3})
+      t.sleep(2.5)
+      local heavy = t.car(getMass)
+      t.check(model .. ": the car gets heavier", heavy > own * 1.05, heavy)
+      for try = 1, 3 do -- the time a rebuild takes differs from one to the next
+        t.rebuild(model, function()
+          core_vehicle_partmgmt.setConfig(core_vehicle_manager.getVehicleData(t.state().vehicleId).config)
+        end)
+        t.sleep(3)
+        t.near(string.format("%s: as heavy after rebuild %d", model, try), t.car(getMass), heavy, 0.01)
+      end
+      simpleTune_bodyTuner.reset()
+      t.sleep(0.5)
+    end
+  end},
   {name = "Handling: the loud turbo gets along with a mod that wraps it", run = function(t)
     t.spawn("covet", "turbo")
     t.tune({exhaust = "straight"})

@@ -17,6 +17,7 @@ local settleTime = 1 -- seconds after the car appeared
 
 local startTime     -- os.clock() when the car appeared
 local isChanged     -- true once the weight has been changed
+local waiting       -- settings that came too early, see M.update
 local nodes         -- see bodyNodes.readNodes and nodeLoads.lua
 local bodyMass      -- kg, stock
 local wheelMass     -- kg
@@ -114,7 +115,7 @@ function M.init()
   readBody(bodyNodeList)
   fixedMass = wheelMass
   info = readInfo()
-  startTime, isChanged = os.clock(), false
+  startTime, isChanged, waiting = os.clock(), false, nil
 end
 
 -- Returns {weight = {body, wheels, frontShare, minWeight, balanceMin, balanceMax}}: kg,
@@ -125,10 +126,14 @@ function M.getInfo() return info end
 
 -- settings: see simpleTune/bodyTuner.lua on the GE side
 function M.apply(settings)
+  waiting = nil
   if not bodyMass or bodyMass <= 0 then return end
   if not isChanged then
-    -- Too early to tell which nodes the game manages. The settings come again later.
-    if os.clock() - startTime < settleTime then return end
+    -- Too early to tell which nodes the game manages.
+    if os.clock() - startTime < settleTime then
+      waiting = settings
+      return
+    end
     readBody(bodyNodes.withoutGameManaged(nodes))
     shape.weight = nil
     fixedMass = bodyNodes.readTotalMass() - bodyMass
@@ -143,6 +148,13 @@ function M.apply(settings)
   end
   local scale, slope = shape.scale, shape.slope
   for _, node in ipairs(nodes) do obj:setNodeMass(node.id, getNodeMass(node, scale, slope)) end
+end
+
+-- Settings that came too early are applied as soon as the car is ready for them. The second try of
+-- moduleRunner.lua is not enough: it counts the game's time, which can run ahead of the clock
+-- right after a rebuild.
+function M.update()
+  if waiting and os.clock() - startTime >= settleTime then M.apply(waiting) end
 end
 
 return M

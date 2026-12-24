@@ -27,6 +27,12 @@ local function getOutput(t)
   return result and {power = result.power, torque = result.torque, maxRPM = result.maxRPM}
 end
 
+-- The game's own damage: a heavy body with three times the power hurts the engine in some trucks,
+-- and a hurt engine makes a little less power until the next reset.
+local function isEngineHurt(t)
+  return t.car([[local engine = powertrain.getDevice("mainEngine") return engine ~= nil and (engine.damageFrictionCoef or 1) > 1]])
+end
+
 local function openPages(t)
   for _, page in ipairs(robot.pages) do
     t.tab(page)
@@ -55,7 +61,7 @@ local function driveAtLimits(t, hasEngine)
   for _, limit in ipairs({"max", "min"}) do
     setAllTo(limit)
     t.sleep(0.5)
-    local output = getOutput(t)
+    local output, wasHurt = getOutput(t), isEngineHurt(t)
     if hasEngine then
       t.check("the output at " .. limit, output == nil or not robot.findBadNumber(output, "output"), output and jsonEncode(output))
       t.drive(3)
@@ -64,7 +70,8 @@ local function driveAtLimits(t, hasEngine)
     be:resetVehicle(0)
     t.sleep(2.5)
     checkAlive(t, "everything at " .. limit .. ", after a reset")
-    if output and t.state().result then t.near("the same output after a reset", t.state().result.power, output.power, 0.01) end
+    if wasHurt then t.note("the engine was hurt at " .. limit .. ", its output is not compared") end
+    if output and t.state().result and not wasHurt then t.near("the same output after a reset", t.state().result.power, output.power, 0.01) end
   end
   robot.resetSliders()
   be:resetVehicle(0)

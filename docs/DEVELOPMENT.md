@@ -99,8 +99,8 @@ with 1.2.0. New in 1.2.0:
   and gear sliders and the car's own final drives help with that.
 - Boost per gear needs a turbo and a gearbox with fixed gears. A CVT has none, so it gets no gear
   sliders and no boost per gear.
-- Gearboxes from other mods were only checked for being readable, not driven. A car with one needs that
-  mod to stay active.
+- Only a few gearboxes from other mods have been driven. The rest were only checked for being readable.
+  A car with one needs that mod to stay active.
 - A build loaded on another car model also brings its swapped gearbox, launch control and boost per
   gear.
 - A build code made with 1.2.0 loses its gearbox and its gear and launch settings in 1.1.0.

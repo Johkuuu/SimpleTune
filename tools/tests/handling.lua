@@ -1,5 +1,5 @@
 -- SimpleTune: the settings of one thing leave the others alone, whether the car itself or
--- another mod has changed them. About a minute.
+-- another mod has changed them. The body weight after rebuilds and resets. About 4 minutes.
 
 -- Counts how often the suspension module writes to dampers, sway bars and springs, until stopCounting.
 -- Only its own functions see the stand-in for the game's vehicle object: the game's C++ code
@@ -129,7 +129,28 @@ return {
   end},
   {name = "Handling: the weight is right when it is set at the moment of a reset", run = function(t)
     local getMass = "local mass = 0 for _, node in pairs(v.data.nodes) do mass = mass + obj:getNodeMass(node.cid) end return mass"
-    for try = 1, 4 do
+    local function rebuild() core_vehicle_manager.reloadVehicle(0) end
+    local function reset() be:resetVehicle(0) end
+    local function whilePaused(action)
+      simTimeAuthority.pause(true)
+      t.sleep(0.5)
+      local ok, err = pcall(action)
+      t.sleep(2)
+      simTimeAuthority.pause(false)
+      if not ok then error(err, 0) end
+    end
+    for _, case in ipairs({
+      {"a reset", reset}, {"another reset", reset},
+      {"a reset while paused", function() whilePaused(reset) end},
+      {"a reset and then the weight while paused", function() whilePaused(function()
+        simpleTune_bodyTuner.reset()
+        t.sleep(0.3)
+        reset()
+        t.sleep(0.3)
+        simpleTune_bodyTuner.change({weight = 1.3})
+      end) end},
+      {"a rebuild while paused", function() whilePaused(rebuild) end}
+    }) do
       t.spawn("etk800", "844_250_A")
       t.sleep(3)
       local own = t.car(getMass)
@@ -138,12 +159,12 @@ return {
       local heavy = t.car(getMass)
       t.car('require("simpleTune/weight").init()') -- as if the car had just been built and had no weight yet
       t.sleep(1.5)
-      be:resetVehicle(0)
-      t.sleep(3)
-      t.near("try " .. try .. ": as heavy as without a reset", t.car(getMass), heavy, 0.002)
+      case[2]()
+      t.sleep(4)
+      t.near(case[1] .. ": as heavy as without it", t.car(getMass), heavy, 0.002)
       simpleTune_bodyTuner.reset()
       t.sleep(2)
-      t.near("try " .. try .. ": back at its own weight", t.car(getMass), own, 0.002)
+      t.near(case[1] .. ": back at its own weight", t.car(getMass), own, 0.002)
     end
   end},
   {name = "Handling: the loud turbo gets along with a mod that wraps it", run = function(t)

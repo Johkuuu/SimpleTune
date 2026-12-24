@@ -121,14 +121,14 @@ function M.scaleMap(controller, factor, minRPM)
 end
 
 local function matchStepless(controller, redline, minRPM)
-  local hasMap = type(controller.cvtTargetRPMMap) == "table"
   local highest = getAverage(controller.cvtHighRPM)
   forEachTarget(controller, function(row, column) highest = math.max(highest or 0, row[column]) end)
   local factor = highest and clamp(cvtHighest * redline / highest, smallestFactor, biggestFactor) or 1
   scale(controller, "cvtHighRPM", factor, minRPM)
   scale(controller, "cvtLowRPM", factor, minRPM)
-  if not hasMap and not controller.cvtHighRPM then controller.cvtHighRPM = cvtHighest * redline end
-  if not hasMap and not controller.cvtLowRPM then controller.cvtLowRPM = minRPM end
+  -- Also with a map: only one of the game's two kinds of CVT code reads it, the other needs these.
+  controller.cvtHighRPM = controller.cvtHighRPM or cvtHighest * redline
+  controller.cvtLowRPM = controller.cvtLowRPM or minRPM
   M.scaleMap(controller, factor, minRPM)
   return factor
 end

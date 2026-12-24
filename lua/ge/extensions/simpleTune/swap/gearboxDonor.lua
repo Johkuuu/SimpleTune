@@ -9,6 +9,7 @@ local gearboxChain = require("simpleTune/swap/gearboxChain")
 local vehicleCode = require("simpleTune/swap/vehicleCode")
 
 local sectionNames = {"gearbox", "clutch", "torqueConverter", "vehicleController"}
+local modeKeys = {"automaticModes", "defaultAutomaticMode", "defaultAutomaticForwardMode", "defaultForwardMode", "hShifterModePositions"}
 
 -- Shafts and differentials belong to the donor's own car. Without their rows the variables
 -- they use are not asked for either. The first row is the header.
@@ -55,12 +56,16 @@ end
 
 -- Some mods bring code of their own that decides when the gearbox shifts. A car that doesn't find it
 -- starts without any way to drive it. Without a name here the game takes its own code for this type
--- of gearbox. The two places are the ones the game looks in, the first only among the shared files.
+-- of gearbox. The modes go with it, because a mode that only the mod's code knows would stop the
+-- game's. The two places are the ones the game looks in, the first only among the shared files.
 local function dropForeignLogic(controller, model)
+  if controller.shiftLogicName == nil then return end
   local name = tostring(controller.shiftLogicName)
   local isFound = vehicleCode.exists("controller/vehicleController/shiftLogic/" .. name)
     or vehicleCode.exists("controller/shiftLogic-" .. name, model)
-  if not isFound then controller.shiftLogicName = nil end
+  if isFound then return end
+  controller.shiftLogicName = nil
+  for _, key in ipairs(modeKeys) do controller[key] = nil end
 end
 
 -- model: the vehicle folder of the car it is for. Raises an error if the gearbox can't be used in

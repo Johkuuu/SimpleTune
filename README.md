@@ -84,7 +84,7 @@ the game and of your active mods to find engines and parts, and never changes th
 | **Engine** | Engine Swap | Put any combustion engine of the game or of your other mods into any car with a combustion engine. The simplified engines of traffic cars are listed only when you switch on "Traffic". Engines from mods are marked "(mod)". Switch off "Mods" to hide them. |
 | | Parts & Boost | Fit the parts the game has for that engine: turbo, supercharger, intake, ECU, internals, exhaust, radiator, oil pan and nitrous. On top of those, SimpleTune adds a Straight Pipe exhaust, a Custom Turbo Manifold that takes any turbo and a Belt Supercharger Kit that takes any supercharger, from the game or from your mods. Both kits fit any combustion engine and can be used together. |
 | | Quick Tune | Power, rev limit, limiter drop, boost and an Indestructible engine option. Electric cars have power, motor braking and an Indestructible motors option. |
-| **Drivetrain** | Drivetrain | Fit the car's own gearboxes, transfer cases, differentials, final drives, clutches and torque converters, on electric cars also the motors. A slider makes the whole gearing shorter or longer. Cars with an adjustable center differential or a motor on each axle also have a front/rear power split. A differential that gets no drive is taken out. When it gets drive back, one that matches the other axle is fitted. |
+| **Drivetrain** | Drivetrain | Fit the car's own gearboxes, transfer cases, differentials, final drives, clutches and torque converters, on electric cars also the motors. A slider makes the whole gearing shorter or longer. Cars with an adjustable center differential or a motor on each axle also have a front/rear power split. |
 | **Handling** | Tires & Grip | Tire type, wheels and tires, plus grip and pressure sliders. |
 | | Suspension & Brakes | Stiffness, damping, sway bar and ride height per axle, brake force, brake balance and handbrake. Presets (Comfort, Sport, Track, Drift, Off-road), and the car's own suspension and brake parts. |
 | | Steering | The game's own wheel alignment settings (toe, camber, caster and so on) within the game's limits, and the car's own steering parts. |
@@ -269,6 +269,8 @@ for BeamNG.drive **0.41**, the only version it was tested on:
 - After a part change or an engine swap the car can be back at its stock weight, while the page still
   shows the body weight you set. Move the slider to get it back. A reset brings it back too, but not
   quite right, and the physics can then become unstable when you go back to stock.
+- An axle that gets drive from another transfer case, for example the front one of a rear-wheel-drive
+  car, gets no differential by itself. Pick one on the Drivetrain page.
 - Two engines are missing from the list, because they share their name and power with another one: a
   1.5L DOHC of the Covet and a 2.0L DOHC of the Pessima.
 

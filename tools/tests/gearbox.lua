@@ -126,22 +126,40 @@ return {
     local gearboxDonor = require("simpleTune/swap/gearboxDonor")
     local function getLogic(gearbox, model)
       local ok, donor = pcall(gearboxDonor.resolve, gearbox.folder, gearbox.part, model)
-      return ok and donor.sections.vehicleController.shiftLogicName or nil
+      if not ok then return nil end
+      return donor.sections.vehicleController.shiftLogicName, donor.sections.vehicleController.automaticModes
     end
+    local withModes = 0
     local first, count = nil, 0
     for i, gearbox in ipairs(simpleTune_catalog.getGearboxes()) do
-      local own = getLogic(gearbox, gearbox.folder)
-      if own and not getLogic(gearbox, "covet") then
+      local own, ownModes = getLogic(gearbox, gearbox.folder)
+      local logic, modes = getLogic(gearbox, "covet")
+      if own and not logic then
         count, first = count + 1, first or gearbox
         t.check("only gearboxes of mods bring such code", gearbox.mod, gearbox.id .. ": " .. tostring(own))
+        t.check("its modes stay out as well", modes == nil, gearbox.id)
+      else
+        if ownModes then withModes = withModes + 1 end
+        if modes ~= ownModes then t.equal(gearbox.id .. ": all others keep their modes", modes, ownModes) end
       end
       if i % 5 == 0 then t.frames() end
     end
-    t.note(count .. " gearboxes with code of their own car")
+    t.check("others do have modes of their own", withModes > 0)
+    t.note(string.format("%d gearboxes with code of their own car, %d others with modes", count, withModes))
     if not first then return end
     t.spawn("covet", "turbo")
     checkBox(t, first.id, select(2, swap(t, first.folder, first.part)))
     checkDrive(t, "covet with " .. first.id, 8, 8)
+  end},
+  {name = "Gearbox: a CVT that only has a map of its revs", run = function(t)
+    local vehicle = {mainEngine = {idleRPM = 800}, gearbox = {}, vehicleController = {}}
+    local map = {{"throttle", 0, 1}, {0, 2000, 2500}, {1, 5000, 6000}}
+    local donor = {gearbox = {type = "cvtGearbox"}, sections = {vehicleController = {cvtTargetRPMMap = map}}}
+    require("simpleTune/swap/shiftMatch").apply(vehicle, donor, {redline = 4000}, true)
+    local controller = vehicle.vehicleController
+    t.near("the highest revs of the map suit the engine", controller.cvtTargetRPMMap[3][3], 3720)
+    t.near("and so do those for the code that reads no map", controller.cvtHighRPM, 3720)
+    t.check("the lowest are above idle", (controller.cvtLowRPM or 0) > 800, controller.cvtLowRPM)
   end},
   {name = "Gearbox: the page and its buttons", run = function(t)
     t.loadCatalog()

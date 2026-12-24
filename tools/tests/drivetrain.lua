@@ -1,6 +1,6 @@
 -- SimpleTune: another transfer case takes the drive from an axle and gives it back. What has no
 -- drive goes or is hidden, and has to be there again once the car's own part is back. In every car of the game
--- that can choose. About 6 minutes; one car with "drivetrain:roamer".
+-- that can choose. About half an hour; one car with "drivetrain:roamer".
 
 local robot = simpleTuneTest.include("carRobot.lua")
 

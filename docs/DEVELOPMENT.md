@@ -25,6 +25,8 @@ These are on the `main` branch.
 - **Better fitting after a swap.** The radiator is matched to the turbo and supercharger kits too, a
   small engine gets a smaller torque converter if the car's own one would hold it down, and a rally
   car's anti-lag comes out when the engine has no turbo.
+- **Another transfer case** takes the differentials along: one that gets no drive is taken out, and an
+  axle that gets drive also gets a differential that matches the other axle.
 - **Saved builds and build codes** also hold the swapped gearbox, the gear ratios, launch control
   and boost per gear. If the engine or gearbox of a build can't be fitted, the page says so and its
   tune is left out.

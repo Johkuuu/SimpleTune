@@ -165,7 +165,7 @@ return {
     simpleTune_tuner.change({power = 2.5, gearing = 1.4, launch = true, exhaust = "straight"})
     simpleTune_chassisTuner.change({heightFront = 0.04, stiffnessRear = 1.6, brakeForce = 1.5})
     simpleTune_bodyTuner.change({weight = 1.4})
-    t.sleep(2.5)
+    t.sleep(6) -- enough for a rebuild, after which the weight comes last
     local tuned = robot.readCar(t)
     for _ = 1, 40 do
       be:resetVehicle(0)
@@ -179,7 +179,7 @@ return {
     t.tab("quickTune")
     t.sleep(1)
     simTimeAuthority.pause(false)
-    t.sleep(3)
+    t.sleep(6)
     robot.compareCars(t, "stock set while the game was paused", stock, robot.readCar(t))
     simTimeAuthority.setInstant(0.05)
     t.tune({power = 1.5})

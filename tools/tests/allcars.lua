@@ -83,11 +83,15 @@ local function swapAndShare(t, random, model)
   local vehicleId, ownConfig = t.state().vehicleId, robot.readConfig(t)
   local ownPower = t.state().result.power
   local engine, gearbox = pickVisible(random, simpleTune_catalog.getEngines()), pickVisible(random, simpleTune_catalog.getGearboxes())
-  t.note("engine " .. engine.id .. ", gearbox " .. gearbox.id)
+  local driveline = t.state().info.stock.driveline
+  local hasGearbox = not driveline or driveline.hasGearbox -- the car crusher's engine only drives a pump
+  t.note("engine " .. engine.id .. ", gearbox " .. (hasGearbox and gearbox.id or "none, as the vehicle has none"))
   local info = t.rebuild("the engine", function() simpleTune_swapper.swap(vehicleId, engine) end)
   t.check("the engine is in: " .. engine.id, info.swap and info.swap.applied)
-  info = t.rebuild("the gearbox", function() simpleTune_swapper.swapGearbox(vehicleId, gearbox) end)
-  t.check("the gearbox is in: " .. gearbox.id, info.gearboxSwap and info.gearboxSwap.applied)
+  if hasGearbox then
+    info = t.rebuild("the gearbox", function() simpleTune_swapper.swapGearbox(vehicleId, gearbox) end)
+    t.check("the gearbox is in: " .. gearbox.id, info.gearboxSwap and info.gearboxSwap.applied)
+  end
 
   local slots = simpleTune_boostKits.addTo(simpleTune_parts.getSlots() or {})
   for _, slot in ipairs(slots) do
@@ -119,7 +123,7 @@ local function swapAndShare(t, random, model)
       local swapped = robot.readConfig(t)
       robot.resetSliders()
       t.rebuild("the own engine", function() simpleTune_swapper.restore(vehicleId) end)
-      t.rebuild("the own gearbox", function() simpleTune_swapper.restoreGearbox(vehicleId) end)
+      if hasGearbox then t.rebuild("the own gearbox", function() simpleTune_swapper.restoreGearbox(vehicleId) end) end
       t.rebuild("the build from the code", function() t.note(simpleTune_builds.load(setup.build, setup.settings) or "loaded without a message") end)
       robot.settle(t, 1)
       robot.compareConfigs(t, "the build from the code has the same parts", swapped, robot.readConfig(t))
@@ -133,7 +137,7 @@ local function swapAndShare(t, random, model)
   -- And everything back.
   robot.resetSliders()
   t.rebuild("the own engine", function() simpleTune_swapper.restore(vehicleId) end)
-  t.rebuild("the own gearbox", function() simpleTune_swapper.restoreGearbox(vehicleId) end)
+  if hasGearbox then t.rebuild("the own gearbox", function() simpleTune_swapper.restoreGearbox(vehicleId) end) end
   if simpleTune_parts.hasChanges() then t.rebuild("the own parts", function() simpleTune_parts.restoreOriginals() end) end
   robot.settle(t)
   robot.compareConfigs(t, "the car has its own parts again", ownConfig, robot.readConfig(t))

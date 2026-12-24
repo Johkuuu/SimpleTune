@@ -12,12 +12,14 @@ gear and the weight of swapped engines are not in 1.1.0.
 
 ## Read this first: how this mod was made
 
-SimpleTune is **vibe coded**. **Claude**, an AI model by Anthropic, does the coding: it wrote
-every line of code, every comment and every text in this repository, including this README.
+SimpleTune is **vibe coded**. **Claude**, an AI model by Anthropic, does the coding and has done
+most of the work: it wrote every line of code, every comment and every text in this
+repository, including this README.
 Other services have been used too, for example to analyze the code and the mod as a whole.
 
-- The human author ([@Johkuuu](https://github.com/Johkuuu)) directed the work in plain
-  language: what to build, what to change, what felt wrong. The author did not write
+- The human author ([@Johkuuu](https://github.com/Johkuuu)) directs the work in plain
+  language: what to build, what to change, what feels wrong. That has meant hours at the
+  computer almost every day, researching things and working on the mod. The author did not write
   the code and has not reviewed it line by line.
 - No human has done a code review. A few automated tests
   (`tools/tests`) drive the running game through the main features; they cover a handful of cars.
@@ -26,8 +28,9 @@ Other services have been used too, for example to analyze the code and the mod a
   game's log. That covers whether a feature does what it was built to do. The author
   tested the features all along by playing: driving with them and telling the model
   what felt wrong. That play testing was informal, not a test plan.
-- It was built over two days (17 and 18 December 2026) and tested on one PC, one
-  game version. Support for other mods came later, see Known limits for what was tested.
+- The first version was built over two days (17 and 18 December 2026), and the work has gone
+  on since then. All testing was done on one PC and one game version. Support for other mods
+  came later, see Known limits for what was tested.
 
 Treat it as an experiment that works on the author's machine. It may break with a
 game update. Use it at your own risk and expect bugs.

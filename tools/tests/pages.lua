@@ -82,6 +82,7 @@ local function checkOnlyListMoves(t, what, swapLabel)
   t.check(what .. ": and is in view", button.isVisible and button[2] >= area[2] and button[4] <= area[4])
   t.wheel({area[1], button[2], area[3], button[4]}, -5) -- beside the buttons
   t.equal(what .. ": also with the mouse beside it", t.find(swapLabel)[2], top)
+  t.shot(what)
   t.scroll(moved[1].label, 100)
 end
 
@@ -92,7 +93,6 @@ local function checkSizes(t, what, page, swapLabel)
   for _, size in ipairs({{1, 1}, {usualWidth, usualHeight}, {1000, 780}}) do
     t.windowSize(size[1], size[2])
     checkOnlyListMoves(t, string.format("%s, window %dx%d", what, size[1], size[2]), swapLabel)
-    t.shot(string.format("%s %d", what, size[2]))
   end
   t.windowSize(usualWidth, usualHeight)
 end

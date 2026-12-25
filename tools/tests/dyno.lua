@@ -26,7 +26,10 @@ local function watchChart(t)
     end
     return rect(drawList, x1, y1, x2, y2, color, ...)
   end
-  shapes.circle = function(...) seen.dots = seen.dots + 1 return circle(...) end
+  shapes.circle = function(drawList, x, y, ...)
+    if x > chart[1] and x < chart[3] and y > chart[2] and y < chart[4] then seen.dots = seen.dots + 1 end
+    return circle(drawList, x, y, ...)
+  end
   shapes.text = function(drawList, x, y, color, words)
     seen.isIdle = seen.isIdle or words == "idle"
     return text(drawList, x, y, color, words)

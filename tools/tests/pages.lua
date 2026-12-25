@@ -2,7 +2,6 @@
 -- their list scrolls and never the buttons, and that every page has its own scroll position.
 -- About 1 minute.
 
-local im = ui_imgui
 local catalogSearch = require("simpleTune/ui/catalogSearch")
 local widgets = require("simpleTune/ui/widgets")
 
@@ -43,14 +42,9 @@ local function readTexts(t)
 end
 
 local function typeSearch(t, text)
-  t.click("Search")
+  t.clear("Search")
   t.type(text)
-end
-
-local function clearSearch(t, text)
-  t.click("Search")
-  t.key(im.Key_End)
-  for _ = 1, #text do t.key(im.Key_Backspace) end
+  t.equal("the search holds what was typed", t.find("Search").value, text)
 end
 
 -- Types a search, checks that each word is in every entry found, and takes it out again.
@@ -66,8 +60,7 @@ local function checkSearch(t, page, entries, search, isExpected)
     t.check(page .. ": '" .. search .. "' finds only what fits", entry and isExpected(entry), row.label)
   end
   t.shot(page .. " " .. search)
-  t.sleep(0.5) -- ImGui drops what is typed in the moment the game's window is put away again
-  clearSearch(t, search)
+  t.clear("Search")
 end
 
 -- Turns the wheel over the list and checks that nothing else moves.
@@ -94,6 +87,8 @@ end
 
 local function checkSizes(t, what, page, swapLabel)
   t.page = page
+  t.tab(page)
+  t.clear("Search") -- a test before this one can have left something in it
   for _, size in ipairs({{1, 1}, {usualWidth, usualHeight}, {1000, 780}}) do
     t.windowSize(size[1], size[2])
     checkOnlyListMoves(t, string.format("%s, window %dx%d", what, size[1], size[2]), swapLabel)
@@ -141,13 +136,12 @@ return {
     local rows = getRows(t)
     local first = (catalogSearch.find(simpleTune_catalog.getEngines(), {search = "engine", showMods = simpleTune_catalog.isShowingMods()}))[1]
     t.equal("a new search starts at the top of the list", rows[1] and rows[1].label, first.displayName .. "##" .. first.id)
-    clearSearch(t, "engine")
     typeSearch(t, "zzz")
     local text = readTexts(t)
     t.check("no row is left", #getRows(t) == 0)
     t.check("and the page says why", text:find('Nothing here matches "zzz"', 1, true), text)
     t.shot("engine nothing found")
-    clearSearch(t, "zzz")
+    t.clear("Search")
     t.check("the list is back", #getRows(t) > 0)
   end},
   {name = "Pages: only the list scrolls", run = function(t)
@@ -164,11 +158,41 @@ return {
     end)
     checkSizes(t, "failed", "engine", "Swap engine")
     t.rebuild("the own engine", function() simpleTune_swapper.restore(vehicleId) end)
+    t.rebuild("a gearbox swap that fails", function()
+      simpleTune_swapper.swapGearbox(vehicleId, {id = "none/none", folder = "none", part = "none", displayName = "None", mod = "A mod with a rather long name that is not there"})
+    end)
+    checkSizes(t, "failed gearbox", "gearbox", "Swap gearbox")
+    t.rebuild("the own gearbox", function() simpleTune_swapper.restoreGearbox(vehicleId) end)
+  end},
+  {name = "Pages: the buttons can be reached in a window lower than it should be", run = function(t)
+    -- ImGui gives a docked window any height.
+    t.loadCatalog()
+    t.spawn("covet", "turbo")
+    local bounds = require("simpleTune/ui/windowBounds")
+    local beforeBegin = bounds.beforeBegin
+    bounds.beforeBegin = function() end
+    local ok, err = pcall(function()
+      t.windowSize(800, 320)
+      local area = t.pageArea()
+      t.note(string.format("page %d high", area[4] - area[2]))
+      local _, scrollMax = t.pageScroll()
+      t.check("the page can be scrolled", scrollMax > 0, scrollMax)
+      t.wheel({area[1], area[2], area[3], area[2] + 40}, -20)
+      t.frames(10)
+      local button = t.find("Swap engine")
+      t.check("the button comes into view", button[4] <= area[4], button[4] - area[4])
+      t.shot("very low window")
+    end)
+    bounds.beforeBegin = beforeBegin
+    t.windowSize(usualWidth, usualHeight)
+    if not ok then error(err, 0) end
   end},
   {name = "Pages: every page keeps its own scroll position", run = function(t)
     t.loadCatalog()
     t.spawn("covet", "turbo")
     t.windowSize(1, 1)
+    t.tab("launch")
+    t.wheel(t.pageArea(), 50) -- a test before this one can have left it further down
     t.tab("parts")
     t.wheel(t.pageArea(), -4)
     t.frames(5)
@@ -176,7 +200,7 @@ return {
     t.check("the parts are scrolled down", down > 0, down)
     t.click("##simpleTuneSegmentLaunch & Boost")
     t.frames(3)
-    t.equal("the launch page opens at its top", (t.pageScroll()), 0)
+    t.equal("the launch page is still at its top", (t.pageScroll()), 0)
     t.check("with its main switch in view", t.find("Launch control").isVisible)
     t.shot("launch opened")
     t.wheel(t.pageArea(), -1)
@@ -198,6 +222,25 @@ return {
     t.tab("parts")
     t.sleep(1)
     t.near("and the one before it", (t.pageScroll()), down, 0.01)
+    -- The live page is a single line until the car sends its first values.
+    t.tab("liveData")
+    t.sleep(0.5)
+    t.wheel(t.pageArea(), 50)
+    t.wheel(t.pageArea(), -4)
+    t.frames(5)
+    local liveDown = t.pageScroll()
+    t.check("the live page is scrolled down", liveDown > 0, liveDown)
+    t.closeWindow()
+    t.sleep(0.5)
+    simpleTune_ui_mainWindow.onSimpleTuneToggle()
+    t.sleep(1)
+    t.equal("it stays there when the window is opened again", (t.pageScroll()), liveDown)
+    t.tab("settings")
+    t.sleep(0.5)
+    t.tab("liveData")
+    t.sleep(1)
+    t.equal("and after another page", (t.pageScroll()), liveDown)
+    t.tab("parts")
     t.spawn("etk800", "844_250_A")
     t.frames(3)
     t.equal("another car starts the page at its top", (t.pageScroll()), 0)

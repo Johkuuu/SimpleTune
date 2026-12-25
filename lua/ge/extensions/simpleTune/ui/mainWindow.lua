@@ -31,7 +31,6 @@ local windowName = "SimpleTune###simpleTuneWindow"
 local initialWidth, initialHeight, minWidth, minHeight = 900, 600, 800, 480
 local initialSize, minSize, maxSize = im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(4000, 4000) -- reused every frame
 local fillSize = im.ImVec2(0, 0) -- the rest of the window
-local stillFlags = bit.bor(im.WindowFlags_NoScrollbar, im.WindowFlags_NoScrollWithMouse) -- for tab.standsStill
 
 local windowOpen = im.BoolPtr(false)
 local partErrors = {} -- frame part name -> last error message, so it is logged once
@@ -120,7 +119,8 @@ end
 local function beginPage(tab)
   if not tab then return im.BeginChild1("simpleTuneTab", fillSize, true) end
   areaIds[tab.id] = areaIds[tab.id] or "simpleTuneTab " .. tab.id
-  return im.BeginChild1(areaIds[tab.id], fillSize, true, tab.standsStill and stillFlags or 0)
+  -- Without the flag a scrollbar would flash up each time the window is made lower.
+  return im.BeginChild1(areaIds[tab.id], fillSize, true, tab.standsStill and im.WindowFlags_NoScrollbar or 0)
 end
 
 -- The part right of the menu, between BeginGroup and EndGroup. May raise an error, see drawContent.
@@ -141,7 +141,7 @@ local function drawRightSide(state, activeTab, groups, group, clickedGroup)
   -- Nothing between BeginChild and EndChild can raise an error: each part has its own guard.
   if beginPage(activeTab) and activeTab then
     drawPart("page", tabErrors.draw, activeTab, state)
-    if not activeTab.standsStill then drawPart("scroll position", scrollKeeper.afterPage, activeTab.id) end
+    if not activeTab.standsStill then drawPart("scroll position", scrollKeeper.afterPage, activeTab) end
   end
   im.EndChild()
 end

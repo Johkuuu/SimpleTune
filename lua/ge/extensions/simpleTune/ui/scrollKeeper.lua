@@ -1,7 +1,7 @@
 -- SimpleTune: keeps every page where the player scrolled to while the car is rebuilt.
 -- A rebuild leaves the page with a single line for a moment, and ImGui moves the scroll
 -- position to the top of a page that short. So the page keeps its height until it is back,
--- also one that is opened in that moment. Another car starts every page at the top.
+-- also one that is opened in that moment. Another car starts the pages about the car at the top.
 
 local M = {}
 
@@ -9,7 +9,9 @@ local im = ui_imgui
 local widgets = require("simpleTune/ui/widgets")
 
 local waitSeconds = 10 -- a rebuild that takes longer has failed, or the player left the car
-local holdSeconds = 0.5 -- a page that is still shorter this long after a rebuild really is shorter
+-- A page that is still shorter this long after a rebuild, or after it was opened again, really is
+-- shorter. The first live values also take a moment to come.
+local holdSeconds = 0.5
 local emptySize = im.ImVec2(0, 0)
 
 -- page id -> {vehicleId, vehicleName = the car it was drawn for, height = when it was last
@@ -23,21 +25,21 @@ local function isOtherCar(page, state)
   return state.info ~= nil and state.info.vehicleName ~= page.vehicleName
 end
 
--- Call inside the page's scrolling area, after the page was drawn.
-function M.afterPage(id)
+-- Call inside the page's scrolling area, after the page was drawn. tab: see tabRegistry.lua.
+function M.afterPage(tab)
   local state = simpleTune_bridge.getState() -- asked again, as the page may have started a rebuild
-  local page, frame = pages[id], im.GetFrameCount()
+  local page, frame = pages[tab.id], im.GetFrameCount()
   if not page then
     page = {height = 0, holdLeft = 0, frame = frame}
-    pages[id] = page
+    pages[tab.id] = page
   end
   local wasAway = frame - page.frame > 1
   page.frame = frame
   if isOtherCar(page, state) then
     page.vehicleId, page.vehicleName, page.height = state.vehicleId, state.info and state.info.vehicleName, 0
-    im.SetScrollY(0)
-  elseif wasAway and state.info then
-    page.height = 0 -- it can have become shorter since, and that is no rebuild
+    if not tab.isForAllCars then im.SetScrollY(0) end
+  elseif wasAway then
+    page.holdLeft = state.info and holdSeconds or waitSeconds
   end
   local bottom = im.GetCursorPosY()
   if bottom >= page.height then

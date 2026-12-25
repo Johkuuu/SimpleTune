@@ -10,9 +10,12 @@ local theme = require("simpleTune/ui/theme")
 local widgets = require("simpleTune/ui/widgets")
 
 -- The list takes the rest of the page and scrolls by itself, so that the search and the
--- buttons above it always stay in reach. The page itself never scrolls (standsStill in
--- tabRegistry.lua).
+-- buttons above it always stay in reach and the page itself has nothing to scroll (standsStill
+-- in tabRegistry.lua). Only in a window lower than it can be made, for example one that is
+-- docked to another, the list keeps a least height and the page scrolls.
 local listFlags = bit.bor(im.TableFlags_RowBg, im.TableFlags_BordersInnerV, im.TableFlags_Resizable, im.TableFlags_ScrollY)
+local leastHeight = 80 -- the head and more than one row, at the normal UI scale
+local size = im.ImVec2(0, 0) -- reused, so that nothing is created per frame
 
 local clipper = im.ImGuiListClipper() -- reused every frame, by one list at a time
 local isClipping = false -- between the clipper's Begin and its last Step
@@ -130,7 +133,8 @@ function M.new(options)
       widgets.mutedText(noneText)
       return
     end
-    if not im.BeginTable(options.id, #options.columns, listFlags) then return end
+    size.y = math.max(im.GetContentRegionAvail().y, leastHeight * theme.scale())
+    if not im.BeginTable(options.id, #options.columns, listFlags, size) then return end
     local ok, err = pcall(drawContent)
     if isClipping then
       isClipping = false

@@ -37,9 +37,9 @@ function M.new(options)
     if swap.mod and simpleTune_catalog.has(swap.id) then
       reason = "The game could not read this " .. options.noun .. " from the mod \"" .. swap.mod .. "\". See the console for details."
     elseif swap.mod then
-      reason = "The " .. options.noun .. " comes from the mod \"" .. swap.mod .. "\", which is not installed or not active."
+      reason = "Its mod \"" .. swap.mod .. "\" is not installed or not active."
     end
-    failedSwap, failedText = swap, "The swap didn't work, so the original " .. options.noun .. " is fitted. " .. reason
+    failedSwap, failedText = swap, "The other " .. options.noun .. " could not be fitted, so the car has its own one. " .. reason
     return failedText
   end
 
@@ -68,7 +68,8 @@ function M.new(options)
     if options.drawFitted then options.drawFitted(state.info) end
     if not options.showsFitted then return end
     local swap = options.getSwap(state.info)
-    widgets.labelValue("Fitted:", swap and swap.applied and swap.name or "the car's own")
+    if swap and not swap.applied then return end -- the error below the buttons says it
+    widgets.labelValue("Fitted:", swap and swap.name or "the car's own")
   end
 
   local function checkSelected(state)

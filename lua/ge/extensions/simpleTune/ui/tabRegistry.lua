@@ -9,7 +9,9 @@
 --   isAvailable(state)  optional; return false to hide the tab
 --   needsLive    optional; true if draw reads state.live, so the car sends live values
 --   standsStill  optional; true if the page always fits the window, because a list on it
---                takes the rest of the height and scrolls by itself. Then the page never scrolls
+--                takes the rest of the height and scrolls by itself, see catalogTable.lua
+--   isForAllCars optional; true if the page is not about the car, so that it stays scrolled
+--                where it is when the player takes another car
 
 local M = {}
 

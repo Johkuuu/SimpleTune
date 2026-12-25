@@ -42,7 +42,11 @@ These are on the `main` branch.
 - **Engine swaps** refuse an engine that the game could not start.
 - **Electric cars with different motors** can show a little less power than in 1.1.0. The car has not
   changed: the peak of all motors together is shown now, not the sum of each motor's own peak.
-- **The window** opens on Quick Tune, and Esc closes an open list before it closes the window.
+- **The window** opens on Quick Tune, and Esc closes an open list before it closes the window. Every
+  page keeps its own scroll position.
+- **The lists of engines and gearboxes** scroll by themselves, so the buttons above them stay in view.
+  The search takes several words in any order, such as "etk i6", also a fuel or a gearbox type such as
+  "dct", and says why it finds nothing.
 - **Replacing the mod while the game runs.** If you switch an older SimpleTune off in the mod manager and
   put 1.2.0 in its place, the window is the new one at once. A car that is already on the map keeps the
   old code until you reload it (Ctrl+R), and a message says so. Restarting the game after an update is

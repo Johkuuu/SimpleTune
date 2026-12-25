@@ -18,13 +18,14 @@ local function hasEveryWord(text, words)
 end
 
 -- hidden: how many entries match, but are left out by the switches
-local function explainNone(search, hasWords, hidden, needsTraffic, needsMods)
-  local text = hasWords and 'Nothing here matches "' .. search .. '".' or "There is nothing to show."
+local function explainNone(words, hidden, needsTraffic, needsMods)
+  local text = words[1] and 'Nothing here matches "' .. table.concat(words, " ") .. '".' or "There is nothing to show."
   if hidden > 0 then
     local switches = needsTraffic and needsMods and "Traffic and Mods" or needsTraffic and "Traffic" or "Mods"
     return string.format("%s Turn on %s to see %s.", text, switches, hidden == 1 and "the one that is hidden" or "the " .. hidden .. " that are hidden")
   end
-  return hasWords and text .. " Try fewer words: an entry has to have all of them, in any order." or text
+  if words[2] then return text .. " Try fewer words: an entry has to have all of them, in any order." end
+  return words[1] and text .. " Try a shorter word, or the name of a vehicle." or text
 end
 
 -- options: search                 the text as it was typed. Its words can stand in any order
@@ -47,7 +48,7 @@ function M.find(entries, options)
     end
   end
   if found[1] then return found end
-  return found, explainNone(table.concat(words, " "), words[1] ~= nil, hidden, needsTraffic, needsMods)
+  return found, explainNone(words, hidden, needsTraffic, needsMods)
 end
 
 return M

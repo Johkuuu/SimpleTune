@@ -12,9 +12,16 @@ local waitSeconds = 10 -- a rebuild that takes longer has failed, or the player 
 local holdSeconds = 0.5 -- a page that is still shorter this long after a rebuild really is shorter
 local emptySize = im.ImVec2(0, 0)
 
--- page id -> {vehicleId = the car it was drawn for, height = when it was last drawn in full,
--- holdLeft = seconds, frame = when it was last on show}
+-- page id -> {vehicleId, vehicleName = the car it was drawn for, height = when it was last
+-- drawn in full, holdLeft = seconds, frame = when it was last on show}
 local pages = {}
+
+-- A rebuild takes the car away for a moment and brings it back with the same ID. A car that
+-- is picked in its place gets that ID too, but has another name.
+local function isOtherCar(page, state)
+  if state.vehicleId ~= nil and state.vehicleId ~= page.vehicleId then return true end
+  return state.info ~= nil and state.info.vehicleName ~= page.vehicleName
+end
 
 -- Call inside the page's scrolling area, after the page was drawn.
 function M.afterPage(id)
@@ -26,9 +33,8 @@ function M.afterPage(id)
   end
   local wasAway = frame - page.frame > 1
   page.frame = frame
-  -- A rebuild takes the car away for a moment and brings it back with the same ID.
-  if state.vehicleId ~= nil and state.vehicleId ~= page.vehicleId then
-    page.vehicleId, page.height = state.vehicleId, 0
+  if isOtherCar(page, state) then
+    page.vehicleId, page.vehicleName, page.height = state.vehicleId, state.info and state.info.vehicleName, 0
     im.SetScrollY(0)
   elseif wasAway and state.info then
     page.height = 0 -- it can have become shorter since, and that is no rebuild

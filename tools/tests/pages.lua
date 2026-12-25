@@ -118,6 +118,7 @@ return {
     local function why(...) return select(2, find(madeUp, ...)) end
     t.equal("no text when something is found", why("covet", false, false), nil)
     t.equal("nothing fits", why("ETK  v12", false, false), 'Nothing here matches "etk v12". Try fewer words: an entry has to have all of them, in any order.')
+    t.equal("one word that fits nothing", why("v12", false, false), 'Nothing here matches "v12". Try a shorter word, or the name of a vehicle.')
     t.equal("a switch hides it", why("m54", false, false), 'Nothing here matches "m54". Turn on Mods to see the one that is hidden.')
     t.equal("another switch", why("van", false, false), 'Nothing here matches "van". Turn on Traffic to see the one that is hidden.')
     t.equal("both", why("a", false, false) or select(2, catalogSearch.find({madeUp[5], madeUp[6]}, {search = ""})), "There is nothing to show. Turn on Traffic and Mods to see the 2 that are hidden.")
@@ -197,9 +198,11 @@ return {
     t.sleep(1)
     t.near("and the one before it", (t.pageScroll()), down, 0.01)
     t.spawn("etk800", "844_250_A")
+    t.frames(3)
+    t.equal("another car starts the page at its top", (t.pageScroll()), 0)
     t.tab("launch")
     t.frames(3)
-    t.note("the launch page in another car: " .. t.pageScroll())
+    t.equal("and every other page", (t.pageScroll()), 0)
     t.windowSize(usualWidth, usualHeight)
   end}
 }

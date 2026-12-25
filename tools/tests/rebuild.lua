@@ -105,6 +105,7 @@ return {
     t.sleep(1)
     t.rebuild("a swap and out of it at once", function()
       simpleTune_swapper.swap(first:getID(), t.pickEngine())
+      t.wait("the rebuild", function() return not t.state().info end) -- it puts the player back into the car
       be:enterVehicle(0, second)
     end)
     t.sleep(2)

@@ -23,7 +23,7 @@ local function isInside(path, folder) return isSamePath(path:sub(1, #folder), fo
 
 -- The mod manager names a mod by its path inside the user folder ("/mods/x.zip"), the file system a
 -- file by its full path with the system's own slashes. This makes one form of both: the path inside the
--- user folder with "/", or the full path for a file from elsewhere. The second value tells which it is.
+-- user folder with "/", or the full path for a file from elsewhere. The second value tells if a full path led there.
 local function toUserPath(path, userPath)
   local isUserPath = isInside(path, userPath)
   path = (isUserPath and path:sub(#userPath + 1) or path):gsub("\\", "/")

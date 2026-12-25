@@ -30,8 +30,9 @@ local function findModFiles(t)
   table.insert(files, "/lua/ge/extensions/simpleTune.lua")
   for i, filename in ipairs(files) do
     local realPath = FS:getFileRealPath(filename):gsub("\\", "/"):lower()
+    local source = realPath:match("/mods/unpacked/[^/]+/") or realPath:match("/mods/.-%.zip/") or ""
     for name, place in pairs(places) do
-      if realPath:find(place, 1, true) then
+      if source:sub(-#place) == place then
         found[filename], places[name] = name, nil
         break
       end

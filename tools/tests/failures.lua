@@ -135,9 +135,9 @@ return {
     t.check("the boost too", t.car('return require("simpleTune/turboBoost").getOffset()') > 0)
     t.check("and the protection", t.car('return powertrain.getDevice("mainEngine").maxPhysicalAV == math.huge'))
     t.tab("quickTune")
-    t.find("Rev limit") t.find("Stock")
+    t.find("##simpleTuneSliderRev limit") t.find("Stock")
     for _, item in ipairs(t.items()) do
-      t.check("nothing for the power on the page", item.label ~= "Power" and not item.label:find("%%"), item.label)
+      t.check("nothing for the power on the page", item.label ~= "##simpleTuneSliderPower" and not item.label:find("%%"), item.label)
     end
     t.shot("failures no torque curve")
     for _, page in ipairs(robot.pages) do t.tab(page) end

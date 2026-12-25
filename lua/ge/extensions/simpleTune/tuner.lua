@@ -58,7 +58,7 @@ local function getRangesFor(tune)
   local ranges = {
     gearing = hasGearing and {min = minGearing, max = maxGearing} or nil,
     rearPower = stock.rearPower and {min = minRearPower, max = maxRearPower, stock = stock.rearPower} or nil,
-    power = {min = minPower, max = maxPower},
+    power = not stock.isPowerFixed and {min = minPower, max = maxPower} or nil,
     regen = stock.isElectric and regenRange or nil,
     revLimit = stock.revLimit and {min = math.min(minRevLimit, stock.revLimit * slowEngineRange), max = math.max(maxRevLimit, stock.revLimit)} or nil,
     revDrop = stock.revLimit and {min = 0, max = math.max(maxRevDrop, stockDrop), stock = stockDrop} or nil,

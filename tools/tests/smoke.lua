@@ -50,10 +50,12 @@ return {
     local buildCode = require("simpleTune/share/buildCode")
     t.tune({power = 1.3})
     local build = simpleTune_builds.getCurrent()
-    local code = buildCode.fromSetup({name = "Smoke", engine = t.state().info.displayName, settings = simpleTune_tuner.getSettings(), build = build})
+    local name = 'Smoke 17" \\ [1]'
+    local code = buildCode.fromSetup({name = name, engine = t.state().info.displayName, settings = simpleTune_tuner.getSettings(), build = build})
     t.check("a code was made", type(code) == "string", code)
     local setup = buildCode.toSetup(code)
     t.check("the code can be read", type(setup) == "table", setup)
+    t.equal("its name", setup.name, name)
     t.near("its power setting", setup.settings.power, 1.3)
     t.equal("its model", setup.build.model, build.model)
     t.tune(nil)

@@ -4,9 +4,10 @@
 local buildCode = require("simpleTune/share/buildCode")
 local mime = require("mime")
 local robot = simpleTuneTest.include("carRobot.lua")
+local sortedJson = require("simpleTune/share/sortedJson")
 local textCodec = require("simpleTune/share/textCodec")
 
--- Made by a fuzzer: 120 slots inside each other, more than the game can read back.
+-- Made by a fuzzer: 120 slots inside each other, more than any build has.
 local deepCode = "ST1-AC8cLMhmI+88NIg8UwLCpVOInGTBapDy4pIa7zQLyipviv7FHSjbNDo+AO2BGpk5qbJiypA"
 
 local nan, inf = 0 / 0, math.huge
@@ -65,6 +66,30 @@ return {
     tryCode(t, "no car of this game", makeCode(newSetup({model = "../covet"})))
     tryCode(t, "another car's engine that is not there", makeCode(newSetup({model = "etk800", ownEngine = {folder = "etk800", part = "not_there"}})))
     robot.resetSliders()
+  end},
+  {name = "Bad data: tables inside each other never reach the reader", run = function(t)
+    local function nest(depth, open, close) return open:rep(depth) .. close:rep(depth) end
+    local function isRead(text, mostTables) return type(sortedJson.decode(text, mostTables)) == "table" end
+    local build = sortedJson.encode({name = "[[[ {{{ // /* '", settings = {power = 1.5e-7, indestructible = true}, build = {model = "covet"}})
+    t.check("a build is read", isRead(build, 3), build)
+    t.check("but not with more tables than allowed", not isRead(build, 2))
+    t.check("20 lists", isRead(nest(20, "[", "]"), 20) and not isRead(nest(21, "[", "]"), 20))
+    local deep = nest(200, "[", "]")
+    for what, text in pairs({
+      ["200 lists"] = deep, ["200 tables"] = nest(200, '{"a":', "}"), ["never closed"] = ("["):rep(200),
+      ["behind an escaped quote mark"] = '["\\"",' .. deep .. ',"\\""]', ["behind an escaped backslash"] = '["\\\\",' .. deep .. ',"\\\\"]',
+      ["between comments"] = '[/*"*/' .. deep .. '/*"*/]', ["behind a line comment"] = '[//"\n' .. deep .. '//"\n]',
+      ["between other quote marks"] = "['\"'," .. deep .. ",'\"']", ["behind half a text"] = '["a,' .. deep .. ']'
+    }) do
+      t.check(what .. ": not read", not isRead(text, 100))
+      t.check(what .. ": refused as a code", buildCode.toSetup(makeCode(text)) == nil)
+    end
+    -- Only so that a game update which changes it is noticed: the check above doesn't count on it.
+    local function canRead(depth)
+      local ok, data = pcall(jsonDecode, nest(depth, "[", "]"))
+      return ok and type(data) == "table"
+    end
+    t.note(string.format("the game's own reader: 100 lists %s, 101 lists %s", canRead(100) and "read" or "refused", canRead(101) and "read" or "refused"))
   end},
   {name = "Bad data: damaged build codes", run = function(t)
     t.expectLog("Could not read a build code") t.expectLog("Left %d+ values out")

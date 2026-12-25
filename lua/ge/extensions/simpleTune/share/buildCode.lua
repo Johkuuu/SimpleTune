@@ -25,6 +25,7 @@ local maxText = 32 * 1024 -- a big build is about 10 KB
 -- What every try may read, also after damaged codes have used up maxText. So all tries together read
 -- at most 96 KB: maxText with the first one and this with each of the other four.
 local sureText = 16 * 1024
+local mostTables = 100 -- a build has fewer than 40
 local maxTries = 5 -- how many times "ST1-" is looked for in one text
 -- The most clipboard text that is looked at. The longest code there can be has 87 388
 -- letters, so this leaves room for a long message around it.
@@ -86,8 +87,7 @@ local function decode(text, budget)
   local content, read = textCodec.unpack(bytes:sub(headerLength + 1, length), math.max(budget.left, sureText))
   budget.left = budget.left - (content and #content or read)
   if not content or getChecksum(content) ~= toNumber(header:sub(3, 6)) then return nil end
-  -- The game's reader gives up at a hundred tables inside each other, so no text can be too deep for it.
-  return plainBuild.restore(jsonDecode(content))
+  return plainBuild.restore(sortedJson.decode(content, mostTables))
 end
 
 -- The message around a code can have something like "ST1-" of its own, so each one is

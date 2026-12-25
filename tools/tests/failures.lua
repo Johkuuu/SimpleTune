@@ -1,5 +1,5 @@
 -- SimpleTune: something goes wrong inside the mod itself: a page or a pinned gauge that can't be
--- drawn, a part that can't be changed, a build without parts. About a minute.
+-- drawn, a part that can't be changed, an engine that can't be read, a build without parts. About a minute.
 
 local buildCode = require("simpleTune/share/buildCode")
 local robot = simpleTuneTest.include("carRobot.lua")
@@ -112,6 +112,40 @@ return {
     t.equal("for engine parts too", countMessages(function() simpleTune_parts.fit(slot, option) end), 1)
     t.sleep(1)
     robot.compareConfigs(t, "the car keeps its parts", own, robot.readConfig(t))
+  end},
+  {name = "Failures: an engine whose torque curve can't be read", run = function(t)
+    t.spawn("covet", "turbo")
+    t.expectLog("torqueCurve is switched off for this vehicle %(init%): made to fail by a test")
+    local info = t.rebuild("a car without its torque curve", function()
+      t.car([[
+        require("simpleTune/torqueCurve").init = function() error("made to fail by a test", 0) end
+        extensions.unload("simpleTuneVlua")
+        extensions.load("simpleTuneVlua")
+        simpleTuneVlua.sendInfo()]])
+    end)
+    if not t.check("it can be tuned", info.stock) then return end
+    local ranges = simpleTune_tuner.getRanges()
+    t.check("not its power", ranges.power == nil and info.stock.power == nil and info.stock.curve == nil)
+    t.check("but its revs, boost and gears", ranges.revLimit and ranges.turboPSI and ranges.gearing and ranges.gear1)
+    local limit = math.floor(info.stock.revLimit / 50) * 50 - 500
+    local result = t.tune({power = 2, revLimit = limit, turboPSI = ranges.turboPSI.max, gearing = 1.2, indestructible = true, exhaust = "straight"})
+    t.check("no output is made up", result.power == nil and result.curve == nil)
+    t.equal("the power setting stays at stock", simpleTune_tuner.getSettings().power, 1)
+    t.equal("the rev limit works", t.car('return powertrain.getDevice("mainEngine").maxRPM'), limit)
+    t.check("the boost too", t.car('return require("simpleTune/turboBoost").getOffset()') > 0)
+    t.check("and the protection", t.car('return powertrain.getDevice("mainEngine").maxPhysicalAV == math.huge'))
+    t.tab("quickTune")
+    t.find("##simpleTuneSliderRev limit") t.find("Stock")
+    for _, item in ipairs(t.items()) do
+      t.check("nothing for the power on the page", item.label ~= "##simpleTuneSliderPower" and not item.label:find("%%"), item.label)
+    end
+    t.shot("failures no torque curve")
+    for _, page in ipairs(robot.pages) do t.tab(page) end
+    t.drive(2)
+    t.check("it drives", t.car("return obj:getVelocity():length()") > 1)
+    t.rebuild("the same car, readable again", function() core_vehicle_manager.reloadVehicle(0) end)
+    t.check("the power can be set again", simpleTune_tuner.getRanges().power)
+    robot.resetSliders()
   end},
   {name = "Failures: no code without a build", run = function(t)
     t.expectLog("Could not make a build code: it has no build")

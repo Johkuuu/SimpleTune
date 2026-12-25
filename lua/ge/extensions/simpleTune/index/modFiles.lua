@@ -15,6 +15,26 @@ local function getMods()
   return ok and type(mods) == "table" and mods or {}
 end
 
+local function isSamePath(a, b)
+  return a:gsub("\\", "/"):lower() == b:gsub("\\", "/"):lower()
+end
+
+local function isInside(path, folder) return isSamePath(path:sub(1, #folder), folder) end
+
+-- The mod manager names a mod by its path inside the user folder ("/mods/x.zip"), the file system a
+-- file by its full path with the system's own slashes. This makes one form of both: the path inside the
+-- user folder with "/", or the full path for a file from elsewhere. The second value tells which it is.
+local function toUserPath(path, userPath)
+  local isUserPath = isInside(path, userPath)
+  path = (isUserPath and path:sub(#userPath + 1) or path):gsub("\\", "/")
+  if isUserPath or not path:find("^%a:/") then path = "/" .. path:gsub("^/+", "") end
+  return path, isUserPath
+end
+
+local function getUnpackedFolder(mod, userPath)
+  return ((toUserPath(mod.unpackedPath, userPath) .. "/"):gsub("/+$", "/"))
+end
+
 local function describeStat(stat)
   return type(stat) == "table" and tostring(stat.modtime) .. ":" .. tostring(stat.filesize) or "?"
 end
@@ -27,7 +47,8 @@ end
 
 -- The files of an unpacked mod can change without the folder's own date changing.
 local function describeUnpacked(mod)
-  local newest, files = 0, FS:findFiles(mod.unpackedPath .. "vehicles/", "*.jbeam", -1, true, false)
+  local folder = getUnpackedFolder(mod, FS:getUserPath())
+  local newest, files = 0, FS:findFiles(folder .. "vehicles/", "*.jbeam", -1, true, false)
   for _, filename in ipairs(files) do
     local stat = FS:stat(filename)
     newest = math.max(newest, type(stat) == "table" and tonumber(stat.modtime) or 0)
@@ -50,10 +71,6 @@ function M.getKey()
   return table.concat(list, "|")
 end
 
-local function isSamePath(a, b)
-  return a:gsub("\\", "/"):lower() == b:gsub("\\", "/"):lower()
-end
-
 -- Does the user folder itself hold this folder? Most vehicle folders only exist in the
 -- game's files or in a mod.
 local function isInUserFolder(folder, userPath)
@@ -66,16 +83,15 @@ end
 -- The file's path inside the user folder, nil if it comes from the game, from a mod's
 -- archive or from an unpacked mod (those are covered by getKey).
 local function getLoosePath(filename, userPath)
-  local realPath = FS:getFileRealPath(filename):gsub("\\", "/")
-  if not isSamePath(realPath:sub(1, #userPath), userPath) then return nil end
-  local path = "/" .. realPath:sub(#userPath + 1):gsub("^/+", "")
+  local path, isUserFile = toUserPath(FS:getFileRealPath(filename), userPath)
+  if not isUserFile then return nil end
   local lowerPath = path:lower()
   if lowerPath:find(".zip/", 1, true) or lowerPath:find("^/mods/") then return nil end
   return path
 end
 
 local function listLooseFiles(job)
-  local userPath = FS:getUserPath():gsub("\\", "/")
+  local userPath = FS:getUserPath()
   local list = {}
   for _, folder in ipairs(FS:directoryList(vehiclesFolder, false, true)) do
     if isInUserFolder(folder, userPath) then
@@ -107,26 +123,25 @@ end
 -- Returns a function: filename -> stamp, mod title. The stamp changes when the file does.
 -- The title is nil for the game's own files. Make a new one for each scan.
 function M.newLookup()
-  local gamePath, userPath = FS:getGamePath():gsub("\\", "/"), FS:getUserPath():gsub("\\", "/")
+  local gamePath, userPath = FS:getGamePath(), FS:getUserPath()
   local archives, folders = {}, {}
   for name, mod in pairs(getMods()) do
     if type(mod) == "table" and type(mod.fullpath) == "string" then
       if type(mod.unpackedPath) == "string" then
-        folders[mod.unpackedPath:lower()] = getTitle(name, mod)
+        folders[getUnpackedFolder(mod, userPath):lower()] = getTitle(name, mod)
       else
-        archives[mod.fullpath:lower()] = {title = getTitle(name, mod), stamp = mod.fullpath .. "@" .. describeStat(mod.stat)}
+        local path = toUserPath(mod.fullpath, userPath)
+        archives[path:lower()] = {title = getTitle(name, mod), stamp = path .. "@" .. describeStat(mod.stat)}
       end
     end
   end
 
-  local function isInside(path, folder) return path:sub(1, #folder) == folder end
   local isUserInGame = isInside(userPath, gamePath) -- a player can have the user folder there
 
   return function(filename)
-    local realPath = FS:getFileRealPath(filename):gsub("\\", "/")
-    local isUserFile = isInside(realPath, userPath)
+    local realPath = FS:getFileRealPath(filename)
+    local path, isUserFile = toUserPath(realPath, userPath)
     if isInside(realPath, gamePath) and not (isUserInGame and isUserFile) then return "game" end
-    local path = isUserFile and "/" .. realPath:sub(#userPath + 1):gsub("^/+", "") or realPath
     local lowerPath = path:lower()
     local archivePath = lowerPath:match("^(.-%.zip)")
     local archive = archivePath and archives[archivePath]

@@ -35,7 +35,7 @@ function M.new(options)
     if failedSwap == swap then return failedText end
     local reason = "See the console for details."
     if swap.mod and simpleTune_catalog.has(swap.id) then
-      reason = "The game could not read this " .. options.noun .. " from the mod \"" .. swap.mod .. "\". See the console for details."
+      reason = "The game could not read it from the mod \"" .. swap.mod .. "\". See the console."
     elseif swap.mod then
       reason = "Its mod \"" .. swap.mod .. "\" is not installed or not active."
     end

@@ -116,8 +116,8 @@ local function rememberDrive(slot)
   local state = simpleTune_bridge.getState()
   local before = pending
   if before and before.vehicleId == state.vehicleId and os.time() - before.time <= pendingSeconds then
-    -- The car has not come back from the last part yet. What it was like before that one still counts:
-    -- nothing has been matched to it so far.
+    -- The car has not come back from the last part yet, so its drive can't be read. What it was like
+    -- before that one still counts, together with what was matched to it since (see onUpdate).
     before.time, before.rounds, before.fits = os.time(), 0, nil
     before.done[slot.path] = true
     return
@@ -164,7 +164,8 @@ function M.onUpdate()
   before.fits, before.rounds, before.time = nil, before.rounds + 1, os.time()
   if before.rounds >= maxRounds then pending = nil end -- a fitted part can bring new slots
   for _, fit in ipairs(fits) do
-    if fit.isMatch then before.done[fit.slot.path] = true end
+    before.done[fit.slot.path] = fit.isMatch
+    if not fit.isMatch then before.noDrive[fit.slot.path] = true end
   end
   group.fitAll("Matching the drivetrain parts to the new one", fits)
 end

@@ -53,7 +53,11 @@ local function getVehicleName()
 end
 
 local function attach(newVehicleId)
-  if vehicleId ~= newVehicleId then sendLiveState(false) end -- quiet the previous vehicle
+  if vehicleId ~= newVehicleId then
+    sendLiveState(false) -- quiet the previous vehicle
+    -- It was left before it has reported itself, so no tuner has sent it anything: see onVehicleSpawned.
+    if vehicleId and not info and sent[vehicleId] then reloaded[vehicleId] = true end
+  end
 
   vehicleId, info, result, live = newVehicleId, nil, nil, nil
   if sendCommand(loadCommand .. "if simpleTuneVlua then simpleTuneVlua.sendInfo() end") then
@@ -104,7 +108,8 @@ end
 -- example one driven by the AI, gets its settings back in the next frame: if it turns out to be
 -- another car picked in its place, onVehicleReplaced comes first.
 --
--- The player's own car gets nothing back from here, as other parts can have changed what it takes.
+-- The player's own car gets nothing back from here, as other parts can have changed what it takes, unless
+-- the player leaves it before it has reported itself.
 -- Instead it reports itself, which raises onSimpleTuneEngineReady, and every tuner (tuner.lua,
 -- liveTuner.lua) then checks its settings against the rebuilt car and sends them, stock or not. A new
 -- kind of settings has to do the same and needs a line in settingFunctions. tests/rebuild.lua

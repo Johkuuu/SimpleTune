@@ -79,6 +79,16 @@ return {
     t.equal("settings that reach no car", simpleTune_bridge.applyBody({weight = 1.1}, 999999), false)
     t.equal("are not kept for one", #recordReplay(999999), 0)
   end},
+  {name = "Rebuild: a car the player leaves before it has reported itself gets them too", run = function(t)
+    local first, second = leaveTunedCar(t)
+    t.rebuild("back in the first", function() be:enterVehicle(0, first) end)
+    t.rebuild("a rebuild and out of it at once", function()
+      core_vehicle_manager.reloadVehicle(0)
+      be:enterVehicle(0, second)
+    end)
+    t.sleep(2)
+    checkAll(t, "after", ask(t, first, readApplied))
+  end},
   {name = "Rebuild: the physics of a car the player is not in blow up", run = function(t)
     local first, second = leaveTunedCar(t)
     simpleTune_bodyTuner.change({weight = 1.1})

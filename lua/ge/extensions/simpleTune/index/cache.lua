@@ -7,7 +7,7 @@ local indexCheck = require("simpleTune/index/indexCheck")
 
 local logTag = "simpleTune"
 local cacheFile = "/temp/simpleTune/partsIndex.json"
-local formatVersion = 6 -- raise this whenever the index layout changes
+local formatVersion = 7 -- raise this whenever the layout or the meaning of an entry changes
 
 -- A new mod version can sort parts differently, so it gets a fresh scan as well.
 local function getKey()

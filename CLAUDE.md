@@ -19,7 +19,8 @@ Two Lua worlds that share nothing but messages:
 - **GE (game engine) Lua**: `lua/ge/extensions/`. One VM for the whole game.
   - `simpleTune.lua`: entry point, holds `version`.
   - `simpleTune/bridge.lua`: the only file that talks to vehicle Lua. It remembers what every
-    car was sent, so that a tuned car the player is not in gets it back after a respawn.
+    car was sent, so that a tuned car the player is not in gets it back after a respawn. A new kind
+    of settings needs a line in its `settingFunctions` (`test rebuild`).
   - `simpleTune/catalog.lua` + `index/`: scan the `/vehicles/` jbeam files of the game and
     of other mods into a parts index, cached in `/temp/simpleTune/partsIndex.json`. After a
     change to the player's mods only new or changed files are read (`index/modFiles.lua`).
@@ -39,8 +40,8 @@ Two Lua worlds that share nothing but messages:
     (the last three via `liveTuner.lua`): slider settings, sent to the car. The gears' own
     ratios are the settings `gear1`, `gear2`... (`gearRatios.lua`), those of the Launch & Boost
     page are in `launchSettings.lua`.
-  - `simpleTune/physicsGuard.lua`: puts the body weight back to stock if the game finds the car's
-    physics unstable. How light a node may get is worked out in `lua/vehicle/simpleTune/nodeLoads.lua`.
+  - `simpleTune/physicsGuard.lua`: puts the body weight back to stock if the game finds the physics of
+    any tuned car unstable. How light a node may get is worked out in `lua/vehicle/simpleTune/nodeLoads.lua`.
   - `simpleTune/vehicleConfig.lua`: the mod's entry in a car's config (`simpleTune` key).
   - `simpleTune/builds.lua`, `setups.lua`, `setupCheck.lua`: saved builds in
     `/settings/simpleTune/setups.json`.
@@ -62,6 +63,8 @@ Two Lua worlds that share nothing but messages:
     are sent with the peaks. `boost.lua` only passes on to `turboBoost.lua` and
     `superchargerBoost.lua`. Damping, sway bars and boost belong to the car's drive modes too:
     a tune is a factor or an offset on top of what the mode sets (`adaptiveSuspension.lua`).
+    `settingLimits.lua` leaves out numbers no car can take: a new suspension, brake, tire, weight or aero
+    setting needs an entry in its module's `limits`, or it never reaches the module.
 - `lua/ge/extensions/core/input/actions/simple_tune.json` and
   `settings/inputmaps/keyboard_simple_tune.json`: the F4 and Esc actions and their default
   keys. Esc has its own action map, active only while the window is on show (`ui/closeKey.lua`).
@@ -135,6 +138,9 @@ Two Lua worlds that share nothing but messages:
    page to the list in `smoke.lua` and in `carRobot.lua`.
 4. Look at the pictures: `shot`, and the sheets that `test` and `views` put together.
 5. `stop`.
+
+`rules` checks the matching rules of the swaps on made-up cars, `failures` what happens when the mod
+itself fails.
 
 The stress tests, for after a bigger change: `allcars` uses every page, slider and swap in every
 vehicle (hours; `allcars:covet` runs one car), `monkey` clicks at random, `chaos`, `badData`,

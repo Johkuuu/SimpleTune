@@ -96,7 +96,7 @@ end
 -- then the boost can be tuned, and our own function would be taken for the game's.
 function M.init(device, data, modeChanged)
   onModeChange = modeChanged
-  if turbo and engine == device and device.turbocharger.setWastegateOffset == setModeOffset then return end
+  if turbo and engine == device then return end
   engine = device
   turbo = device.turbocharger.isExisting and initTurbo(device, data) or nil
   if turbo then shareOffset(device.turbocharger) end

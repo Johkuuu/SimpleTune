@@ -48,7 +48,8 @@ local function tryPart(t, path, part)
   return slot and countFitted(readAxles())
 end
 
--- Two clicks before the car has come back from the first.
+-- Two clicks before the car has come back from the first. It still has the first part from before, and
+-- nothing on the axles that don't get any drive from it.
 local function fitBothAtOnce(t, path, first, second)
   local slot = findSlot(path)
   local function getOption(part)
@@ -78,7 +79,6 @@ local function testCar(t, model, config)
       if first ~= stock then
         different = different + 1
         t.equal(option.part .. " once more: as many axle parts as the first time", tryPart(t, slot.path, option.part), first)
-        tryPart(t, slot.path, own)
         t.equal(option.part .. " and back at once: as many axle parts as before", fitBothAtOnce(t, slot.path, option.part, own), stock)
       end
     end

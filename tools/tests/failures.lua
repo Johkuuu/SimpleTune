@@ -98,6 +98,8 @@ return {
     liveGauges.isShown = original
     t.check("it is off the screen", not pins.isPinned(key))
     t.check("and not saved any more", userSettings.get("pin_" .. key) == nil)
+    if pins.isPinned(key) then pins.toggle(key) end
+    userSettings.set("pin_" .. key, nil) -- also when a check above has failed
   end},
   {name = "Failures: a part that can't be changed", run = function(t)
     t.loadCatalog()

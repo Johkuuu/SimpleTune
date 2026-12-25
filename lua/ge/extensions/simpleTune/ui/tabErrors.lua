@@ -13,7 +13,8 @@ local logTag = "simpleTune"
 local pauses = {2, 5, 15} -- seconds before each new try
 local calmSeconds = 10 -- a page that has worked for this long starts with the first pause again
 
-local failures = {} -- tab id -> {count, time, message, goodSince}
+local failures = {} -- tab id -> {count, time, goodSince}
+local logged = {} -- tab id -> the last message in the log
 
 local function isWaiting(failure)
   local pause = pauses[failure.count]
@@ -24,8 +25,8 @@ local function noteFailure(id, message)
   local failure = failures[id] or {count = 0}
   failures[id] = failure
   failure.count, failure.time, failure.goodSince = failure.count + 1, os.time(), nil
-  if failure.message == message then return end
-  failure.message = message
+  if logged[id] == message then return end
+  logged[id] = message
   log("E", logTag, "Tab " .. id .. " failed: " .. message)
 end
 
@@ -54,7 +55,8 @@ end
 
 -- The car has changed or was rebuilt, so every page gets another try.
 function M.forget()
-  if next(failures) then table.clear(failures) end
+  table.clear(failures)
+  table.clear(logged)
 end
 
 return M

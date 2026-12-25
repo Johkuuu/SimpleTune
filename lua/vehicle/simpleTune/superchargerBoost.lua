@@ -91,7 +91,7 @@ end
 -- data: the supercharger's jbeam section. Called again for the same engine it keeps what it has
 -- read the first time, as the boost can be tuned by then.
 function M.init(device, data)
-  if supercharger and engine == device and device.supercharger.applyDeformGroupDamage == applyDamage then return end
+  if supercharger and engine == device then return end
   engine = device
   supercharger = device.supercharger.isExisting and initSupercharger(device, data) or nil
   local handler = device.supercharger.applyDeformGroupDamage

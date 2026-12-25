@@ -66,6 +66,7 @@ local function checkSearch(t, page, entries, search, isExpected)
     t.check(page .. ": '" .. search .. "' finds only what fits", entry and isExpected(entry), row.label)
   end
   t.shot(page .. " " .. search)
+  t.sleep(0.5) -- ImGui drops what is typed in the moment the game's window is put away again
   clearSearch(t, search)
 end
 

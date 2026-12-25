@@ -53,6 +53,11 @@ local function getChartHeight()
   return math.max(math.min(free, highestChart * scale), lowestChart * scale)
 end
 
+-- The engine's revs, 0 while it is off, or nil while the car does not send them.
+local function getRevs(live)
+  return smoothRevs.get(live) or (live and live.rpm == 0 and 0) or nil
+end
+
 function M.draw(state)
   local info = state.info
   if not info or not info.hasEngine then
@@ -67,7 +72,7 @@ function M.draw(state)
   local before, isOriginal = simpleTune_dyno.getBefore(state)
   local beforeName = before and (isOriginal and "Stock car" or "Without tune")
   dynoPeaks.draw(now, before)
-  dynoChart.draw(now, before, beforeName, smoothRevs.get(state.live), getChartHeight())
+  dynoChart.draw(now, before, beforeName, getRevs(state.live), getChartHeight())
   drawLegend(state, beforeName)
 end
 

@@ -321,7 +321,7 @@ M.dyno = {
       {"Stock car:", "The faint lines, the car as it was before SimpleTune changed it."},
       {"Without tune:", "Shown instead when the car was already changed when you got it: the parts it has now, with every slider at stock."},
       {"Grey line:", "The engine's revs right now."}},
-    note = "Calculated from the game's own engine data with full boost and without nitrous. On the road a turbo first has to build its boost, so the engine makes less for a moment after every gear change."}
+    note = "Calculated from the game's own engine data with full boost and without nitrous. On the road a turbo first has to build its boost, so the engine makes less for a moment after every gear change. The curves of a combustion engine start at its idle speed."}
 }
 
 M.settings = {

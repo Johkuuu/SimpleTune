@@ -22,6 +22,7 @@ local items = {}
 local openCombo -- label of the list that is being drawn
 local isPageOpen = false -- the page of the window is being drawn
 local pageArea -- {left, top, right, bottom} of the page
+local pageScroll, pageScrollMax = 0, 0 -- how far down the page is scrolled, and how far it can be
 local mouse -- {x, y} while the test holds the mouse, otherwise nil
 local clipboard = "" -- the player's own clipboard is left alone
 local widgetFunctions = {"Button", "InvisibleButton", "Selectable1", "InputText", "SliderFloat", "BeginCombo", "Checkbox"}
@@ -248,10 +249,11 @@ local function watchWidgets()
   replace("BeginChild1", function(original)
     return function(name, ...)
       local isShown = original(name, ...)
-      if name == "simpleTuneTab" then
+      if name:find("^simpleTuneTab") then -- every page has its own
         isPageOpen = true
         local position, size = im.GetWindowPos(), im.GetWindowSize()
         pageArea = {position.x, position.y, position.x + size.x, position.y + size.y}
+        pageScroll, pageScrollMax = im.GetScrollY(), im.GetScrollMaxY()
       end
       return isShown
     end
@@ -322,6 +324,16 @@ end
 
 -- Where the page is on the screen: {left, top, right, bottom}.
 function t.pageArea() return pageArea end
+
+-- How far down the page is scrolled, and how far down it can be, in pixels.
+function t.pageScroll() return pageScroll, pageScrollMax end
+
+-- Gives the SimpleTune window a size, at the normal UI scale. 0, 0 is the smallest one it takes.
+function t.windowSize(width, height)
+  local scale = require("simpleTune/ui/theme").scale()
+  im.SetWindowSize2("SimpleTune###simpleTuneWindow", im.ImVec2(width * scale, height * scale), im.Cond_Always)
+  t.frames(4)
+end
 
 -- Turns the wheel once in the middle of an area.
 function t.wheel(area, notches)

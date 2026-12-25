@@ -8,6 +8,8 @@
 --   draw(state)  draws the content; state comes from bridge.getState()
 --   isAvailable(state)  optional; return false to hide the tab
 --   needsLive    optional; true if draw reads state.live, so the car sends live values
+--   standsStill  optional; true if the page always fits the window, because a list on it
+--                takes the rest of the height and scrolls by itself. Then the page never scrolls
 
 local M = {}
 

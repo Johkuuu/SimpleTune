@@ -10,6 +10,7 @@ M.id = "gearbox"
 M.title = "Gearbox Swap"
 M.group = "drivetrain" -- the menu category, see tabGroups.lua
 M.order = 26
+M.standsStill = true -- only the list scrolls (see tabRegistry.lua)
 
 local typeNames = {manualGearbox = "Manual", sequentialGearbox = "Sequential", automaticGearbox = "Automatic", dctGearbox = "Dual clutch",
   cvtGearbox = "CVT"}
@@ -29,6 +30,11 @@ local function makeRow(gearbox)
   }
 end
 
+-- The game's own name of the type has the short form in it, for example "dctGearbox".
+local function getMoreWords(gearbox)
+  return (typeNames[gearbox.gearboxType] or "") .. " " .. tostring(gearbox.gearboxType)
+end
+
 local function getBlockReason(info)
   if info and info.deviceType == "electricMotor" then return "Electric cars keep their own gearing." end
   local reason = readiness.getBlockReason(info)
@@ -40,7 +46,7 @@ end
 M.draw = swapPage.new({
   noun = "gearbox",
   list = {
-    id = "simpleTuneGearboxes", makeRow = makeRow,
+    id = "simpleTuneGearboxes", makeRow = makeRow, getMoreWords = getMoreWords,
     columns = {{"Gearbox", 3}, {"From", 3}, {"Type", 1.3}, {"Gears", 0.8}}
   },
   texts = texts,

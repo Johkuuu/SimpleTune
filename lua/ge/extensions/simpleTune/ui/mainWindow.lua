@@ -30,12 +30,14 @@ local windowName = "SimpleTune###simpleTuneWindow"
 local initialWidth, initialHeight, minWidth, minHeight = 900, 600, 800, 380
 local initialSize, minSize, maxSize = im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(4000, 4000) -- reused every frame
 local fillSize = im.ImVec2(0, 0) -- the rest of the window
+local stillFlags = bit.bor(im.WindowFlags_NoScrollbar, im.WindowFlags_NoScrollWithMouse) -- for tab.standsStill
 
 local windowOpen = im.BoolPtr(false)
 local partErrors = {} -- frame part name -> last error message, so it is logged once
 local activeTabId = "quickTune" -- the page the window opens with, until the player goes to another one
 local shownTabs = {} -- reused every frame
 local lastPages = {} -- category id -> id of the page last looked at
+local areaIds = {} -- page id -> ImGui id of the area it is drawn in
 
 local isHidden = false -- open, but out of the way of a game menu
 local pageNeedsLive = false -- the page on show uses the car's live values (tab.needsLive)
@@ -112,6 +114,14 @@ local function findPage(group)
   return group.pages[1]
 end
 
+-- Every page has an area of its own, so that ImGui keeps a scroll position for each of them.
+-- With one area for all, a page would open as far down as the last one was scrolled.
+local function beginPage(tab)
+  if not tab then return im.BeginChild1("simpleTuneTab", fillSize, true) end
+  areaIds[tab.id] = areaIds[tab.id] or "simpleTuneTab " .. tab.id
+  return im.BeginChild1(areaIds[tab.id], fillSize, true, tab.standsStill and stillFlags or 0)
+end
+
 -- The part right of the menu, between BeginGroup and EndGroup. May raise an error, see drawContent.
 local function drawRightSide(state, activeTab, groups, group, clickedGroup)
   drawPart("header", header.draw, state)
@@ -128,9 +138,9 @@ local function drawRightSide(state, activeTab, groups, group, clickedGroup)
   end
   pageNeedsLive = activeTab ~= nil and activeTab.needsLive == true
   -- Nothing between BeginChild and EndChild can raise an error: each part has its own guard.
-  if im.BeginChild1("simpleTuneTab", fillSize, true) and activeTab then
+  if beginPage(activeTab) and activeTab then
     drawPart("page", tabErrors.draw, activeTab, state)
-    drawPart("scroll position", scrollKeeper.afterPage, activeTab.id)
+    if not activeTab.standsStill then drawPart("scroll position", scrollKeeper.afterPage, activeTab.id) end
   end
   im.EndChild()
 end

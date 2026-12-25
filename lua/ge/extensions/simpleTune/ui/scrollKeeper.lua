@@ -1,6 +1,7 @@
--- SimpleTune: keeps the page where the player scrolled to while the car is rebuilt.
+-- SimpleTune: keeps every page where the player scrolled to while the car is rebuilt.
 -- A rebuild leaves the page with a single line for a moment, and ImGui moves the scroll
--- position to the top of a page that short. So the page keeps its height until it is back.
+-- position to the top of a page that short. So the page keeps its height until it is back,
+-- also one that is opened in that moment. Another car starts every page at the top.
 
 local M = {}
 
@@ -11,27 +12,36 @@ local waitSeconds = 10 -- a rebuild that takes longer has failed, or the player 
 local holdSeconds = 0.5 -- a page that is still shorter this long after a rebuild really is shorter
 local emptySize = im.ImVec2(0, 0)
 
-local pageId, vehicleId -- what the height belongs to
-local height = 0 -- of the page when it was last drawn in full
-local holdLeft = 0 -- seconds
+-- page id -> {vehicleId = the car it was drawn for, height = when it was last drawn in full,
+-- holdLeft = seconds, frame = when it was last on show}
+local pages = {}
 
 -- Call inside the page's scrolling area, after the page was drawn.
 function M.afterPage(id)
   local state = simpleTune_bridge.getState() -- asked again, as the page may have started a rebuild
+  local page, frame = pages[id], im.GetFrameCount()
+  if not page then
+    page = {height = 0, holdLeft = 0, frame = frame}
+    pages[id] = page
+  end
+  local wasAway = frame - page.frame > 1
+  page.frame = frame
   -- A rebuild takes the car away for a moment and brings it back with the same ID.
-  local isOtherCar = state.vehicleId ~= nil and state.vehicleId ~= vehicleId
-  if id ~= pageId or isOtherCar then
-    pageId, vehicleId, height = id, state.vehicleId, 0
+  if state.vehicleId ~= nil and state.vehicleId ~= page.vehicleId then
+    page.vehicleId, page.height = state.vehicleId, 0
+    im.SetScrollY(0)
+  elseif wasAway and state.info then
+    page.height = 0 -- it can have become shorter since, and that is no rebuild
   end
   local bottom = im.GetCursorPosY()
-  if bottom >= height then
-    height, holdLeft = bottom, waitSeconds
+  if bottom >= page.height then
+    page.height, page.holdLeft = bottom, waitSeconds
     return
   end
-  if state.info then holdLeft = math.min(holdLeft, holdSeconds) end
-  holdLeft = holdLeft - im.GetIO().DeltaTime
-  if holdLeft <= 0 then
-    height = bottom
+  if state.info then page.holdLeft = math.min(page.holdLeft, holdSeconds) end
+  page.holdLeft = page.holdLeft - im.GetIO().DeltaTime
+  if page.holdLeft <= 0 then
+    page.height = bottom
     return
   end
   local top = im.GetScrollY()
@@ -39,7 +49,7 @@ function M.afterPage(id)
     im.SetCursorPosY(top + im.GetStyle().WindowPadding.y)
     widgets.mutedText("Waiting for the vehicle...")
   end
-  im.SetCursorPosY(height)
+  im.SetCursorPosY(page.height)
   im.Dummy(emptySize)
 end
 

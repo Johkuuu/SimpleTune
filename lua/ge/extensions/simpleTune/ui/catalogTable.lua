@@ -5,15 +5,14 @@ local M = {}
 
 local ffi = require("ffi")
 local im = ui_imgui
+local catalogSearch = require("simpleTune/ui/catalogSearch")
 local theme = require("simpleTune/ui/theme")
 local widgets = require("simpleTune/ui/widgets")
 
--- The list scrolls by itself below the search and the buttons, so that they stay in
--- reach. In a window too low for that it is part of the page, which then scrolls as a
--- whole. Either way only one area scrolls.
-local pageFlags = bit.bor(im.TableFlags_RowBg, im.TableFlags_BordersInnerV, im.TableFlags_Resizable)
-local listFlags = bit.bor(pageFlags, im.TableFlags_ScrollY)
-local lowestList = 260 -- the least height the list needs to scroll by itself, at the normal UI scale
+-- The list takes the rest of the page and scrolls by itself, so that the search and the
+-- buttons above it always stay in reach. The page itself never scrolls (standsStill in
+-- tabRegistry.lua).
+local listFlags = bit.bor(im.TableFlags_RowBg, im.TableFlags_BordersInnerV, im.TableFlags_Resizable, im.TableFlags_ScrollY)
 
 local clipper = im.ImGuiListClipper() -- reused every frame, by one list at a time
 local isClipping = false -- between the clipper's Begin and its last Step
@@ -22,6 +21,7 @@ local isClipping = false -- between the clipper's Begin and its last Step
 --          columns  {title, share of the width} for each column; the first one holds the
 --                   entry's name and the second one the vehicle it comes from
 --          makeRow  (entry) -> {tooltip, cells = the texts from the third column on}
+--          getMoreWords  (entry) -> what else the search finds it by, see catalogSearch.lua
 function M.new(options)
   local list = {}
   local searchText = im.ArrayChar(64)
@@ -33,30 +33,21 @@ function M.new(options)
   -- There can be hundreds of entries, so the work is done once and not every frame: the
   -- matching ones are found again only when the search changes, each row's texts are made
   -- once, and only the rows that are in view get drawn.
-  local matches, matchedFor = {}, {}
+  local found, noneText = {}, nil -- see catalogSearch.lua
+  local foundFor = {} -- what they were found for
+  local isNewSearch = false -- the list has not been drawn since the text was changed
   local rows = setmetatable({}, {__mode = "k"}) -- entry -> its texts
   local rowsRevision -- the units the texts were made with
 
-  local function isVisible(entry, search)
-    if entry.isDuplicate then return false end
-    if entry.isTraffic and not showTraffic then return false end
-    if entry.mod and not showMods then return false end
-    if search == "" then return true end
-    return (entry.from .. " " .. entry.displayName .. " " .. (entry.mod or "")):lower():find(search, 1, true) ~= nil
-  end
-
-  local function findMatches(entries)
-    local search = ffi.string(searchText):lower()
-    local isSame = matchedFor.entries == entries and matchedFor.count == #entries
-      and matchedFor.search == search and matchedFor.showTraffic == showTraffic and matchedFor.showMods == showMods
-    if isSame then return matches end
-    matchedFor.entries, matchedFor.count, matchedFor.search = entries, #entries, search
-    matchedFor.showTraffic, matchedFor.showMods = showTraffic, showMods
-    matches = {}
-    for _, entry in ipairs(entries) do
-      if isVisible(entry, search) then table.insert(matches, entry) end
-    end
-    return matches
+  local function updateFound(entries)
+    local search = ffi.string(searchText)
+    if foundFor.entries == entries and foundFor.count == #entries and foundFor.search == search
+      and foundFor.showTraffic == showTraffic and foundFor.showMods == showMods then return end
+    isNewSearch = isNewSearch or foundFor.search ~= search
+    foundFor.entries, foundFor.count, foundFor.search = entries, #entries, search
+    foundFor.showTraffic, foundFor.showMods = showTraffic, showMods
+    foundFor.getMoreWords = options.getMoreWords
+    found, noneText = catalogSearch.find(entries, foundFor)
   end
 
   local function getRow(entry)
@@ -88,15 +79,18 @@ function M.new(options)
   end
 
   -- Everything between BeginTable and EndTable. May raise an error, see draw.
-  local function drawContent(entries, scrollsItself)
-    if scrollsItself then im.TableSetupScrollFreeze(0, 1) end
+  local function drawContent()
+    im.TableSetupScrollFreeze(0, 1)
+    if isNewSearch then
+      isNewSearch = false
+      im.SetScrollY(0) -- otherwise the first ones found could be out of view
+    end
     for _, column in ipairs(options.columns) do im.TableSetupColumn(column[1], im.TableColumnFlags_WidthStretch, column[2]) end
     im.TableHeadersRow()
-    local shown = findMatches(entries)
-    im.ImGuiListClipper_Begin(clipper, #shown)
+    im.ImGuiListClipper_Begin(clipper, #found)
     isClipping = true
     while im.ImGuiListClipper_Step(clipper) do
-      for i = clipper.DisplayStart + 1, clipper.DisplayEnd do drawRow(shown[i]) end
+      for i = clipper.DisplayStart + 1, clipper.DisplayEnd do drawRow(found[i]) end
     end
     isClipping = false -- the last Step has closed the clipper
   end
@@ -131,10 +125,13 @@ function M.new(options)
   -- while drawing is caught, the table and the clipper are closed, and only then is the error
   -- passed on to the window, which shows its message instead of this page.
   function list.draw(entries)
-    local scrollsItself = im.GetContentRegionAvail().y >= lowestList * theme.scale()
-    local id = scrollsItself and options.id or options.id .. "Page"
-    if not im.BeginTable(id, #options.columns, scrollsItself and listFlags or pageFlags) then return end
-    local ok, err = pcall(drawContent, entries, scrollsItself)
+    updateFound(entries)
+    if noneText then
+      widgets.mutedText(noneText)
+      return
+    end
+    if not im.BeginTable(options.id, #options.columns, listFlags) then return end
+    local ok, err = pcall(drawContent)
     if isClipping then
       isClipping = false
       pcall(im.ImGuiListClipper_End, clipper)

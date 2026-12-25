@@ -38,17 +38,25 @@ local function matchShifts(donorController, donorType)
   return vehicle.vehicleController
 end
 
--- The build of a made-up car: a trunk with two parts, plus or instead of that what is in changes.
+-- A trunk with twenty parts. In another order the game's Lua also goes through them in another one.
+local function newTree(first, last, step)
+  local children = {}
+  for i = first, last, step do children["slot" .. i] = {path = "/slot" .. i .. "/", chosenPartName = i % 2 == 0 and "part" .. i or ""} end
+  return {path = "/", chosenPartName = "car", children = children}
+end
+
+-- The build of a made-up car. changes: what is different in its config.
 local function getBuildKey(changes)
-  local tree = {path = "/", chosenPartName = "car", children = {a = {path = "/a/", chosenPartName = "one"}, b = {path = "/b/", chosenPartName = ""}}}
+  local config = tableMerge({partsTree = newTree(1, 20, 1), partConfigFilename = "vehicles/car/car.pc"}, changes)
   local original = core_vehicle_manager.getVehicleData
-  local config = tableMerge({partsTree = tree, partConfigFilename = "vehicles/car/car.pc"}, changes)
   rawset(core_vehicle_manager, "getVehicleData", function() return {config = config} end)
   local ok, key = pcall(vehicleConfig.getBuildKey, 1)
   rawset(core_vehicle_manager, "getVehicleData", original)
   if not ok then error(key, 0) end
   return key
 end
+
+local function getSwapKey(id, parts) return getBuildKey({simpleTune = {engine = {id = id, parts = parts}}}) end
 
 local function newCar()
   return {
@@ -110,12 +118,12 @@ return {
     for _, slotType in ipairs({"covet_security", "executive_trim"}) do t.check(slotType .. " is none", getCategory(slotType) ~= "ecu", getCategory(slotType)) end
   end},
   {name = "Rules: what makes a car another build", run = function(t)
-    local own = getBuildKey({})
-    t.equal("a respawn doesn't", getBuildKey({}), own)
-    t.check("another part does", getBuildKey({partsTree = {path = "/", chosenPartName = "van"}}) ~= own)
-    local swapped = getBuildKey({simpleTune = {engine = {id = "a/b", parts = {["/turbo/"] = "small"}}}})
+    local own, swapped = getBuildKey({}), getSwapKey("a/b")
+    t.equal("a respawn doesn't", getBuildKey({partsTree = newTree(20, 1, -1)}), own)
+    t.check("another part does", getBuildKey({partsTree = newTree(1, 19, 1)}) ~= own)
     t.check("a swap does", swapped ~= own)
-    t.check("a part inside the swapped engine does", getBuildKey({simpleTune = {engine = {id = "a/b", parts = {["/turbo/"] = "big"}}}}) ~= swapped)
+    t.check("so does another engine", getSwapKey("a/c") ~= swapped)
+    t.check("and a part inside the swapped one", getSwapKey("a/b", {["/turbo/"] = "big"}) ~= getSwapKey("a/b", {["/turbo/"] = "small"}))
     t.check("a broken config has a build too", type(getBuildKey({partsTree = {path = 5, children = {7, {children = "x"}}}, simpleTune = 3})) == "string")
   end},
   {name = "Rules: gearboxes without ratios are not taken for the same", run = function(t)

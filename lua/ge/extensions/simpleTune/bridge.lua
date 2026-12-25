@@ -19,8 +19,8 @@ local live            -- fast-changing values, only sent while live is enabled
 local liveEnabled = false
 local liveUsers = {}  -- who wants live values now: "window", "pins"
 local build           -- what that vehicle is built from, read when it is sent its first settings
-local sent = {}       -- vehicleId -> {function name -> {command, build}}, the settings every car runs now
-local reloaded = {}   -- vehicleId -> true, cars without the player that can have lost those settings
+local sent = {}       -- vehicleId -> {function name -> {command, build}}, the last settings of every car
+local lost = {}       -- vehicleId -> {function name -> true}, which of them it has lost in a rebuild
 
 local loadCommand = 'extensions.load("simpleTuneVlua") '
 -- The functions of simpleTuneVlua that take settings, in the order a rebuilt car gets them back.
@@ -55,12 +55,7 @@ local function getVehicleName()
 end
 
 local function attach(newVehicleId)
-  if vehicleId ~= newVehicleId then
-    sendLiveState(false) -- quiet the previous vehicle
-    -- It can have been rebuilt just before, without a chance for the tuners to send it anything.
-    if vehicleId and sent[vehicleId] then reloaded[vehicleId] = true end
-  end
-
+  if vehicleId ~= newVehicleId then sendLiveState(false) end -- quiet the previous vehicle
   vehicleId, info, result, live, build = newVehicleId, nil, nil, nil, nil
   if sendCommand(loadCommand .. "if simpleTuneVlua then simpleTuneVlua.sendInfo() end") then
     sendLiveState(liveEnabled)
@@ -96,6 +91,7 @@ local function apply(name, settings, id)
   if isOwn and not build then build = vehicleConfig.getBuildKey(id) end
   sent[id] = sent[id] or {}
   sent[id][name] = {command = command, build = isOwn and build or vehicleConfig.getBuildKey(id)}
+  if lost[id] then lost[id][name] = nil end
   return true
 end
 
@@ -113,35 +109,34 @@ end
 -- another car picked in its place, onVehicleReplaced comes first. Other parts can change what a car
 -- takes, so it only gets back what it was sent with the parts it has now.
 --
--- The player's own car gets nothing back from here before the player leaves it. Instead it reports
+-- The player's own car gets nothing back from here, unless the player leaves it at once. Instead it reports
 -- itself, which raises onSimpleTuneEngineReady, and every tuner (tuner.lua, liveTuner.lua) then checks
 -- its settings against the rebuilt car and sends them, stock or not. A new kind of settings has to do
 -- the same and needs a line in settingFunctions. tests/rebuild.lua checks both ways.
 local function onVehicleSpawned(spawnedId)
-  if spawnedId == vehicleId then
-    attach(spawnedId)
-  elseif sent[spawnedId] then
-    reloaded[spawnedId] = true
+  if sent[spawnedId] then
+    lost[spawnedId] = {}
+    for name in pairs(sent[spawnedId]) do lost[spawnedId][name] = true end
+  end
+  if spawnedId == vehicleId then attach(spawnedId) end
+end
+
+local function giveBack(id)
+  local missing, buildNow = lost[id], vehicleConfig.getBuildKey(id)
+  lost[id] = nil
+  if next(missing) == nil or not sendCommand(loadCommand, id) then return end
+  for _, name in ipairs(settingFunctions) do
+    if missing[name] and sent[id][name].build == buildNow then sendCommand(sent[id][name].command, id) end
   end
 end
 
 local function onUpdate()
-  if next(reloaded) == nil then return end
-  for id in pairs(reloaded) do
-    local vehicle = id ~= vehicleId and sent[id] and getObjectByID(id)
-    if vehicle then
-      local buildNow = vehicleConfig.getBuildKey(id)
-      vehicle:queueLuaCommand(loadCommand)
-      for _, name in ipairs(settingFunctions) do
-        local last = sent[id][name]
-        if last and last.build == buildNow then vehicle:queueLuaCommand(last.command) end
-      end
-    end
+  for id in pairs(lost) do
+    if id ~= vehicleId then giveBack(id) end
   end
-  table.clear(reloaded)
 end
 
-local function onVehicleGone(goneId) sent[goneId], reloaded[goneId] = nil, nil end
+local function onVehicleGone(goneId) sent[goneId], lost[goneId] = nil, nil end
 
 local function onSimpleTuneInfo(senderId, data)
   if senderId ~= vehicleId then return end -- late message from a previous vehicle

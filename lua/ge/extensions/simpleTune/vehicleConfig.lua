@@ -151,6 +151,7 @@ function M.getBuildKey(vehicleId)
   end
   addSlot(getConfig(vehicleId).partsTree, 1)
   add("engine", entry.engine and entry.engine.id)
+  for path, partName in pairs(entry.engine and entry.engine.parts or {}) do add("engine" .. path, partName) end
   add("gearbox", entry.gearbox and entry.gearbox.id)
   for kind, kit in pairs(entry.kits or {}) do add(kind, kit.id) end
   add("file", getOriginFile(vehicleId))

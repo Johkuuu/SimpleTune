@@ -89,6 +89,14 @@ local function findMatch(ioCtx, devices, slots, before, slot)
   return option and option.part ~= slot.chosen and option or nil
 end
 
+-- True for a slot inside a part that the fits take out: it goes with the part.
+local function isTakenOut(fits, path)
+  for _, fit in ipairs(fits) do
+    if fit.option.part == "" and slotTree.isInside(path, fit.slot.path) then return true end
+  end
+  return false
+end
+
 -- What has to change now that the car is rebuilt with the part the player picked. A rebuilt car
 -- can report twice before the next frame, so nothing is noted here.
 local function findFollowUps(before)
@@ -100,9 +108,10 @@ local function findFollowUps(before)
     local drive = driveCheck.hasDrive(ioCtx, devices, slot)
     local none = findOption(slot, "")
     local isBack = before.noDrive[slot.path] or not before.known[slot.path]
-    if not drive and slot.chosen ~= "" and none then
+    local isGone = isTakenOut(fits, slot.path)
+    if not isGone and not drive and slot.chosen ~= "" and none then
       table.insert(fits, {slot = slot, option = none}) -- it does nothing anymore
-    elseif drive and isBack and matched[slot.category] and not before.done[slot.path] then
+    elseif not isGone and drive and isBack and matched[slot.category] and not before.done[slot.path] then
       -- A differential comes back empty, its final drive with the default ratio.
       local option = (slot.chosen == "" or slot.category ~= "differential") and findMatch(ioCtx, devices, slots, before, slot)
       if option then table.insert(fits, {slot = slot, option = option, isMatch = true}) end
@@ -130,14 +139,6 @@ local function rememberDrive(slot)
   for _, other in ipairs(group.getSlots() or {}) do
     pending.known[other.path] = true
     if not hasDrive(ioCtx, devices, other) then pending.noDrive[other.path] = true end
-  end
-end
-
--- A part without drive is taken out, and the slots inside it go with it. If a part comes back there,
--- they are new ones.
-local function forgetInside(before, path)
-  for other in pairs(before.known) do
-    if other ~= path and slotTree.isInside(other, path) then before.known[other], before.done[other] = nil, nil end
   end
 end
 
@@ -174,10 +175,7 @@ function M.onUpdate()
   if before.rounds >= maxRounds then pending = nil end -- a fitted part can bring new slots
   for _, fit in ipairs(fits) do
     before.done[fit.slot.path] = fit.isMatch
-    if not fit.isMatch then
-      before.noDrive[fit.slot.path] = true
-      forgetInside(before, fit.slot.path)
-    end
+    if not fit.isMatch then before.noDrive[fit.slot.path] = true end
   end
   group.fitAll("Matching the drivetrain parts to the new one", fits)
 end

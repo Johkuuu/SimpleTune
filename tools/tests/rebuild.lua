@@ -38,6 +38,7 @@ local function leaveTunedCar(t)
   t.spawn("covet", "turbo")
   changeAll()
   t.sleep(3)
+  t.car([[rawset(_G, "simpleTuneTestTune", require("simpleTune/upvalues").find(simpleTuneVlua.applyTune, "applied").tune)]])
   local first = getPlayerVehicle(0)
   local second = core_vehicles.spawnNewVehicle("etk800", {config = "vehicles/etk800/844_250_A.pc", autoEnterVehicle = false,
     pos = first:getPosition() + vec3(8, 0, 0)})
@@ -74,6 +75,8 @@ return {
     local first = leaveTunedCar(t)
     local id = first:getID()
     checkAll(t, "before", ask(t, first, readApplied))
+    t.check("leaving it sends it nothing", ask(t, first, [[
+      return require("simpleTune/upvalues").find(simpleTuneVlua.applyTune, "applied").tune == rawget(_G, "simpleTuneTestTune")]]))
     t.rebuild("all cars", function() core_vehicle_manager.reloadAllVehicles() end)
     t.sleep(2)
     checkAll(t, "after", ask(t, first, readApplied))

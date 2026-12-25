@@ -1,6 +1,7 @@
 -- SimpleTune: writes a table as JSON with its keys in alphabetical order and no spaces.
 -- The game's own writer puts them in any order, which makes a build code longer.
--- Holds text, numbers, true/false and tables with text keys. Read it with jsonDecode.
+-- Holds text, numbers, true/false and tables with text keys. Read it with jsonDecode, after a look with isOwn
+-- if it comes from a stranger.
 
 local M = {}
 
@@ -17,6 +18,17 @@ function M.encode(value)
   table.sort(keys)
   for i, key in ipairs(keys) do fields[i] = quote(key) .. ":" .. M.encode(value[key]) end
   return "{" .. table.concat(fields, ",") .. "}"
+end
+
+-- True if text looks like something this file has written, with no more than mostTables tables in it. Then
+-- they can't be nested any deeper either, whatever the reader takes. quote() leaves no quote mark inside a
+-- text, so everything outside the quote marks is the structure. Nothing else has a place there, and what
+-- could hide a table from the count (an escaped quote mark, a comment, another kind of quote) is refused.
+function M.isOwn(text, mostTables)
+  if text:find('\\"', 1, true) then return false end
+  local structure = text:gsub('"[^"]*"', "")
+  local _, tables = structure:gsub("[%[{]", "")
+  return tables <= mostTables and not structure:find("[^%w%.%+%-:,{}%[%]]")
 end
 
 return M

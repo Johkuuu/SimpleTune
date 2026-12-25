@@ -13,6 +13,7 @@ local widgets = require("simpleTune/ui/widgets")
 
 local readAt = dynoCurves.readAt
 local rpmStep = 50 -- the numbers under the mouse are read at round RPM
+local stoppedShare = 0.5 -- of the idle speed; an idling engine's revs waver around it, and below this it is off or stalls
 local restingTime = 4 -- seconds after which a mouse left on the chart no longer covers it with its numbers
 
 -- Reused, so that nothing is created per frame.
@@ -37,21 +38,39 @@ local function drawGrid(drawList, axes, scale)
   end
 end
 
-local function getX(axes, rpm) return area.left + (area.right - area.left) * rpm / axes.lastRPM end
+local function getX(axes, rpm)
+  return area.left + (area.right - area.left) * (rpm - axes.firstRPM) / (axes.lastRPM - axes.firstRPM)
+end
+
 local function getY(side, value) return area.bottom - (area.bottom - area.top) * value * side.factor end
 
+-- Tells what the left edge of the chart is. The number of its RPM stands below it, as for every column.
+local function drawIdleMark(drawList, axes, scale)
+  if axes.firstRPM <= 0 then return end -- electric motors
+  shapes.rect(drawList, area.left, area.top, area.left + 2 * scale, area.top + im.GetTextLineHeight() + 4 * scale, "muted", 0)
+  shapes.text(drawList, area.left + 8 * scale, area.top + 3 * scale, "muted", "idle")
+end
+
+local function addToPath(drawList, axes, side, rpm, value)
+  point.x, point.y = getX(axes, rpm), getY(side, value)
+  im.ImDrawList_PathLineTo(drawList, point)
+end
+
 local function drawCurve(drawList, axes, curve, key, color, thickness)
-  local side, values = axes[key], curve[key]
+  local side, values, first = axes[key], curve[key], axes.firstRPM
+  -- An engine to compare with that idles at lower revs: its line begins at the edge of the chart.
+  local atEdge = curve.rpm[1] < first and readAt(curve, key, first)
+  if atEdge then addToPath(drawList, axes, side, first, atEdge) end
   for i = 1, curve.count do
-    point.x, point.y = getX(axes, curve.rpm[i]), getY(side, values[i])
-    im.ImDrawList_PathLineTo(drawList, point)
+    if curve.rpm[i] >= first then addToPath(drawList, axes, side, curve.rpm[i], values[i]) end
   end
   im.ImDrawList_PathStroke(drawList, theme.u32[color], 0, thickness)
 end
 
--- A line across the chart at an RPM, with a dot where it meets each of the two curves.
+-- A line across the chart at an RPM, or at the left edge for less than the chart shows, with a dot
+-- where it meets each of the two curves.
 local function drawMarker(drawList, axes, curve, rpm, color, scale)
-  local x = getX(axes, rpm)
+  local x = getX(axes, math.max(rpm, axes.firstRPM))
   shapes.rect(drawList, x - 0.5, area.top, x + 0.5, area.bottom, color, 0)
   local torque, power = readAt(curve, "torque", rpm), readAt(curve, "power", rpm)
   if torque then shapes.circle(drawList, x, getY(axes.torque, torque), 4 * scale, "text") end
@@ -89,13 +108,21 @@ end
 local function drawReading(drawList, axes, now, before, beforeName, scale)
   local share = (mouse.x - area.left) / (area.right - area.left)
   if share < 0 or share > 1 then return end
-  local rpm = math.min(math.floor(share * axes.lastRPM / rpmStep + 0.5) * rpmStep, axes.lastRPM)
+  local rpm = axes.firstRPM + share * (axes.lastRPM - axes.firstRPM)
+  rpm = math.max(axes.firstRPM, math.min(math.floor(rpm / rpmStep + 0.5) * rpmStep, axes.lastRPM))
   drawMarker(drawList, axes, now, rpm, "muted", scale)
   widgets.showTooltip(getReading(axes, now, before, rpm, beforeName))
 end
 
+local function drawRevs(drawList, axes, now, rpm, scale)
+  if rpm <= 0 and axes.firstRPM <= 0 then return end -- a car with electric motors stands still
+  rpm = math.min(rpm, now.rpm[now.count]) -- a limiter lets the revs go a little too far
+  if rpm > now.rpm[1] * stoppedShare then rpm = math.max(rpm, now.rpm[1]) end
+  drawMarker(drawList, axes, now, rpm, "disabled", scale)
+end
+
 -- now, before, beforeName: the curves (see dyno.lua) and what the second one is; both may be
--- nil. rpm: the engine's revs now, or nil. As wide as the page.
+-- nil. rpm: the engine's revs now (0 while it is off), or nil. As wide as the page.
 function M.draw(now, before, beforeName, rpm, height)
   local axes, scale = dynoAxes.get(now, before), theme.scale()
   local drawList, corner, lineHeight = im.GetWindowDrawList(), im.GetCursorScreenPos(), im.GetTextLineHeight()
@@ -104,10 +131,12 @@ function M.draw(now, before, beforeName, rpm, height)
   im.InvisibleButton("##simpleTuneDynoChart", size)
   local isRead = im.IsItemHovered() and isMouseInUse()
 
-  area.left = x + math.max(im.CalcTextSize(axes.power.labels[dynoAxes.rows]).x, im.CalcTextSize("RPM").x) + gap * 2
+  local unitWidth = im.CalcTextSize("RPM").x + im.CalcTextSize(axes.columns[1].label).x / 2 -- side by side under the axis
+  area.left = x + math.max(im.CalcTextSize(axes.power.labels[dynoAxes.rows]).x + gap * 2, unitWidth + gap)
   area.right = x + width - im.CalcTextSize(axes.torque.labels[dynoAxes.rows]).x - gap * 2
   area.top, area.bottom = y + lineHeight / 2, y + height - lineHeight - gap
   drawGrid(drawList, axes, scale)
+  drawIdleMark(drawList, axes, scale)
   shapes.text(drawList, x, area.bottom + gap, "muted", "RPM")
   if before then
     drawCurve(drawList, axes, before, "torque", "textFaint", 2 * scale)
@@ -118,7 +147,7 @@ function M.draw(now, before, beforeName, rpm, height)
   if isRead then
     drawReading(drawList, axes, now, before, beforeName, scale)
   elseif rpm then
-    drawMarker(drawList, axes, now, math.min(rpm, now.rpm[now.count]), "disabled", scale) -- a limiter lets the revs go a little too far
+    drawRevs(drawList, axes, now, rpm, scale)
   end
 end
 

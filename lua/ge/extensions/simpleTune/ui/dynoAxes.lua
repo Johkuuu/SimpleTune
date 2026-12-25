@@ -7,6 +7,7 @@ local M = {}
 M.rows = 5 -- both side axes have the same number of steps, so that they share the lines of the grid
 local mostColumns = 9
 local rpmRounding = 100 -- the axis ends at such a number, so that the rev limit itself is on it
+local closestColumn = 0.6 -- of a step; a round number closer than this to the start of the axis is left out
 
 local roundSteps = {1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10}
 local rpmSteps = {1, 2, 2.5, 5, 10}
@@ -33,13 +34,18 @@ local function makeSide(kind, highest)
   return side
 end
 
-local function makeColumns(lastRPM)
-  local step, columns = roundUp(lastRPM / mostColumns, rpmSteps), {}
-  for rpm = 0, lastRPM, step do table.insert(columns, {share = rpm / lastRPM, label = string.format("%.0f", rpm)}) end
+-- The first column is where the axis starts, the others are at round numbers.
+local function makeColumns(firstRPM, lastRPM)
+  local length = lastRPM - firstRPM
+  local step, columns = roundUp(length / mostColumns, rpmSteps), {{share = 0, label = string.format("%.0f", firstRPM)}}
+  for rpm = math.ceil(firstRPM / step + closestColumn) * step, lastRPM, step do
+    table.insert(columns, {share = (rpm - firstRPM) / length, label = string.format("%.0f", rpm)})
+  end
   return columns
 end
 
--- before: the curve to compare with, or nil. Returns {power, torque, lastRPM, columns}.
+-- before: the curve to compare with, or nil. Returns {power, torque, firstRPM, lastRPM, columns}.
+-- The axis of the revs starts where the curves do: at idle, or at 0 RPM for electric motors.
 -- power and torque: {labels (0 is the lowest), factor}, where factor turns bhp or Nm
 -- into a share of the axis. columns: list of {share, label}.
 function M.get(now, before)
@@ -47,7 +53,9 @@ function M.get(now, before)
   if axes.now ~= now or axes.before ~= before or axes.revision ~= revision then
     local lastRPM = math.max(now.rpm[now.count], before and before.rpm[before.count] or 0)
     lastRPM = math.ceil(lastRPM / rpmRounding) * rpmRounding
-    axes = {now = now, before = before, revision = revision, lastRPM = lastRPM, columns = makeColumns(lastRPM),
+    local firstRPM = math.min(now.rpm[1], before and before.rpm[1] or now.rpm[1])
+    axes = {now = now, before = before, revision = revision,
+      firstRPM = firstRPM, lastRPM = lastRPM, columns = makeColumns(firstRPM, lastRPM),
       power = makeSide("power", getHighest(now, before, "peakPower")),
       torque = makeSide("torque", getHighest(now, before, "peakTorque"))}
   end

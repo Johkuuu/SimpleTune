@@ -37,7 +37,10 @@ local function drawGrid(drawList, axes, scale)
   end
 end
 
-local function getX(axes, rpm) return area.left + (area.right - area.left) * rpm / axes.lastRPM end
+local function getX(axes, rpm)
+  return area.left + (area.right - area.left) * (rpm - axes.firstRPM) / (axes.lastRPM - axes.firstRPM)
+end
+
 local function getY(side, value) return area.bottom - (area.bottom - area.top) * value * side.factor end
 
 local function drawCurve(drawList, axes, curve, key, color, thickness)
@@ -89,8 +92,8 @@ end
 local function drawReading(drawList, axes, now, before, beforeName, scale)
   local share = (mouse.x - area.left) / (area.right - area.left)
   if share < 0 or share > 1 then return end
-  local rpm = math.min(math.floor(share * axes.lastRPM / rpmStep + 0.5) * rpmStep, axes.lastRPM)
-  rpm = math.max(rpm, now.firstRPM) -- there are no real numbers below
+  local rpm = axes.firstRPM + share * (axes.lastRPM - axes.firstRPM)
+  rpm = math.max(axes.firstRPM, math.min(math.floor(rpm / rpmStep + 0.5) * rpmStep, axes.lastRPM))
   drawMarker(drawList, axes, now, rpm, "muted", scale)
   widgets.showTooltip(getReading(axes, now, before, rpm, beforeName))
 end
@@ -105,7 +108,8 @@ function M.draw(now, before, beforeName, rpm, height)
   im.InvisibleButton("##simpleTuneDynoChart", size)
   local isRead = im.IsItemHovered() and isMouseInUse()
 
-  area.left = x + math.max(im.CalcTextSize(axes.power.labels[dynoAxes.rows]).x, im.CalcTextSize("RPM").x) + gap * 2
+  local unitWidth = im.CalcTextSize("RPM").x + im.CalcTextSize(axes.columns[1].label).x / 2 -- side by side under the axis
+  area.left = x + math.max(im.CalcTextSize(axes.power.labels[dynoAxes.rows]).x + gap * 2, unitWidth + gap)
   area.right = x + width - im.CalcTextSize(axes.torque.labels[dynoAxes.rows]).x - gap * 2
   area.top, area.bottom = y + lineHeight / 2, y + height - lineHeight - gap
   drawGrid(drawList, axes, scale)
@@ -119,7 +123,8 @@ function M.draw(now, before, beforeName, rpm, height)
   if isRead then
     drawReading(drawList, axes, now, before, beforeName, scale)
   elseif rpm then
-    drawMarker(drawList, axes, now, math.min(rpm, now.rpm[now.count]), "disabled", scale) -- a limiter lets the revs go a little too far
+    -- An engine's revs also go a little below idle and past the limiter.
+    drawMarker(drawList, axes, now, math.max(now.rpm[1], math.min(rpm, now.rpm[now.count])), "disabled", scale)
   end
 end
 

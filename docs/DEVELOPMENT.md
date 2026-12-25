@@ -87,8 +87,6 @@ swapped engine changes the car's weight. New in 1.2.0:
   always show full boost.
 - **Dyno.** The curves are calculated from the game's engine data at full throttle and full boost,
   before losses in the gearbox and axles. Nitrous and turbo lag are not included.
-  An engine does not run below its idle speed, so the part of the lines from there down to zero is
-  only drawn for the looks. The numbers under the mouse stop at idle.
 
 ## Known limits of 1.2.0
 

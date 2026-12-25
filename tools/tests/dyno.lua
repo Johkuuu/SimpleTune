@@ -1,10 +1,21 @@
 -- SimpleTune: the Dyno page and the curves behind it.
 
+local dynoAxes = require("simpleTune/ui/dynoAxes")
 local dynoCurves = require("simpleTune/dynoCurves")
 
 -- What the page shows: the curve of now, the faint one or nil, and whether that is the car as it came.
 local function getCurves(t)
   return simpleTune_dyno.getNow(t.state()), simpleTune_dyno.getBefore(t.state())
+end
+
+-- The curves fill the chart from its left edge on, and the numbers below it have room.
+local function checkAxis(t, what)
+  local now, before = getCurves(t)
+  local axes, closest = dynoAxes.get(now, before), 1
+  t.equal(what .. ": the axis starts with the curves", axes.firstRPM, math.min(now.rpm[1], before and before.rpm[1] or now.rpm[1]))
+  t.equal(what .. ": and says where", axes.columns[1].label, string.format("%.0f", axes.firstRPM))
+  for i = 2, #axes.columns do closest = math.min(closest, axes.columns[i].share - axes.columns[i - 1].share) end
+  t.check(what .. ": the numbers of the axis keep apart", #axes.columns > 2 and closest > 0.06, closest)
 end
 
 -- The peaks of a curve are those the rest of the window shows.
@@ -14,12 +25,7 @@ local function checkNow(t, what)
   t.near(what .. ": peak power", curve.peakPower, figures.power, 0.005)
   t.near(what .. ": peak torque", curve.peakTorque, figures.torque, 0.005)
   t.check(what .. ": enough points", curve.count > 20 and curve.count < 130, curve.count)
-  t.check(what .. ": starts at 0 RPM without power", curve.rpm[1] == 0 and curve.power[1] == 0, curve.rpm[1])
-  local biggestStep = 0
-  for i = 2, curve.count do
-    if curve.rpm[i] <= curve.firstRPM then biggestStep = math.max(biggestStep, math.abs(curve.torque[i] - curve.torque[i - 1])) end
-  end
-  t.check(what .. ": no sudden step below idle", biggestStep < curve.peakTorque * 0.15, biggestStep)
+  checkAxis(t, what)
 end
 
 -- Drives with gear changes and a lift, and notes on every frame the revs on the chart and the
@@ -60,7 +66,7 @@ return {
     t.tab("dyno")
     local stock, before = getCurves(t)
     checkNow(t, "stock")
-    t.equal("a combustion engine has no torque at 0 RPM", stock.torque[1], 0)
+    t.near("the curve starts at idle", stock.rpm[1], t.car("return powertrain.getDevice('mainEngine').idleRPM"), 0.01)
     t.check("nothing to compare with yet", before == nil)
     t.shot("dyno stock car")
     t.tune({power = 1.5})
@@ -112,7 +118,7 @@ return {
     t.spawn("vivace", "vivace_E")
     t.tab("dyno")
     checkNow(t, "electric")
-    t.check("an electric motor has torque at 0 RPM", getCurves(t).torque[1] > 0, getCurves(t).torque[1])
+    t.equal("a motor's curve starts at 0 RPM", getCurves(t).rpm[1], 0)
     t.check("the last car is forgotten", select(2, getCurves(t)) == nil)
     t.tune({power = 1.3})
     checkDrive(t, "electric")

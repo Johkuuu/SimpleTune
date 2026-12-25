@@ -156,7 +156,8 @@ return {
     t.spawn("covet", "15zxi_M")
     t.tune({power = 1.4})
     local vehicleId = t.state().vehicleId
-    gameplay_walk.setWalkingMode(true)
+    -- The game says no while the car still rolls a little.
+    t.wait("out of the car", function() return gameplay_walk.setWalkingMode(true) end)
     t.sleep(2)
     t.check("a walking player has no car to tune", t.state().vehicleId == nil)
     for _, page in ipairs(robot.pages) do t.tab(page) end

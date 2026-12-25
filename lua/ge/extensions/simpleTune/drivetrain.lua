@@ -14,6 +14,7 @@ local carParts = require("simpleTune/parts/carParts")
 local counterpart = require("simpleTune/drivetrain/counterpart")
 local driveCheck = require("simpleTune/drivetrain/driveCheck")
 local group = require("simpleTune/parts/partGroup").new("drivetrain")
+local slotTree = require("simpleTune/parts/slotTree")
 
 local logTag = "simpleTune"
 
@@ -88,6 +89,14 @@ local function findMatch(ioCtx, devices, slots, before, slot)
   return option and option.part ~= slot.chosen and option or nil
 end
 
+-- True for a slot inside a part that the fits take out: it goes with the part.
+local function isTakenOut(fits, path)
+  for _, fit in ipairs(fits) do
+    if fit.option.part == "" and slotTree.isInside(path, fit.slot.path) then return true end
+  end
+  return false
+end
+
 -- What has to change now that the car is rebuilt with the part the player picked. A rebuilt car
 -- can report twice before the next frame, so nothing is noted here.
 local function findFollowUps(before)
@@ -99,9 +108,10 @@ local function findFollowUps(before)
     local drive = driveCheck.hasDrive(ioCtx, devices, slot)
     local none = findOption(slot, "")
     local isBack = before.noDrive[slot.path] or not before.known[slot.path]
-    if not drive and slot.chosen ~= "" and none then
+    local isGone = isTakenOut(fits, slot.path)
+    if not isGone and not drive and slot.chosen ~= "" and none then
       table.insert(fits, {slot = slot, option = none}) -- it does nothing anymore
-    elseif drive and isBack and matched[slot.category] and not before.done[slot.path] then
+    elseif not isGone and drive and isBack and matched[slot.category] and not before.done[slot.path] then
       -- A differential comes back empty, its final drive with the default ratio.
       local option = (slot.chosen == "" or slot.category ~= "differential") and findMatch(ioCtx, devices, slots, before, slot)
       if option then table.insert(fits, {slot = slot, option = option, isMatch = true}) end
@@ -110,16 +120,25 @@ local function findFollowUps(before)
   return fits
 end
 
--- Remembers which slots had no drive, to tell afterwards which ones got it back.
-local function rememberDrive()
+-- Remembers which slots had no drive, to tell afterwards which ones got it back. slot: the one the
+-- player fits a part to, which is not changed again after that.
+local function rememberDrive(slot)
   local state = simpleTune_bridge.getState()
+  local before = pending
+  if before and before.vehicleId == state.vehicleId and os.time() - before.time <= pendingSeconds then
+    -- The car has not come back from the last part yet, so its drive can't be read. What it was like
+    -- before that one still counts, together with what was matched to it since (see onUpdate).
+    before.time, before.rounds, before.fits = os.time(), 0, nil
+    before.done[slot.path] = true
+    return
+  end
   local ioCtx, devices = getDrive()
   pending = nil
   if not ioCtx then return end
-  pending = {vehicleId = state.vehicleId, time = os.time(), rounds = 0, noDrive = {}, known = {}, done = {}}
-  for _, slot in ipairs(group.getSlots() or {}) do
-    pending.known[slot.path] = true
-    if not hasDrive(ioCtx, devices, slot) then pending.noDrive[slot.path] = true end
+  pending = {vehicleId = state.vehicleId, time = os.time(), rounds = 0, noDrive = {}, known = {}, done = {[slot.path] = true}}
+  for _, other in ipairs(group.getSlots() or {}) do
+    pending.known[other.path] = true
+    if not hasDrive(ioCtx, devices, other) then pending.noDrive[other.path] = true end
   end
 end
 
@@ -127,7 +146,7 @@ end
 local function dropSwappedGearbox(entry) entry.gearbox = nil end
 
 function M.fit(slot, option)
-  rememberDrive()
+  rememberDrive(slot)
   group.fit(slot, option, slot.category == "gearbox" and dropSwappedGearbox or nil)
 end
 
@@ -155,7 +174,8 @@ function M.onUpdate()
   before.fits, before.rounds, before.time = nil, before.rounds + 1, os.time()
   if before.rounds >= maxRounds then pending = nil end -- a fitted part can bring new slots
   for _, fit in ipairs(fits) do
-    if fit.isMatch then before.done[fit.slot.path] = true end
+    before.done[fit.slot.path] = fit.isMatch
+    if not fit.isMatch then before.noDrive[fit.slot.path] = true end
   end
   group.fitAll("Matching the drivetrain parts to the new one", fits)
 end

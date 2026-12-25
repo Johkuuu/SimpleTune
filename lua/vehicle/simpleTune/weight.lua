@@ -13,6 +13,8 @@ local steepestSlope = 3         -- per meter
 local searchSteps = 20
 local reachMargin = 0.85
 
+M.limits = {weight = {0.3, 4}, balance = {-0.3, 0.3}} -- see settingLimits.lua
+
 local isChanged     -- true once the weight has been changed
 local waiting       -- settings that came too early
 local nodes         -- see bodyNodes.readNodes and nodeLoads.lua

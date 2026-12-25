@@ -67,6 +67,21 @@ function M.new(options)
 
   function tuner.reset() tuner.setAll({}) end
 
+  -- For any car that was tuned since the game's Lua was started, also one the player is not in. Nil if
+  -- it was not. Treat the result as read-only.
+  function tuner.getSettingsOf(vehicleId)
+    local tune = tunes[vehicleId]
+    return tune and tune.settings
+  end
+
+  -- Changes the settings of such a car and returns them. They are not sent to it: that is up to the caller.
+  function tuner.changeOf(vehicleId, changes)
+    local tune = tunes[vehicleId]
+    if not tune then return nil end
+    tune.settings = sanitize(tableMerge(shallowcopy(tune.settings), changes), tune)
+    return tune.settings
+  end
+
   -- The vehicle has just (re)spawned or the player got in.
   function tuner.onSimpleTuneEngineReady(vehicleId, vehicleInfo)
     local info = vehicleInfo[options.infoKey]

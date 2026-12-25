@@ -99,8 +99,11 @@ function M.apply(vehicle, donor, stats)
   -- depend on each other.
   local ok, err = pcall(couplingMatch.apply, vehicle, donor, stats, inertia, keepsCoupling)
   if not ok then log("W", logTag, "Could not match the clutch or torque converter to the engine: " .. tostring(err)) end
-  if donor.gearbox.type == "dctGearbox" then drivetrainMatch.limitOvershoot(vehicle.mainEngine, stats.redline) end
-  ok, err = pcall(shiftMatch.apply, vehicle, donor, stats, keepsCoupling)
+  if donor.gearbox.type == "dctGearbox" then
+    ok, err = pcall(drivetrainMatch.limitOvershoot, vehicle.mainEngine, stats.redline)
+    if not ok then log("W", logTag, "Could not match the rev limiter to the gearbox: " .. tostring(err)) end
+  end
+  ok, err = pcall(shiftMatch.apply, vehicle, donor, stats, keepsCoupling, chain.gearbox.type)
   if not ok then log("W", logTag, "Could not match the shift points to the engine: " .. tostring(err)) end
 end
 

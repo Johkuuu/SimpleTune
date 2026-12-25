@@ -29,9 +29,10 @@ local isPending = false
 local usable = {} -- module name -> true; a module that failed is left out from then on
 local stopped = {} -- module name -> true; failed while the car ran and was undone, so a reset tries it again
 
--- Without these the engine can't be tuned at all. The others only cost their own feature.
-local coreModules = {torqueCurve = torqueCurve, revLimiter = revLimiter}
-local extraModules = {boost = boost, gearBoost = gearBoost, launchControl = launchControl, clutches = clutches, shiftPoints = shiftPoints, durability = durability}
+-- One of these that can't read the engine only costs its own feature. The torque curve is not among
+-- them: without it there is nothing to tune and no output to show.
+local extraModules = {revLimiter = revLimiter, boost = boost, gearBoost = gearBoost, launchControl = launchControl, clutches = clutches,
+  shiftPoints = shiftPoints, durability = durability}
 
 local function disable(name, where, err)
   usable[name] = false
@@ -65,7 +66,7 @@ function M.init(device)
   if not device or device.type ~= "combustionEngine" then return end
   stockPeaks = peaks.measure(device)
   usable, stopped = {}, {}
-  for _, module in pairs(coreModules) do module.init(device) end
+  torqueCurve.init(device)
   for name, module in pairs(extraModules) do
     local ok, err = pcall(module.init, device, applyAgain)
     usable[name] = ok
@@ -113,7 +114,7 @@ local function applyAll()
   local isStraight = usable.exhaustSound and settings.exhaust == "straight" and exhaustSound.isSupported()
   if usable.durability then step("durability", durability.apply, settings.indestructible == true) end
   if usable.launchControl then step("launch control", launchControl.apply, settings) end -- before the rev limiter, see there
-  step("rev limiter", revLimiter.apply, settings.revLimit, settings.revDrop)
+  if usable.revLimiter then step("rev limiter", revLimiter.apply, settings.revLimit, settings.revDrop) end
   if usable.exhaustSound then
     step("exhaust sound", exhaustSound.apply, settings.exhaust) -- after the rev limiter, which resets the popping
     step("exhaust and turbo", function() exhaustTurbo.apply(isStraight, exhaustFlow.getRelief()) end)
@@ -203,8 +204,8 @@ function M.getStockInfo()
   if boostRanges.turbo then boostRanges.turbo.isPerGear = usable.gearBoost and gearBoost.isSupported() end
   return {
     power = stockPeaks.power, torque = stockPeaks.torque, nitrousPower = stockPeaks.nitrousPower, curve = stockPeaks.curve,
-    revLimit = revLimiter.getStockLimit(),
-    revDrop = revLimiter.getStockDrop(),
+    revLimit = usable.revLimiter and revLimiter.getStockLimit() or nil,
+    revDrop = usable.revLimiter and revLimiter.getStockDrop() or nil,
     physicalRPM = physicalRPM, torqueRating = torqueRating, boost = boostRanges,
     launch = usable.launchControl and launchControl.getInfo() or nil,
     driveline = drivelineInfo, rearPower = powerSplit.getStock(),

@@ -61,8 +61,10 @@ end
 
 -- setup: a saved setup (see setups.lua) or the content of a code. Returns a new table with
 -- only the known fields. The list of part names is left out, as it would double the code.
+-- Nil for a setup from before version 0.8.0, which has no build.
 function M.reduce(setup)
   local build = setup.build
+  if type(build) ~= "table" then return nil end
   leftOut = 0
   local plain = {
     model = plainText(build.model), vehicleName = plainText(build.vehicleName),
@@ -82,8 +84,8 @@ end
 
 -- data: what was read from a code. Returns a setup that is safe to save, or nil.
 function M.restore(data)
-  if type(data) ~= "table" or type(data.build) ~= "table" then return nil end
-  local setup = setupCheck.clean(M.reduce(data))
+  local plain = type(data) == "table" and M.reduce(data)
+  local setup = plain and setupCheck.clean(plain)
   if not setup or not setup.build then return nil end
   setup.name = shorten(setup.name):match("^%s*(.-)%s*$")
   if setup.name == "" then setup.name = "Shared build" end

@@ -21,9 +21,10 @@ local shown = {} -- the summary's numbers and their texts, only made again when 
 
 local function drawSummary(info, settings)
   local weight = info.weight
-  if not weight then return end
-  local stock = weight.body + weight.wheels
-  local now = weight.wheels + weight.body * (settings.weight or 1)
+  local body, wheels = weight and widgets.finite(weight.body), weight and widgets.finite(weight.wheels)
+  if not body or not wheels then return end
+  local stock = body + wheels
+  local now = wheels + body * (settings.weight or 1)
   local front = weight.frontShare and (weight.frontShare + (settings.balance or 0)) * 100
   local revision = simpleTune_units.revision()
   if now ~= shown.now or stock ~= shown.stock or front ~= shown.front or revision ~= shown.revision then

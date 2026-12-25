@@ -99,7 +99,7 @@ local function fit(slot, option)
   local ok, err = pcall(fitPart, vehicleId, slot, option.part)
   if not ok then
     pending = nil
-    log("E", logTag, "Could not fit the part: " .. tostring(err))
+    carParts.reportFailure("fit the part", err)
   end
 end
 
@@ -119,7 +119,7 @@ local function restoreOriginals()
   end)
   if not ok then
     pending = nil
-    log("E", logTag, "Could not restore the parts: " .. tostring(err))
+    carParts.reportFailure("restore the parts", err)
   end
 end
 

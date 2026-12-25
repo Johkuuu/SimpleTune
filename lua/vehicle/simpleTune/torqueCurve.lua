@@ -104,7 +104,7 @@ function M.apply(multiplier, limitRPM, getChange)
   engine.torqueCurve = isStock and stock.curve or buildStretched(limitRPM)
   if getChange then add(engine.torqueCurve, getChange) end
   if multiplier ~= 1 then multiply(engine.torqueCurve, multiplier) end
-  engine.idleTorque = engine.torqueCurve[floor(engine.idleRPM)] or stock.idleTorque
+  engine.idleTorque = engine.idleRPM and engine.torqueCurve[floor(engine.idleRPM)] or stock.idleTorque
 
   engine.torqueData = engine:getTorqueData()
   engine.maxPower = engine.torqueData.maxPower

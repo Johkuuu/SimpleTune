@@ -12,14 +12,17 @@ local function putBack(tree, path, original)
   slot.chosenPartName, slot.children = copy.chosenPartName, copy.children
 end
 
--- Call before the slot at path is changed. Returns the updated originals.
+-- Call before the slot at path is changed. Returns the updated originals. Raises an error if the car
+-- has no such slot, for example because it was changed with the game's own menu in the meantime.
 function M.remember(originals, tree, path)
   local result = shallowcopy(originals or {})
   for knownPath in pairs(result) do
     if slotTree.isInside(path, knownPath) then return result end
   end
 
-  local slot = slotTree.copy(slotTree.find(tree, path))
+  local own = slotTree.find(tree, path)
+  if not own then error("the car has no slot " .. tostring(path) .. " any more", 0) end
+  local slot = slotTree.copy(own)
   for knownPath, original in pairs(originals or {}) do
     if slotTree.isInside(knownPath, path) then
       putBack(slot, knownPath, original)

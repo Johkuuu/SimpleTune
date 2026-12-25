@@ -53,6 +53,8 @@ return {
     local ownConfig = robot.readConfig(t)
     tryCode(t, "120 slots deep", deepCode)
     robot.compareConfigs(t, "and changes nothing", ownConfig, robot.readConfig(t))
+    tryCode(t, "10000 lists inside each other", makeCode(("["):rep(10000) .. ("]"):rep(10000)))
+    tryCode(t, "3000 builds inside each other, never closed", makeCode(('{"build":'):rep(3000)))
     tryCode(t, "3000 slots", makeCode(newSetup({model = "covet", carParts = chain(300)})))
     tryCode(t, "empty main part", makeCode(newSetup({model = "covet", carParts = {["/"] = "", ["/covet_body/"] = "", ["/covet_frame/"] = ""}})))
     tryCode(t, "a part of another slot", makeCode(newSetup({model = "covet", carParts = {["/covet_body/"] = "covet_wheel_01a"}})))

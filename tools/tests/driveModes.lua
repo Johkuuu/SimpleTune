@@ -46,7 +46,7 @@ local readBoost = [[
   for _, setting in pairs(modes and modes.getDriveModeData(modes.getCurrentDriveModeKey()).settings or {}) do
     if setting.type == "turbocharger" then wanted = setting.wastegateOffset end
   end
-  return {offset = find(turbo.setOffset, "wastegateOffset") / 6894.757, mode = wanted, stock = turbo.stock, max = turbo.max}]]
+  return {offset = find(find(unit.setWastegateOffset, "gameSetOffset"), "wastegateOffset") / 6894.757, mode = wanted, stock = turbo.stock, max = turbo.max}]]
 
 local function setMode(t, name)
   t.car(string.format('controller.getController("driveModes").setDriveMode(%q)', name))

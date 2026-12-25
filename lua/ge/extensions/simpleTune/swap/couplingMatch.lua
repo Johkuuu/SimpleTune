@@ -22,10 +22,12 @@ local function getNumber(section, key)
   return value and value == value and math.abs(value) ~= math.huge and value or nil
 end
 
--- The flywheel's inertia is part of the clutch or converter, or of a dual-clutch gearbox.
+-- The flywheel's inertia is part of the clutch or converter, or of a dual-clutch gearbox. The game
+-- only reads it from the one that sits on the engine, so that one goes first.
 -- Nil if the car says nothing about it.
 function M.getInertia(vehicle, chain)
-  return getNumber(vehicle[(chain.coupling or chain.gearbox).name], "additionalEngineInertia")
+  local coupling = chain.coupling and getNumber(vehicle[chain.coupling.name], "additionalEngineInertia")
+  return coupling or getNumber(vehicle[chain.gearbox.name], "additionalEngineInertia")
 end
 
 local function matchInertia(section, own)
@@ -39,8 +41,12 @@ local function matchClutch(clutch, stats)
   clutch.clutchMass = math.max(getNumber(clutch, "clutchMass") or usualClutchMass, neededMass)
 end
 
--- isLoosenOnly: a converter that lets the engine rev higher than needed is left as it is.
-local function matchStall(converter, engine, redline, isLoosenOnly)
+-- The lowest stall has to be reached without boost, as a turbo gives next to none on a car that stands
+-- still. The highest one counts for all of the boost, which comes on once the converter slips. Where
+-- both can't be had the lowest goes first: a high stall costs some fuel, one too low stops the engine.
+-- fullTorque: the engine's peak with its boost. Nil: a converter that lets the engine rev higher than
+-- needed is left as it is.
+local function matchStall(converter, engine, redline, fullTorque)
   local peaks = enginePower.getPeaks(engine)
   if not peaks or not redline or redline <= 0 then return end
   local stiffness = getNumber(converter, "converterStiffness") or usualStiffness
@@ -50,8 +56,9 @@ local function matchStall(converter, engine, redline, isLoosenOnly)
   local stall = math.sqrt(peaks.torque / (factor * diameter ^ 5)) / rpmToAV
   local highest = highestStall * redline
   local lowest = math.min(math.max(lowestStall * redline, lowestStallOverIdle * (getNumber(engine, "idleRPM") or 0)), highest)
-  local wanted = math.max(stall, lowest)
-  if not isLoosenOnly then wanted = math.min(wanted, highest) end
+  local wanted = stall
+  if fullTorque then wanted = math.min(wanted, highest * math.sqrt(peaks.torque / math.max(fullTorque, peaks.torque))) end
+  wanted = math.max(wanted, lowest)
   if wanted ~= stall then converter.converterDiameter = (peaks.torque / (factor * (wanted * rpmToAV) ^ 2)) ^ 0.2 end
 end
 
@@ -62,7 +69,7 @@ end
 function M.loosen(converter, engine, redline)
   if type(converter) ~= "table" then return end
   local own, inertia = getNumber(converter, "converterDiameter") or usualDiameter, getNumber(converter, "additionalEngineInertia")
-  matchStall(converter, engine, redline, true)
+  matchStall(converter, engine, redline)
   local new = getNumber(converter, "converterDiameter") or own
   if new < own and inertia then converter.additionalEngineInertia = inertia * (new / own) ^ 5 end
 end
@@ -90,7 +97,7 @@ function M.apply(vehicle, donor, stats, inertia, keepsCoupling)
     matchClutch(section, stats)
   else
     section.converterTorque = nil -- see matchClutch
-    matchStall(section, vehicle.mainEngine, stats.redline)
+    matchStall(section, vehicle.mainEngine, stats.redline, stats.torque or 0)
     matchLockup(section, donor.sections[name], stats)
   end
 end

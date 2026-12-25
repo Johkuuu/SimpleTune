@@ -139,6 +139,26 @@ function M.remember(tune, vehicleId)
   tune.configFile, tune.originFile, tune.rebuild = M.getConfigFile(vehicleId), getOriginFile(vehicleId), ownRebuilds[vehicleId]
 end
 
+-- What the car is built from, as one text: the same after a respawn, another one with any other part
+-- or swap, or in another car.
+function M.getBuildKey(vehicleId)
+  local entry, words = M.getEntry(vehicleId), {}
+  local function add(name, value) table.insert(words, string.format("%s=%s", tostring(name), tostring(value or ""))) end
+  local function addSlot(slot, level)
+    if type(slot) ~= "table" or level > maxLevels then return end
+    add(slot.path, slot.chosenPartName)
+    for _, child in pairs(type(slot.children) == "table" and slot.children or {}) do addSlot(child, level + 1) end
+  end
+  addSlot(getConfig(vehicleId).partsTree, 1)
+  add("engine", entry.engine and entry.engine.id)
+  for path, partName in pairs(entry.engine and entry.engine.parts or {}) do add("engine" .. path, partName) end
+  add("gearbox", entry.gearbox and entry.gearbox.id)
+  for kind, kit in pairs(entry.kits or {}) do add(kind, kit.id) end
+  add("file", getOriginFile(vehicleId))
+  table.sort(words)
+  return table.concat(words, "|")
+end
+
 -- The game's own tuning values (name -> number), for example the wheel alignment. A copy.
 function M.getVars(vehicleId)
   return deepcopy(getConfig(vehicleId).vars or {})

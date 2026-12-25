@@ -23,6 +23,15 @@ end
 local function checkRPM(engine, key)
   local rpm = getNumber(engine[key])
   if not rpm or rpm <= 0 or rpm > highestRPM then error("its " .. key .. " is missing or not usable") end
+  return rpm
+end
+
+-- The rev limiter may lie above maxRPM: the big truck engines of the game come that way, and the
+-- limiter then counts. Below the idle revs either of the two would keep the engine from running.
+local function checkRevs(engine)
+  local idle, highest = checkRPM(engine, "idleRPM"), checkRPM(engine, "maxRPM")
+  if engine.hasRevLimiter ~= false and engine.revLimiterRPM ~= nil then highest = math.min(highest, checkRPM(engine, "revLimiterRPM")) end
+  if idle >= highest then error("it idles at or above its highest revs") end
 end
 
 -- rows: {rpm, Nm} under a header row.
@@ -58,8 +67,7 @@ end
 -- model: the vehicle folder of the car the engine goes into. Raises an error if the engine can't
 -- run in it.
 function M.apply(engine, model)
-  checkRPM(engine, "maxRPM")
-  checkRPM(engine, "idleRPM")
+  checkRevs(engine)
   if not isCurve(engine.torque) then error("its torque curve is missing or not usable") end
   for _, key in ipairs(optionalCurves) do
     if not isCurve(engine[key]) then engine[key] = nil end

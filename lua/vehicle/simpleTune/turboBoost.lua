@@ -12,7 +12,9 @@ local powerPerPSI = 0.0000087 * pascalPerPSI -- the game's rule: 1 PSI is about 
 local logTag = "simpleTune"
 
 local engine
-local turbo -- {stock, min, max, value, halfRange, modeOffset, setOffset, curves, data, engineRPM, maxTurboRPM, getTorqueCoefs}, nil if not fitted
+local turbo -- {stock, min, max, value, halfRange, modeOffset, curves, data, engineRPM, maxTurboRPM, getTorqueCoefs}, nil if not fitted
+local gameSetOffset -- the game's own function that moves the boost, in PSI from stock
+local onModeChange -- see init
 
 local function findPeak(points, column)
   local peak = 0
@@ -56,15 +58,23 @@ end
 
 -- The car's drive modes move the boost with the same function as this mod, and each call
 -- replaces the one before. So the two are kept apart here and passed on as one sum.
-local function shareOffset(device, onModeChange)
-  local unit = device.turbocharger
-  local pascal = upvalues.find(unit.setWastegateOffset, "wastegateOffset")
-  turbo.modeOffset, turbo.setOffset = type(pascal) == "number" and pascal / pascalPerPSI or 0, unit.setWastegateOffset
-  unit.setWastegateOffset = function(offset)
-    turbo.modeOffset = tonumber(offset) or 0
-    turbo.setOffset(turbo.modeOffset + turbo.value - turbo.stock)
-    onModeChange()
-  end
+local function applyOffset()
+  gameSetOffset(turbo.modeOffset + turbo.value - turbo.stock)
+end
+
+-- What the drive modes call instead of the game's own function.
+local function setModeOffset(offset)
+  if not turbo then return gameSetOffset(offset) end
+  turbo.modeOffset = tonumber(offset) or 0
+  applyOffset()
+  onModeChange()
+end
+
+local function shareOffset(unit)
+  gameSetOffset = unit.setWastegateOffset
+  local pascal = upvalues.find(gameSetOffset, "wastegateOffset")
+  turbo.modeOffset = type(pascal) == "number" and pascal / pascalPerPSI or 0
+  unit.setWastegateOffset = setModeOffset
 end
 
 local function initTurbo(device, data)
@@ -82,11 +92,14 @@ local function initTurbo(device, data)
 end
 
 -- data: the turbo's jbeam section. onModeChange() is called when a drive mode of the car has
--- moved the boost.
-function M.init(device, data, onModeChange)
+-- moved the boost. Called again for the same engine it keeps what it has read the first time: by
+-- then the boost can be tuned, and our own function would be taken for the game's.
+function M.init(device, data, modeChanged)
+  onModeChange = modeChanged
+  if turbo and engine == device and device.turbocharger.setWastegateOffset == setModeOffset then return end
   engine = device
   turbo = device.turbocharger.isExisting and initTurbo(device, data) or nil
-  if turbo then shareOffset(device, onModeChange) end
+  if turbo then shareOffset(device.turbocharger) end
 end
 
 -- The turbo's engine curves end a bit above the stock redline. Without this the
@@ -110,7 +123,7 @@ end
 function M.apply(pressure, limitRPM)
   if not turbo then return end
   turbo.value = pressure and min(max(pressure, turbo.min), turbo.max) or turbo.stock
-  turbo.setOffset(turbo.modeOffset + turbo.value - turbo.stock)
+  applyOffset()
   electrics.values.turboBoostMax = turbo.value
   if not turbo.curves then return end
   extendTurboCurves(limitRPM)

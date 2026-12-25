@@ -10,15 +10,27 @@ local setupCheck = require("simpleTune/setupCheck")
 local schemaVersion = 1 -- raise this when a setup's layout changes in a way older versions can't read
 local logTag = "simpleTune"
 local setupsFile = "/settings/simpleTune/setups.json"
-local backupName = "/settings/simpleTune/setups_backup_%s.json" -- with the date and time, so none is overwritten
+local backupName = "/settings/simpleTune/setups_backup_%s.json" -- with the date and time
 
 local setups -- sorted list of {name, engine, settings, build}, see tuner.lua and builds.lua.
              -- Setups from before version 0.8.0 have no build.
 local needsBackup = false -- the file holds something the list doesn't, so it is copied aside before the next save
 
+-- A name that is not taken yet, also for a second copy within the same second. Old copies are the
+-- player's and are never cleaned up.
+local function getBackupName()
+  local date = os.date("%Y%m%d_%H%M%S")
+  local name, number = string.format(backupName, date), 1
+  while FS:fileExists(name) do
+    number = number + 1
+    name = string.format(backupName, date .. "_" .. number)
+  end
+  return name
+end
+
 -- Copies the setups file aside for the player. Returns the copy's name, nil if it failed.
 local function keepCopy()
-  local backupFile = string.format(backupName, os.date("%Y%m%d_%H%M%S"))
+  local backupFile = getBackupName()
   local ok, copied = pcall(function() return FS:copyFile(setupsFile, backupFile) end)
   if ok and copied ~= false and FS:fileExists(backupFile) then return backupFile end
   log("W", logTag, "Could not keep a copy of the saved setups as " .. backupFile)
@@ -93,7 +105,8 @@ local function store(newSetups)
     return false
   end
   table.sort(newSetups, function(a, b) return a.name:lower() < b.name:lower() end)
-  -- Written to a temporary file first, so that a crash can't leave half a file.
+  -- The last argument makes the game write to "setups.json.tmp" and rename that over the file once it
+  -- is whole (jsonWriteFile in its common/utils.lua), so that a crash can't leave half a file.
   local data = {schemaVersion = schemaVersion, setups = newSetups}
   local ok, saved = pcall(jsonWriteFile, setupsFile, data, true, nil, true)
   if ok and saved then

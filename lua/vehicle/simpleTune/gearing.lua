@@ -85,12 +85,8 @@ local function setLimits()
   gearbox.minGearRatio, gearbox.maxGearRatio = lowest, highest
 end
 
--- settings.gearing: 1 is stock, 1.2 is 20% more speed at the same revs.
-function M.apply(settings)
-  if not gearbox then return end
-  local newOverall, newFactors = 1 / (settings.gearing or 1), readOwnFactors(settings)
-  if newOverall == overall and isSame(newFactors) then return setSteps() end
-
+-- What the gearbox uses at this moment follows a change of the settings.
+local function changeCurrent(newOverall, newFactors)
   for field, indexField in pairs(currentFields) do
     local gear = gearbox[indexField]
     if gearbox[field] then
@@ -99,12 +95,22 @@ function M.apply(settings)
       gearbox[field] = gearbox[field] * change
     end
   end
+end
+
+-- settings.gearing: 1 is stock, 1.2 is 20% more speed at the same revs. A tuned gearbox gets its
+-- ratios every time, in case something else has put its own ones back. A stock one is left alone.
+function M.apply(settings)
+  if not gearbox then return end
+  local newOverall, newFactors = 1 / (settings.gearing or 1), readOwnFactors(settings)
+  local isChanged = newOverall ~= overall or not isSame(newFactors)
+  if isChanged then changeCurrent(newOverall, newFactors) end
   overall, ownFactors = newOverall, newFactors
+  setSteps()
+  if not isChanged and overall == 1 and next(ownFactors) == nil then return end
   setGears(gearbox.gearRatios)
   setGears(gearbox.initialGearRatios) -- manual gearboxes go back to these on a reset
-  setSteps()
   setLimits()
-  powertrain.calculateTreeInertia()
+  if isChanged then powertrain.calculateTreeInertia() end
 end
 
 -- The step from a forward gear to the next one: how much of the revs is left after shifting

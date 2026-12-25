@@ -5,6 +5,8 @@ local M = {}
 
 local driveline = require("simpleTune/driveline")
 
+M.limits = {brakeForce = {0, 10}, handbrake = {0, 10}, brakeBias = {0, 1}} -- see settingLimits.lua
+
 local frontTorque, rearTorque, handbrakeTorque -- Nm, stock values of all wheels together
 
 -- Must run before anything is changed.

@@ -12,6 +12,7 @@ local maxBalance = 0.1
 local balanceStep = 0.01
 local dragRange = {min = 0.5, max = 2, stock = 1}
 local maxDownforcePerWeight = 0.25 -- per axle; a race car makes about half its weight in total
+local usualMass = 1500 -- kg, for a car that doesn't say what it weighs
 
 -- Weight can only move as far as nodes can get lighter, so a lightened body has less
 -- to move and a body at its lightest has nothing.
@@ -34,7 +35,8 @@ local function getRanges(info, settings)
     if weight.frontShare then ranges.balance = getBalanceRange(weight, lightest, settings.weight) end
   end
   if aero.drag then ranges.drag = dragRange end
-  local mass = weight and weight.body + weight.wheels or 1500
+  local mass = weight and (tonumber(weight.body) or 0) + (tonumber(weight.wheels) or 0) or 0
+  if not (mass > 0 and mass < math.huge) then mass = usualMass end
   local downforce = {min = 0, max = math.floor(mass * maxDownforcePerWeight / 10 + 0.5) * 10, stock = 0}
   if aero.front then ranges.downforceFront = downforce end
   if aero.rear then ranges.downforceRear = downforce end

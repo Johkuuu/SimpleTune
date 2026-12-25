@@ -48,7 +48,7 @@ function M.new(groupId)
       edit(vehicleId, entry, tree)
       vehicleConfig.save(vehicleId, entry, tree)
     end)
-    if not ok then log("E", logTag, "Could not change the parts (" .. groupId .. "): " .. tostring(err)) end
+    if not ok then carParts.reportFailure("change the parts (" .. groupId .. ")", err) end
   end
 
   -- Call when the vehicle has (re)spawned, possibly with other parts.

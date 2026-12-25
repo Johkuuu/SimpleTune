@@ -6,6 +6,10 @@ local M = {}
 
 local engineName = "mainEngine"
 local leastWeight = 1 -- kg, less than this is no engine but a part that says nothing about it
+-- kg, what an engine can weigh. Those of the game go from 36 (a small three-cylinder) to 2505 (a dump
+-- truck), and any of them may go into any car. So the limit is one for the engine, not for how much
+-- heavier or lighter it is than the car's own: a truck's engine in a small car can be 13 times as heavy.
+local lightestEngine, heaviestEngine = 10, 5000
 local defaultSpring, defaultDamp, defaultDeform = 4300000, 580, 220000 -- the game's own, see its jbeam/loader.lua
 
 local springKeys = {"beamSpring", "beamLimitSpring", "springExpansion"}
@@ -72,10 +76,14 @@ function M.apply(vehicle, weight)
   if not weight or weight < leastWeight or not part then return nil end
   local nodes, own = findNodes(vehicle, part)
   if own < leastWeight then return nil end
-  local factor = weight / own
+  local new = math.min(math.max(weight, lightestEngine), heaviestEngine)
+  if new ~= weight then
+    log("W", "simpleTune", string.format("The new engine would weigh %.0f kg, which can't be right. It is taken as %.0f kg", weight, new))
+  end
+  local factor = new / own
   for _, node in pairs(nodes) do node.nodeWeight = node.nodeWeight * factor end
   matchBeams(vehicle, nodes, factor)
-  return {own = own, new = weight}
+  return {own = own, new = new}
 end
 
 return M

@@ -8,6 +8,9 @@ local originals = require("simpleTune/parts/originals")
 local slotGroups = require("simpleTune/parts/slotGroups")
 local slotTree = require("simpleTune/parts/slotTree")
 
+local logTag = "simpleTune"
+local messageTime = 8 -- seconds
+
 local loadedDirectories = {} -- directory -> true, since this Lua session started
 
 -- When the game's Lua is reloaded (Ctrl+L), the game forgets the part files of the cars
@@ -28,6 +31,13 @@ function M.getIoCtx(vehicleId)
   local ioCtx = core_vehicle_manager.getVehicleData(vehicleId).ioCtx
   if type(ioCtx) == "table" and type(ioCtx.preloadedDirs) == "table" then ensureLoaded(ioCtx) end
   return ioCtx
+end
+
+-- For a change that failed: without a word it would look as if the click had been missed.
+-- what: the action for the log, for example "fit the part".
+function M.reportFailure(what, err)
+  log("E", logTag, string.format("Could not %s: %s", what, tostring(err)))
+  ui_message("SimpleTune: the parts could not be changed. See the console for details.", messageTime, "simpleTuneParts", "warning")
 end
 
 -- Changes a config entry and a parts tree that the caller still has to save.

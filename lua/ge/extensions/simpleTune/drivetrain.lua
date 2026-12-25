@@ -110,16 +110,25 @@ local function findFollowUps(before)
   return fits
 end
 
--- Remembers which slots had no drive, to tell afterwards which ones got it back.
-local function rememberDrive()
+-- Remembers which slots had no drive, to tell afterwards which ones got it back. slot: the one the
+-- player fits a part to, which is not changed again after that.
+local function rememberDrive(slot)
   local state = simpleTune_bridge.getState()
+  local before = pending
+  if before and before.vehicleId == state.vehicleId and os.time() - before.time <= pendingSeconds then
+    -- The car has not come back from the last part yet. What it was like before that one still counts:
+    -- nothing has been matched to it so far.
+    before.time, before.rounds, before.fits = os.time(), 0, nil
+    before.done[slot.path] = true
+    return
+  end
   local ioCtx, devices = getDrive()
   pending = nil
   if not ioCtx then return end
-  pending = {vehicleId = state.vehicleId, time = os.time(), rounds = 0, noDrive = {}, known = {}, done = {}}
-  for _, slot in ipairs(group.getSlots() or {}) do
-    pending.known[slot.path] = true
-    if not hasDrive(ioCtx, devices, slot) then pending.noDrive[slot.path] = true end
+  pending = {vehicleId = state.vehicleId, time = os.time(), rounds = 0, noDrive = {}, known = {}, done = {[slot.path] = true}}
+  for _, other in ipairs(group.getSlots() or {}) do
+    pending.known[other.path] = true
+    if not hasDrive(ioCtx, devices, other) then pending.noDrive[other.path] = true end
   end
 end
 
@@ -127,7 +136,7 @@ end
 local function dropSwappedGearbox(entry) entry.gearbox = nil end
 
 function M.fit(slot, option)
-  rememberDrive()
+  rememberDrive(slot)
   group.fit(slot, option, slot.category == "gearbox" and dropSwappedGearbox or nil)
 end
 

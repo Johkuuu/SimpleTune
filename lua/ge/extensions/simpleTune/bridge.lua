@@ -21,9 +21,13 @@ local sent = {}       -- vehicleId -> {function name -> command}, the settings e
 local reloaded = {}   -- vehicleId -> true, cars without the player that have lost those settings
 
 local loadCommand = 'extensions.load("simpleTuneVlua") '
+-- The functions of simpleTuneVlua that take settings, in the order a rebuilt car gets them back.
+local settingFunctions = {"applyTune", "applyTires", "applyChassis", "applyBody"}
 
-local function sendCommand(command)
-  local vehicle = vehicleId and getObjectByID(vehicleId)
+-- id: the vehicle, the one we are attached to if it is not given.
+local function sendCommand(command, id)
+  id = id or vehicleId
+  local vehicle = id and getObjectByID(id)
   if not vehicle then return false end
   vehicle:queueLuaCommand(command)
   return true
@@ -76,13 +80,15 @@ local function stopLive()
   if not ok then log("W", logTag, "Could not stop the car's live values: " .. tostring(err)) end
 end
 
--- name: the function of simpleTuneVlua that takes the settings.
-local function apply(name, settings)
-  if not vehicleId then return false end
+-- name: one of settingFunctions. id: see sendCommand. Only what has reached the car is
+-- remembered as what it runs.
+local function apply(name, settings, id)
+  id = id or vehicleId
   local command = string.format("if simpleTuneVlua then simpleTuneVlua.%s(%s) end", name, serialize(settings))
-  sent[vehicleId] = sent[vehicleId] or {}
-  sent[vehicleId][name] = command
-  return sendCommand(command)
+  if not sendCommand(command, id) then return false end
+  sent[id] = sent[id] or {}
+  sent[id][name] = command
+  return true
 end
 
 local state = {} -- reused, as the window asks for it many times per frame
@@ -97,6 +103,12 @@ end
 -- so the vehicle-side module has to be loaded again. A tuned car the player is not in, for
 -- example one driven by the AI, gets its settings back in the next frame: if it turns out to be
 -- another car picked in its place, onVehicleReplaced comes first.
+--
+-- The player's own car gets nothing back from here, as other parts can have changed what it takes.
+-- Instead it reports itself, which raises onSimpleTuneEngineReady, and every tuner (tuner.lua,
+-- liveTuner.lua) then checks its settings against the rebuilt car and sends them, stock or not. A new
+-- kind of settings has to do the same and needs a line in settingFunctions. tests/rebuild.lua
+-- checks both ways.
 local function onVehicleSpawned(spawnedId)
   if spawnedId == vehicleId then
     attach(spawnedId)
@@ -111,7 +123,9 @@ local function onUpdate()
     local vehicle = id ~= vehicleId and sent[id] and getObjectByID(id)
     if vehicle then
       vehicle:queueLuaCommand(loadCommand)
-      for _, command in pairs(sent[id]) do vehicle:queueLuaCommand(command) end
+      for _, name in ipairs(settingFunctions) do
+        if sent[id][name] then vehicle:queueLuaCommand(sent[id][name]) end
+      end
     end
   end
   table.clear(reloaded)
@@ -163,7 +177,7 @@ M.stopLive = stopLive
 M.applyTune = function(settings) return apply("applyTune", settings) end
 M.applyTires = function(settings) return apply("applyTires", settings) end
 M.applyChassis = function(settings) return apply("applyChassis", settings) end
-M.applyBody = function(settings) return apply("applyBody", settings) end
+M.applyBody = function(settings, id) return apply("applyBody", settings, id) end -- id: for a car the player is not in
 M.getState = getState
 
 return M

@@ -10,6 +10,9 @@ local suspensionParts = require("simpleTune/suspensionParts")
 -- Measured on a sports car: 0.67 at the front, 0.72 at the rear.
 local springTravelPerHeight = 0.7
 
+-- See settingLimits.lua. The springs' preload is divided by the stiffness, so that must never be 0.
+M.limits = {stiffness = {0.1, 10}, damping = {0.1, 10}, antiRoll = {0, 10}, height = {-0.5, 0.5}}
+
 local noMode = {} -- for a damper or sway bar the car's drive modes don't change
 
 local logTag = "simpleTune"

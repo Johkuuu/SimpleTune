@@ -107,7 +107,8 @@ Two Lua worlds that share nothing but messages:
 - `local M = {}` modules, no globals. Extensions are named `simpleTune_<file>`.
 - Logging: `log("I"|"W"|"E", "simpleTune", message)`. No `print`.
 - `pcall` around file access, jbeam work, game internals and anything called from
-  draw code: an error in a tab's draw function disables that tab.
+  draw code: a tab whose draw function fails is left out, tried again a few times, and then stays
+  out until the car is rebuilt (`ui/tabErrors.lua`).
 - Data read from disk (cache, setups, car config, files of other mods) is untrusted: check types, clamp numbers.
 - No per-frame allocations in `ui/`: create `ImVec2`, pointers and buffers at file
   level and reuse them. Multiply pixel sizes by `theme.scale()`.

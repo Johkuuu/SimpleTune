@@ -340,7 +340,7 @@ gets once the work on it begins.
 
 ## Code layout
 
-This describes the `main` branch: about 16,000 lines of Lua in small files, one job each.
+This describes the `main` branch: about 16,500 lines of Lua in small files, one job each.
 
 - `lua/ge/extensions/simpleTune.lua` and `simpleTune/`: the game-side code. Scanning and caching
   parts (`index/`), engine and gearbox swaps (`swap/`), part lists (`parts/`), build codes (`share/`),

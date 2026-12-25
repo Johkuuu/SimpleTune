@@ -15,6 +15,7 @@ M.id = "presets"
 M.title = "Presets"
 M.group = "presets" -- the menu category, see tabGroups.lua
 M.order = 40
+M.isForAllCars = true -- the list is the same in every car (see tabRegistry.lua)
 
 local nameLength = 48
 local nameText = im.ArrayChar(nameLength)

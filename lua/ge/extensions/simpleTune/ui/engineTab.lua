@@ -11,6 +11,7 @@ M.id = "engine"
 M.title = "Engine Swap"
 M.group = "engine" -- the menu category, see tabGroups.lua
 M.order = 10
+M.standsStill = true -- only the list scrolls (see tabRegistry.lua)
 
 local kwToHp = 1.34102 -- to bhp, the mod's own power unit
 
@@ -59,6 +60,7 @@ M.draw = swapPage.new({
   noun = "engine",
   list = {
     id = "simpleTuneEngineList", makeRow = makeRow,
+    getMoreWords = function(engine) return engine.fuel end,
     columns = {{"Engine", 2.9}, {"From", 2.5}, {"Power", 1}, {"Torque", 1.1}, {"Weight", 1}, {"Fuel", 1.3}}
   },
   texts = texts,

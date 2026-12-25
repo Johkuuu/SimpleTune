@@ -120,7 +120,8 @@ M.engineTab = {
   search = {title = "Engine list",
     text = "Every engine of the game and of your other mods, from all vehicles. Type a part of an engine's or vehicle's name to narrow the list, and click a row to select it.",
     points = {
-      {"Power:", "Without turbo, supercharger or upgrades. Those are added on Parts & Boost."},
+      {"Search:", "Finds entries with all of the words in any order, such as \"etk i6\". The fuel works too."},
+      {"Power:", "The bare engine, without turbo, supercharger or upgrades. With its intake and exhaust it can make a little less or more."},
       {"Weight:", "The bare engine. The car gets heavier or lighter by the difference to its own one."},
       {"From:", "The vehicle the engine comes from."}},
     note = "Rest the mouse on a row to see its redline. Drag a column's edge to resize it."},
@@ -142,6 +143,7 @@ M.gearboxTab = {
   search = {title = "Gearbox list",
     text = "Every gearbox of the game and of your other mods, from all vehicles. Type a part of a gearbox's or vehicle's name to narrow the list, and click a row to select it.",
     points = {
+      {"Search:", "Finds entries with all of the words in any order, such as \"etk manual\". The type works too, also as DCT."},
       {"Manual, sequential:", "Come with a clutch. A sequential one only shifts to the next gear."},
       {"Automatic, CVT:", "Come with a torque converter or a clutch that works by itself."},
       {"Dual clutch:", "Shifts by itself, or by hand without a clutch pedal."}},
@@ -152,7 +154,7 @@ M.gearboxTab = {
     text = "Also lists the gearboxes of your other active mods, marked with \"(mod)\". The same switch is on the Engine Swap page.",
     note = "Mods are made in many ways, so not every gearbox from one works in every car. A car with a gearbox from a mod needs that mod to stay active."},
   swap = {title = "Swap gearbox", tag = "rebuild",
-    text = "Fits the selected gearbox to the car you are in, behind its engine and in front of its own axles.",
+    text = "Fits the selected gearbox to the car you are in, behind its engine and in front of its own axles. The car keeps its axles and final drive, so another gearbox can gear it shorter or longer.",
     points = {
       {"Clutch:", "The car keeps its own clutch or torque converter if the new gearbox takes the same kind. Otherwise the other car's comes along, adjusted to this engine."},
       {"Shifting:", "The way it shifts comes with the gearbox, moved to revs that suit this engine."},

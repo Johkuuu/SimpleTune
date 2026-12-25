@@ -10,6 +10,7 @@
 local M = {results = {}, done = false}
 rawset(_G, "simpleTuneTest", M) -- the car's answers and game.ps1 come in through this
 
+local ffi = require("ffi")
 local im = ui_imgui
 local t = {} -- what a test gets
 local job -- the running job, see core_jobsystem
@@ -17,11 +18,12 @@ local current -- the result of the running test
 local replies, lastReply = {}, 0
 local originals = {} -- ImGui functions replaced while testing
 -- widget label -> {left, top, right, bottom, frame, label, kind = the ImGui function, isVisible, combo = the
--- list it is in, and for a slider value, min, max}
+-- list it is in, and for a slider value, min, max, for a text field value}
 local items = {}
 local openCombo -- label of the list that is being drawn
 local isPageOpen = false -- the page of the window is being drawn
 local pageArea -- {left, top, right, bottom} of the page
+local pageScroll, pageScrollMax = 0, 0 -- how far down the page is scrolled, and how far it can be
 local mouse -- {x, y} while the test holds the mouse, otherwise nil
 local clipboard = "" -- the player's own clipboard is left alone
 local widgetFunctions = {"Button", "InvisibleButton", "Selectable1", "InputText", "SliderFloat", "BeginCombo", "Checkbox"}
@@ -235,6 +237,8 @@ local function watchWidgets()
             if name == "SliderFloat" then
               local value, min, max = ...
               item.value, item.min, item.max = value[0], min, max
+            elseif name == "InputText" then
+              item.value = ffi.string((...))
             elseif name == "BeginCombo" and a then
               openCombo = label
             end
@@ -248,10 +252,11 @@ local function watchWidgets()
   replace("BeginChild1", function(original)
     return function(name, ...)
       local isShown = original(name, ...)
-      if name == "simpleTuneTab" then
+      if name:find("^simpleTuneTab") then -- every page has its own
         isPageOpen = true
         local position, size = im.GetWindowPos(), im.GetWindowSize()
         pageArea = {position.x, position.y, position.x + size.x, position.y + size.y}
+        pageScroll, pageScrollMax = im.GetScrollY(), im.GetScrollMaxY()
       end
       return isShown
     end
@@ -323,9 +328,22 @@ end
 -- Where the page is on the screen: {left, top, right, bottom}.
 function t.pageArea() return pageArea end
 
--- Turns the wheel once in the middle of an area.
+-- How far down the page is scrolled, and how far down it can be, in pixels.
+function t.pageScroll() return pageScroll, pageScrollMax end
+
+-- Gives the SimpleTune window a size, at the normal UI scale. 1, 1 is the smallest one it takes.
+function t.windowSize(width, height)
+  local scale = require("simpleTune/ui/theme").scale()
+  im.SetWindowSize2("SimpleTune###simpleTuneWindow", im.ImVec2(width * scale, height * scale), im.Cond_Always)
+  t.frames(4)
+end
+
+-- Turns the wheel once in the middle of an area. For a moment ImGui gives every turn to the window that
+-- got the last one, also when another page is on show by then, until the mouse has moved.
 function t.wheel(area, notches)
   mouse = mouse or {}
+  mouse.x, mouse.y = area[1] + 1, area[2] + 1
+  t.frames(2)
   mouse.x, mouse.y = area[1] + (area[3] - area[1]) * 0.985, (area[2] + area[4]) / 2
   t.frames(1)
   im.ImGuiIO_AddMouseWheelEvent(im.GetIO(), 0, notches)
@@ -336,6 +354,15 @@ end
 function t.type(text)
   im.ImGuiIO_AddInputCharactersUTF8(im.GetIO(), text)
   t.frames(3)
+end
+
+-- Empties a text field and leaves the cursor in it.
+function t.clear(label)
+  t.sleep(0.5) -- ImGui drops what is typed while the game's window is put away after a picture
+  t.click(label)
+  t.key(im.Key_End)
+  for _ = 1, #t.find(label).value do t.key(im.Key_Backspace) end
+  t.equal("the field " .. label .. " is empty", t.find(label).value, "")
 end
 
 -- Presses a key of ImGui and lets it go, for example im.Key_Enter.

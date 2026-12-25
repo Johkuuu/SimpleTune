@@ -6,12 +6,16 @@ local M = {}
 local im = ui_imgui
 local catalogTable = require("simpleTune/ui/catalogTable")
 local readiness = require("simpleTune/ui/readiness")
+local theme = require("simpleTune/ui/theme")
 local widgets = require("simpleTune/ui/widgets")
+
+local noteRoom = 340 -- the page's height from which on it shows the note, at the normal UI scale
 
 -- options: noun            "engine", for the texts
 --          list            see catalogTable.lua
 --          texts           the info texts, see partInfo.lua
---          note            the muted line above the list
+--          note            the muted line above the list. In a low window the list gets its room, so
+--                          what it says has to be in the info texts too
 --          getEntries      () -> all catalog entries
 --          find            (folder, part) -> the catalog entry, nil if it is gone
 --          swap, restore   (vehicleId, entry), (vehicleId)
@@ -31,11 +35,11 @@ function M.new(options)
     if failedSwap == swap then return failedText end
     local reason = "See the console for details."
     if swap.mod and simpleTune_catalog.has(swap.id) then
-      reason = "The game could not read this " .. options.noun .. " from the mod \"" .. swap.mod .. "\". See the console for details."
+      reason = "The game could not read it from the mod \"" .. swap.mod .. "\". See the console."
     elseif swap.mod then
-      reason = "The " .. options.noun .. " comes from the mod \"" .. swap.mod .. "\", which is not installed or not active."
+      reason = "Its mod \"" .. swap.mod .. "\" is not installed or not active."
     end
-    failedSwap, failedText = swap, "The swap didn't work, so the original " .. options.noun .. " is fitted. " .. reason
+    failedSwap, failedText = swap, "The other " .. options.noun .. " could not be fitted, so the car has its own one. " .. reason
     return failedText
   end
 
@@ -64,7 +68,8 @@ function M.new(options)
     if options.drawFitted then options.drawFitted(state.info) end
     if not options.showsFitted then return end
     local swap = options.getSwap(state.info)
-    widgets.labelValue("Fitted:", swap and swap.applied and swap.name or "the car's own")
+    if swap and not swap.applied then return end -- the error below the buttons says it
+    widgets.labelValue("Fitted:", swap and swap.name or "the car's own")
   end
 
   local function checkSelected(state)
@@ -82,8 +87,9 @@ function M.new(options)
   return function(state)
     checkSelected(state)
     if not readiness.drawCatalogStatus() then return end
+    local hasRoom = im.GetContentRegionAvail().y >= noteRoom * theme.scale()
     list.drawFilters(options.texts)
-    widgets.mutedText(options.note)
+    if hasRoom then widgets.mutedText(options.note) end
     drawNames(state)
     drawActions(state)
     list.draw(options.getEntries())

@@ -1,6 +1,7 @@
 -- SimpleTune: the list of engines and gearboxes, and the warnings about an engine's limits.
--- About half a minute.
+-- Also which mod a file belongs to. About half a minute.
 
+local modFiles = require("simpleTune/index/modFiles")
 local widgets = require("simpleTune/ui/widgets")
 local warnings = require("simpleTune/ui/warnings")
 
@@ -16,7 +17,80 @@ local function warnsAboutRevs(state)
   return hasWarned
 end
 
+-- One file of every active mod that has vehicle files or is SimpleTune itself. Returns filename -> name of
+-- the mod, found without modFiles.lua: by the name of the mod's archive or folder in the file's real path.
+local function findModFiles(t)
+  local places, found, left = {}, {}, 0
+  for name, mod in pairs(core_modmanager.getMods()) do
+    if mod.active then
+      places[name], left = "/" .. mod.fullpath:lower():match("([^/\\]+)[/\\]*$") .. "/", left + 1
+    end
+  end
+  local files = FS:findFiles("/vehicles/", "*.jbeam", -1, false, false)
+  table.insert(files, "/lua/ge/extensions/simpleTune.lua")
+  for i, filename in ipairs(files) do
+    local realPath = FS:getFileRealPath(filename):gsub("\\", "/"):lower()
+    local source = realPath:match("/mods/unpacked/[^/]+/") or realPath:match("/mods/.-%.zip/") or ""
+    for name, place in pairs(places) do
+      if source:sub(-#place) == place then
+        found[filename], places[name] = name, nil
+        break
+      end
+    end
+    if i % 100 == 0 then t.frames() end
+  end
+  return found
+end
+
+-- The forms in which a path inside the user folder could be written. The game uses the first one.
+local pathForms = {
+  {name = "as the game gives them", change = function(path) return path end},
+  {name = "full paths with \"\\\"", change = function(path) return ((FS:getUserPath() .. path:sub(2)):gsub("/", "\\")) end},
+  {name = "full paths with \"/\"", change = function(path) return (FS:getUserPath():upper():gsub("\\", "/") .. path:sub(2)) end},
+  {name = "without the first \"/\"", change = function(path) return path:sub(2) end},
+  {name = "folders without the last \"/\"", change = function(path) return (path:gsub("/$", "")) end}
+}
+
+-- Runs action while the game reports its mods with their paths in another form and with titles of our own.
+local function withMods(changePath, action)
+  local manager, mods = core_modmanager, {}
+  local original = manager.getMods
+  for name, mod in pairs(original()) do
+    mods[name] = {active = mod.active, stat = mod.stat, modData = {title = "Title of " .. name},
+      fullpath = changePath(mod.fullpath), unpackedPath = mod.unpackedPath and changePath(mod.unpackedPath)}
+  end
+  manager.getMods = function() return mods end
+  local ok, err = pcall(action)
+  manager.getMods = original
+  if not ok then error(err, 0) end
+end
+
 return {
+  {name = "Catalog: every file is told to belong to its mod", run = function(t)
+    local files, key, lookup = findModFiles(t), modFiles.getKey(), modFiles.newLookup()
+    local mods, count, stamps = core_modmanager.getMods(), 0, {}
+    for filename, name in pairs(files) do
+      local title = mods[name].modData and mods[name].modData.title
+      local stamp, found = lookup(filename)
+      count, stamps[filename] = count + 1, stamp
+      t.equal("the mod of " .. filename, found, title and title ~= "" and title or name)
+    end
+    t.check("SimpleTune itself is among them", files["/lua/ge/extensions/simpleTune.lua"])
+    t.note(count .. " mods")
+    local stamp, title = lookup("/vehicles/covet/covet_engine.jbeam")
+    t.check("a file of the game has no mod", stamp == "game" and title == nil, title)
+    for _, form in ipairs(pathForms) do
+      withMods(form.change, function()
+        local changed = modFiles.newLookup()
+        for filename, name in pairs(files) do
+          stamp, title = changed(filename)
+          t.equal(form.name .. ": the mod of " .. filename, title, "Title of " .. name)
+          t.equal(form.name .. ": the stamp of " .. filename, stamp, stamps[filename])
+        end
+        t.equal(form.name .. ": the key of all mods", modFiles.getKey(), key)
+      end)
+    end
+  end},
   {name = "Catalog: only engines that are the same are left out", run = function(t)
     t.loadCatalog()
     local kept, hidden = {}, 0

@@ -29,8 +29,8 @@ local isPending = false
 local usable = {} -- module name -> true; a module that failed is left out from then on
 local stopped = {} -- module name -> true; failed while the car ran and was undone, so a reset tries it again
 
--- One of these that can't read the engine only costs its own feature. The torque curve is not among
--- them: without it there is nothing to tune and no output to show.
+-- One of these that can't read the engine only costs its own feature. The torque curve has more that hangs on
+-- it, see init and applyAll.
 local extraModules = {revLimiter = revLimiter, boost = boost, gearBoost = gearBoost, launchControl = launchControl, clutches = clutches,
   shiftPoints = shiftPoints, durability = durability}
 
@@ -64,9 +64,17 @@ end
 -- Must run before anything is changed, because the modules remember the stock values.
 function M.init(device)
   if not device or device.type ~= "combustionEngine" then return end
-  stockPeaks = peaks.measure(device)
   usable, stopped = {}, {}
-  torqueCurve.init(device)
+  -- Without the torque curve there is no power setting and no output to show. The rest still works.
+  local hasCurve, curveError = pcall(function()
+    stockPeaks = peaks.measure(device)
+    torqueCurve.init(device)
+  end)
+  usable.torqueCurve = hasCurve
+  if not hasCurve then
+    stockPeaks = {}
+    disable("torqueCurve", "init", curveError)
+  end
   for name, module in pairs(extraModules) do
     local ok, err = pcall(module.init, device, applyAgain)
     usable[name] = ok
@@ -121,12 +129,14 @@ local function applyAll()
   end
   if usable.boost then step("boost", boost.apply, settings.turboPSI, settings.superchargerPSI, engine.maxRPM) end
   if usable.gearBoost then step("boost per gear", gearBoost.apply, settings, usable.boost and boost.getTurboOffset() or 0) end
-  step("torque curve", torqueCurve.apply, settings.power or 1, engine.maxRPM, isStraight and exhaustFlow.getChange or nil)
-  if usable.clutches then step("clutches", function() clutches.apply(torqueCurve.getTorqueRatio()) end) end
+  if usable.torqueCurve then
+    step("torque curve", torqueCurve.apply, settings.power or 1, engine.maxRPM, isStraight and exhaustFlow.getChange or nil)
+    if usable.clutches then step("clutches", function() clutches.apply(torqueCurve.getTorqueRatio()) end) end
+  end
   step("gearing", gearing.apply, settings)
   step("power split", powerSplit.apply, settings.rearPower)
   if usable.shiftPoints then step("shift points", shiftPoints.apply, engine, engine.maxRPM) end
-  step("torque display", function() engine:sendTorqueData(engine.torqueData) end) -- refreshes the game's torque curve app
+  if usable.torqueCurve then step("torque display", function() engine:sendTorqueData(engine.torqueData) end) end -- the game's torque curve app
   return not applyFailed
 end
 
@@ -203,6 +213,7 @@ function M.getStockInfo()
   local boostRanges = usable.boost and boost.getRanges() or {}
   if boostRanges.turbo then boostRanges.turbo.isPerGear = usable.gearBoost and gearBoost.isSupported() end
   return {
+    isPowerFixed = not usable.torqueCurve, -- there is no power setting
     power = stockPeaks.power, torque = stockPeaks.torque, nitrousPower = stockPeaks.nitrousPower, curve = stockPeaks.curve,
     revLimit = usable.revLimiter and revLimiter.getStockLimit() or nil,
     revDrop = usable.revLimiter and revLimiter.getStockDrop() or nil,
@@ -214,7 +225,7 @@ function M.getStockInfo()
 end
 
 function M.getResult()
-  local result = peaks.measure(engine)
+  local result = usable.torqueCurve and peaks.measure(engine) or {}
   result.maxRPM = engine.maxRPM
   return result
 end

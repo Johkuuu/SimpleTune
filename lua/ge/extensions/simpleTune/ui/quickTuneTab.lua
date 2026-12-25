@@ -25,8 +25,10 @@ local presets = {
 
 local boostNow = {} -- the "Now" readout and its text, only made again when it changes
 
-local function drawPresets()
+-- ranges.power is missing if the car's torque curve could not be read. Only "Stock" is left then.
+local function drawPresets(ranges)
   for i, preset in ipairs(presets) do
+    if preset.power and not ranges.power then break end
     if i > 1 then im.SameLine() end
     if im.Button(preset.name) then
       if preset.power then simpleTune_tuner.change({power = preset.power}) else simpleTune_tuner.resetEngine() end
@@ -108,7 +110,7 @@ function M.draw(state)
     widgets.labelValue("  Motors:", info.stock.motorCount)
   end
   widgets.info(texts.output)
-  drawPresets()
+  drawPresets(ranges)
   widgets.section("POWER")
 
   im.PushItemWidth(sliderWidth * theme.scale())

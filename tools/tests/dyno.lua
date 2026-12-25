@@ -8,14 +8,45 @@ local function getCurves(t)
   return simpleTune_dyno.getNow(t.state()), simpleTune_dyno.getBefore(t.state())
 end
 
+-- Notes for some frames what the chart draws: how far its curves go to the left and right, where the line
+-- of the revs is (nil without one), the number of dots, and whether the left edge is marked as idle.
+local function watchChart(t)
+  local im, shapes = ui_imgui, require("simpleTune/ui/shapes")
+  local seen, addPoint, rect, circle, text = {left = math.huge, right = -math.huge, dots = 0}, im.ImDrawList_PathLineTo, shapes.rect, shapes.circle, shapes.text
+  im.ImDrawList_PathLineTo = function(drawList, point)
+    seen.left, seen.right = math.min(seen.left, point.x), math.max(seen.right, point.x)
+    return addPoint(drawList, point)
+  end
+  local chart = t.find("##simpleTuneDynoChart")
+  seen.farEdge = chart[3]
+  shapes.rect = function(drawList, x1, y1, x2, y2, color, ...)
+    if x2 - x1 <= 1.01 and x1 > chart[1] and x1 < chart[3] and y1 >= chart[2] and y1 < chart[4] then
+      if color == "disabled" then seen.revs = (x1 + x2) / 2 end
+      if color == "border" then seen.edge = math.min(seen.edge or x1, x1) end
+    end
+    return rect(drawList, x1, y1, x2, y2, color, ...)
+  end
+  shapes.circle = function(...) seen.dots = seen.dots + 1 return circle(...) end
+  shapes.text = function(drawList, x, y, color, words)
+    seen.isIdle = seen.isIdle or words == "idle"
+    return text(drawList, x, y, color, words)
+  end
+  t.frames(3)
+  im.ImDrawList_PathLineTo, shapes.rect, shapes.circle, shapes.text = addPoint, rect, circle, text
+  return seen
+end
+
 -- The curves fill the chart from its left edge on, and the numbers below it have room.
 local function checkAxis(t, what)
+  t.tab("dyno")
   local now, before = getCurves(t)
-  local axes, closest = dynoAxes.get(now, before), 1
-  t.equal(what .. ": the axis starts with the curves", axes.firstRPM, math.min(now.rpm[1], before and before.rpm[1] or now.rpm[1]))
+  local axes, closest, seen = dynoAxes.get(now, before), 1, watchChart(t)
+  t.equal(what .. ": the axis starts with the curve", axes.firstRPM, now.rpm[1])
   t.equal(what .. ": and says where", axes.columns[1].label, string.format("%.0f", axes.firstRPM))
   for i = 2, #axes.columns do closest = math.min(closest, axes.columns[i].share - axes.columns[i - 1].share) end
-  t.check(what .. ": the numbers of the axis keep apart", #axes.columns > 2 and closest > 0.06, closest)
+  t.check(what .. ": the numbers of the axis keep apart", #axes.columns > 2 and #axes.columns < 11 and closest > 0.06, closest)
+  t.check(what .. ": no curve leaves the chart", math.abs(seen.left - seen.edge) <= 1 and seen.right <= seen.farEdge, seen.left - seen.edge)
+  t.equal(what .. ": idle is marked", seen.isIdle == true, now.rpm[1] > 0)
 end
 
 -- The peaks of a curve are those the rest of the window shows.
@@ -79,6 +110,14 @@ return {
     t.click("##simpleTuneDynoChart", 0.6)
     t.shot("dyno tuned, mouse on the chart")
     t.releaseMouse()
+    t.car("electrics.setIgnitionLevel(0)")
+    t.wait("the engine to stop", function() return t.state().live and t.state().live.rpm < 1 end)
+    t.sleep(0.5)
+    local seen = watchChart(t)
+    t.check("with the engine off its revs rest at the left edge", seen.revs and math.abs(seen.revs - seen.edge) <= 1 and seen.dots == 0, seen.dots)
+    t.shot("dyno engine off")
+    t.rebuild("the engine on again", function() core_vehicle_manager.reloadVehicle(0) end)
+    t.tab("dyno")
     checkDrive(t, "turbo")
     t.shot("dyno after driving")
     t.car("input.event('brake', 0, 2) obj:requestReset(RESET_PHYSICS)")
@@ -100,6 +139,7 @@ return {
     t.rebuild("the swap", function() simpleTune_swapper.swap(vehicleId, engine) end)
     local now, before, isOriginal = getCurves(t)
     checkNow(t, "swapped")
+    t.check("the swapped engine idles at higher revs", now.rpm[1] > before.rpm[1], now.rpm[1])
     t.check("still the same stock car", before and isOriginal and dynoCurves.isSame(before, stock))
     t.check("a stronger curve", now.peakPower > stock.peakPower)
     t.shot("dyno swap")

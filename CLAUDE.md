@@ -141,7 +141,8 @@ Two Lua worlds that share nothing but messages:
 5. `stop`.
 
 `rules` checks the matching rules of the swaps on made-up cars, `failures` what happens when the mod
-itself fails.
+itself fails, `pages` the search of the swap pages and what scrolls: run it after any change to the
+layout of a page or the window.
 
 The stress tests, for after a bigger change: `allcars` uses every page, slider and swap in every
 vehicle (hours; `allcars:covet` runs one car), `monkey` clicks at random, `chaos`, `badData`,

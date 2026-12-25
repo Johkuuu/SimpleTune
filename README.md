@@ -72,6 +72,8 @@ it at your own risk and expect bugs.
   engine swap. After a swap a small engine gets a smaller torque converter if the car's own one would
   hold it down, and a rally car's anti-lag comes out when the engine has no turbo.
 - **Safer body weight limits** for each car, so that the physics stay stable.
+- **Easier lists of engines and gearboxes.** The search takes several words in any order, such as "etk i6",
+  and only the list scrolls, so the buttons stay in view. Every page keeps its own scroll position.
 - **Fixes**, for example for drive modes that lost their dampers and sway bars, a body weight that got
   lost when the car was rebuilt, and transfer cases that left an axle without a differential.
 
@@ -97,13 +99,13 @@ the game and of your active mods to find engines and parts, and never changes th
 
 | Menu | Page | What you can do |
 |---|---|---|
-| **Engine** | Engine Swap | Put any combustion engine of the game or of your other mods into any car with a combustion engine. The simplified engines of traffic cars are listed only when you switch on "Traffic". Engines from mods are marked "(mod)". Switch off "Mods" to hide them. The list shows power, torque, weight and fuel, and the car gets the weight of the engine you put in. |
+| **Engine** | Engine Swap | Put any combustion engine of the game or of your other mods into any car with a combustion engine. The simplified engines of traffic cars are listed only when you switch on "Traffic". Engines from mods are marked "(mod)". Switch off "Mods" to hide them. The search takes several words in any order. The list shows power, torque, weight and fuel, and the car gets the weight of the engine you put in. |
 | | Parts & Boost | Fit the parts the game has for that engine: turbo, supercharger, intake, ECU, internals, exhaust, radiator, oil pan and nitrous. On top of those, SimpleTune adds a Straight Pipe exhaust, a Custom Turbo Manifold that takes any turbo and a Belt Supercharger Kit that takes any supercharger, from the game or from your mods. Both kits fit any combustion engine and can be used together. |
 | | Quick Tune | Power, rev limit, limiter drop, boost and an Indestructible engine option. Electric cars have power, motor braking and an Indestructible motors option. |
 | | Launch & Boost | Launch control: stand still, hold the brake and the throttle, and the engine holds the revs you chose until you let go of the brake. Turbo boost can be set separately for each gear. |
 | | Dyno | The power and torque curves of the engine, on electric cars of the motors. Faint lines behind them show the car before you changed it. |
 | **Drivetrain** | Drivetrain | Fit the car's own gearboxes, transfer cases, differentials, final drives, clutches and torque converters, on electric cars also the motors. A slider makes the whole gearing shorter or longer, and every forward gear has a ratio slider of its own that shows the speed the gear reaches. Cars with an adjustable center differential or a motor on each axle also have a front/rear power split. |
-| | Gearbox Swap | Put a gearbox of the game or of your other mods into any car that has a combustion engine and a gearbox: manual, automatic, dual-clutch, sequential or CVT. The "Traffic" and "Mods" switches work as on Engine Swap. |
+| | Gearbox Swap | Put a gearbox of the game or of your other mods into any car that has a combustion engine and a gearbox: manual, automatic, dual-clutch, sequential or CVT. The search and the "Traffic" and "Mods" switches work as on Engine Swap. |
 | **Handling** | Tires & Grip | Tire type, wheels and tires, plus grip and pressure sliders. |
 | | Suspension & Brakes | Stiffness, damping, sway bar and ride height per axle, brake force, brake balance and handbrake. Presets (Comfort, Sport, Track, Drift, Off-road), and the car's own suspension and brake parts. |
 | | Steering | The game's own wheel alignment settings (toe, camber, caster and so on) within the game's limits, and the car's own steering parts. |
@@ -340,7 +342,7 @@ gets once the work on it begins.
 
 ## Code layout
 
-This describes the `main` branch: about 16,600 lines of Lua in small files, one job each.
+This describes the `main` branch: about 16,800 lines of Lua in small files, one job each.
 
 - `lua/ge/extensions/simpleTune.lua` and `simpleTune/`: the game-side code. Scanning and caching
   parts (`index/`), engine and gearbox swaps (`swap/`), part lists (`parts/`), build codes (`share/`),

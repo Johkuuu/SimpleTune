@@ -12,6 +12,7 @@ local widgets = require("simpleTune/ui/widgets")
 M.id = "settings"
 M.title = "Settings"
 M.order = 90
+M.isForAllCars = true -- (see tabRegistry.lua)
 
 local labelWidth = 150 -- the choices start here, so that they line up
 local gameMark = "Game"

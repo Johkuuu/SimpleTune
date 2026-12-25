@@ -6,12 +6,16 @@ local M = {}
 local im = ui_imgui
 local catalogTable = require("simpleTune/ui/catalogTable")
 local readiness = require("simpleTune/ui/readiness")
+local theme = require("simpleTune/ui/theme")
 local widgets = require("simpleTune/ui/widgets")
+
+local noteRoom = 340 -- the page's height from which on it shows the note, at the normal UI scale
 
 -- options: noun            "engine", for the texts
 --          list            see catalogTable.lua
 --          texts           the info texts, see partInfo.lua
---          note            the muted line above the list
+--          note            the muted line above the list. In a low window the list gets its room, so
+--                          what it says has to be in the info texts too
 --          getEntries      () -> all catalog entries
 --          find            (folder, part) -> the catalog entry, nil if it is gone
 --          swap, restore   (vehicleId, entry), (vehicleId)
@@ -82,8 +86,9 @@ function M.new(options)
   return function(state)
     checkSelected(state)
     if not readiness.drawCatalogStatus() then return end
+    local hasRoom = im.GetContentRegionAvail().y >= noteRoom * theme.scale()
     list.drawFilters(options.texts)
-    widgets.mutedText(options.note)
+    if hasRoom then widgets.mutedText(options.note) end
     drawNames(state)
     drawActions(state)
     list.draw(options.getEntries())

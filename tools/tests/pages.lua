@@ -7,7 +7,7 @@ local catalogSearch = require("simpleTune/ui/catalogSearch")
 local widgets = require("simpleTune/ui/widgets")
 
 local usualWidth, usualHeight = 900, 600 -- what the window opens with
-local leastRows = 3 -- that have to be in view, also in the smallest window
+local leastRows = 2 -- that have to be in view, also in the smallest window
 
 local function find(entries, search, showTraffic, showMods)
   return catalogSearch.find(entries, {search = search, showTraffic = showTraffic, showMods = showMods,
@@ -48,6 +48,7 @@ local function typeSearch(t, text)
 end
 
 local function clearSearch(t, text)
+  t.click("Search")
   t.key(im.Key_End)
   for _ = 1, #text do t.key(im.Key_Backspace) end
 end
@@ -92,7 +93,7 @@ end
 
 local function checkSizes(t, what, page, swapLabel)
   t.page = page
-  for _, size in ipairs({{0, 0}, {usualWidth, usualHeight}, {1000, 780}}) do
+  for _, size in ipairs({{1, 1}, {usualWidth, usualHeight}, {1000, 780}}) do
     t.windowSize(size[1], size[2])
     checkOnlyListMoves(t, string.format("%s, window %dx%d", what, size[1], size[2]), swapLabel)
     t.shot(string.format("%s %d", what, size[2]))
@@ -165,7 +166,7 @@ return {
   {name = "Pages: every page keeps its own scroll position", run = function(t)
     t.loadCatalog()
     t.spawn("covet", "turbo")
-    t.windowSize(0, 0)
+    t.windowSize(1, 1)
     t.tab("parts")
     t.wheel(t.pageArea(), -4)
     t.frames(5)

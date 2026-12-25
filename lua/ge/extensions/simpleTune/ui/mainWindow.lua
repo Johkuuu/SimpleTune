@@ -26,8 +26,9 @@ local windowOrder = require("simpleTune/ui/windowOrder")
 
 local logTag = "simpleTune"
 local windowName = "SimpleTune###simpleTuneWindow"
--- At the game's normal UI scale. The sliders need the smallest width; the screen sets the largest.
-local initialWidth, initialHeight, minWidth, minHeight = 900, 600, 800, 380
+-- At the game's normal UI scale. The sliders need the smallest width and the lists of the swap
+-- pages, below their buttons, the smallest height; the screen sets the largest size.
+local initialWidth, initialHeight, minWidth, minHeight = 900, 600, 800, 480
 local initialSize, minSize, maxSize = im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec2(4000, 4000) -- reused every frame
 local fillSize = im.ImVec2(0, 0) -- the rest of the window
 local stillFlags = bit.bor(im.WindowFlags_NoScrollbar, im.WindowFlags_NoScrollWithMouse) -- for tab.standsStill

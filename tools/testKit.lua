@@ -328,7 +328,7 @@ function t.pageArea() return pageArea end
 -- How far down the page is scrolled, and how far down it can be, in pixels.
 function t.pageScroll() return pageScroll, pageScrollMax end
 
--- Gives the SimpleTune window a size, at the normal UI scale. 0, 0 is the smallest one it takes.
+-- Gives the SimpleTune window a size, at the normal UI scale. 1, 1 is the smallest one it takes.
 function t.windowSize(width, height)
   local scale = require("simpleTune/ui/theme").scale()
   im.SetWindowSize2("SimpleTune###simpleTuneWindow", im.ImVec2(width * scale, height * scale), im.Cond_Always)

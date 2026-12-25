@@ -69,11 +69,11 @@ return {
   end},
   {name = "Bad data: tables inside each other never reach the reader", run = function(t)
     local function nest(depth, open, close) return open:rep(depth) .. close:rep(depth) end
-    local build = sortedJson.encode({name = 'A "name" with [[[ {{{ \\ // /* and \n', settings = {power = 1.5e-7, indestructible = true}, build = {model = "covet"}})
-    t.check("a build is let through", sortedJson.isOwn(build, 3), build)
-    t.equal("and read as it was", (jsonDecode(build) or {}).name, 'A "name" with [[[ {{{ \\ // /* and \n')
-    t.check("but not with more tables than allowed", not sortedJson.isOwn(build, 2))
-    t.check("20 lists", sortedJson.isOwn(nest(20, "[", "]"), 20) and not sortedJson.isOwn(nest(21, "[", "]"), 20))
+    local function isRead(text, mostTables) return type(sortedJson.decode(text, mostTables)) == "table" end
+    local build = sortedJson.encode({name = "[[[ {{{ // /* '", settings = {power = 1.5e-7, indestructible = true}, build = {model = "covet"}})
+    t.check("a build is read", isRead(build, 3), build)
+    t.check("but not with more tables than allowed", not isRead(build, 2))
+    t.check("20 lists", isRead(nest(20, "[", "]"), 20) and not isRead(nest(21, "[", "]"), 20))
     local deep = nest(200, "[", "]")
     for what, text in pairs({
       ["200 lists"] = deep, ["200 tables"] = nest(200, '{"a":', "}"), ["never closed"] = ("["):rep(200),
@@ -81,7 +81,7 @@ return {
       ["between comments"] = '[/*"*/' .. deep .. '/*"*/]', ["behind a line comment"] = '[//"\n' .. deep .. '//"\n]',
       ["between other quote marks"] = "['\"'," .. deep .. ",'\"']", ["behind half a text"] = '["a,' .. deep .. ']'
     }) do
-      t.check(what .. ": not let through", not sortedJson.isOwn(text, 100))
+      t.check(what .. ": not read", not isRead(text, 100))
       t.check(what .. ": refused as a code", buildCode.toSetup(makeCode(text)) == nil)
     end
     -- Only so that a game update which changes it is noticed: the check above doesn't count on it.

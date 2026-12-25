@@ -87,8 +87,7 @@ local function decode(text, budget)
   local content, read = textCodec.unpack(bytes:sub(headerLength + 1, length), math.max(budget.left, sureText))
   budget.left = budget.left - (content and #content or read)
   if not content or getChecksum(content) ~= toNumber(header:sub(3, 6)) then return nil end
-  if not sortedJson.isOwn(content, mostTables) then return nil end
-  return plainBuild.restore(jsonDecode(content))
+  return plainBuild.restore(sortedJson.decode(content, mostTables))
 end
 
 -- The message around a code can have something like "ST1-" of its own, so each one is

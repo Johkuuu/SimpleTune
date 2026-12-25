@@ -13,12 +13,12 @@ local function getStep(lastRPM)
   return max(1, math.ceil(lastRPM / mostSteps / stepUnit)) * stepUnit
 end
 
--- getTorque(rpm) returns the torque in Nm at whole RPM, or nil. The curve starts at 0 RPM. The two
--- peaks are points of it as well, so that it reaches the same figures as the rest of the window.
+-- getTorque(rpm) returns the torque in Nm at whole RPM, or nil. The two peaks are points of
+-- the curve as well, so that it reaches the same figures as the rest of the window.
 -- Returns {rpm = {...}, torque = {...}}, or nil without a usable curve.
-local function pick(getTorque, lastRPM)
+local function pick(getTorque, firstRPM, lastRPM)
   local torquePeak, powerPeak, highestTorque, highestPower = nil, nil, 0, 0
-  for rpm = 0, lastRPM do
+  for rpm = firstRPM, lastRPM do
     local torque = getTorque(rpm) or 0
     if torque > highestTorque then torquePeak, highestTorque = rpm, torque end
     if torque * rpm > highestPower then powerPeak, highestPower = rpm, torque * rpm end
@@ -26,8 +26,8 @@ local function pick(getTorque, lastRPM)
   if not powerPeak then return nil end
 
   local step = getStep(lastRPM)
-  local points = {[lastRPM] = true, [torquePeak] = true, [powerPeak] = true}
-  for rpm = 0, lastRPM, step do points[rpm] = true end
+  local points = {[firstRPM] = true, [lastRPM] = true, [torquePeak] = true, [powerPeak] = true}
+  for rpm = math.ceil(firstRPM / step) * step, lastRPM, step do points[rpm] = true end
   local curve = {rpm = {}, torque = {}}
   for rpm in pairs(points) do table.insert(curve.rpm, rpm) end
   table.sort(curve.rpm)
@@ -51,9 +51,14 @@ local function getLastRPM(torque)
   return last
 end
 
-function M.fromEngine(torqueData)
+-- An engine never runs below its idle speed under load, so the curve starts there.
+function M.fromEngine(torqueData, idleRPM)
   local torque = findCurve(torqueData)
-  return torque and pick(function(rpm) return torque[rpm + 1] end, getLastRPM(torque))
+  if not torque then return nil end
+  local last = getLastRPM(torque)
+  local first = floor(max(tonumber(idleRPM) or 0, 0))
+  if first >= last then first = 0 end
+  return pick(function(rpm) return torque[rpm + 1] end, first, last)
 end
 
 -- The highest power (bhp) and torque (Nm) of a curve.
@@ -80,7 +85,7 @@ function M.fromMotors(list)
     local sum = 0
     for _, torque in ipairs(torques) do sum = sum + max(torque[rpm + 1] or 0, 0) end
     return sum
-  end, last)
+  end, 0, last)
 end
 
 return M

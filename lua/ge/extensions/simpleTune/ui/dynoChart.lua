@@ -90,6 +90,7 @@ local function drawReading(drawList, axes, now, before, beforeName, scale)
   local share = (mouse.x - area.left) / (area.right - area.left)
   if share < 0 or share > 1 then return end
   local rpm = math.min(math.floor(share * axes.lastRPM / rpmStep + 0.5) * rpmStep, axes.lastRPM)
+  rpm = math.max(rpm, now.firstRPM) -- there are no real numbers below
   drawMarker(drawList, axes, now, rpm, "muted", scale)
   widgets.showTooltip(getReading(axes, now, before, rpm, beforeName))
 end

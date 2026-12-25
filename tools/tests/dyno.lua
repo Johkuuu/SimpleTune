@@ -15,6 +15,11 @@ local function checkNow(t, what)
   t.near(what .. ": peak torque", curve.peakTorque, figures.torque, 0.005)
   t.check(what .. ": enough points", curve.count > 20 and curve.count < 130, curve.count)
   t.check(what .. ": starts at 0 RPM without power", curve.rpm[1] == 0 and curve.power[1] == 0, curve.rpm[1])
+  local biggestStep = 0
+  for i = 2, curve.count do
+    if curve.rpm[i] <= curve.firstRPM then biggestStep = math.max(biggestStep, math.abs(curve.torque[i] - curve.torque[i - 1])) end
+  end
+  t.check(what .. ": no sudden step below idle", biggestStep < curve.peakTorque * 0.15, biggestStep)
 end
 
 -- Drives with gear changes and a lift, and notes on every frame the revs on the chart and the

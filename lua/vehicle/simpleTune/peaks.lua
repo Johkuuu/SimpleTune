@@ -19,7 +19,7 @@ function M.measure(engine)
   local full = engine.torqueData
   local hasNitrous = engine.nitrousOxideInjection and engine.nitrousOxideInjection.isExisting
   local base = hasNitrous and getDataWithoutNitrous(engine) or full
-  local hasCurve, curve = pcall(dynoCurve.fromEngine, base) -- the peaks count more than the curve
+  local hasCurve, curve = pcall(dynoCurve.fromEngine, base, engine.idleRPM) -- the peaks count more than the curve
   return {
     power = base.maxPower, torque = base.maxTorque,
     nitrousPower = full.maxPower - base.maxPower,

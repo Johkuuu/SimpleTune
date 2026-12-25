@@ -1,20 +1,41 @@
 -- SimpleTune: the torque curves the car sends, for the Dyno page.
--- Responsibility: check a curve the car has sent, read it between its points, and tell whether
--- two curves are the same.
+-- Responsibility: check a curve the car has sent, lead it down to 0 RPM, read it between its
+-- points, and tell whether two curves are the same.
 --
 -- A curve as used here: {rpm, torque, power (lists; Nm and bhp), count, peakPower,
--- peakPowerRPM, peakTorque, peakTorqueRPM}.
+-- peakPowerRPM, peakTorque, peakTorqueRPM, firstRPM (where the car's own numbers begin)}.
 
 local M = {}
 
 local hpPerNmRPM = math.pi / 30 / 745.7 -- mechanical horsepower (bhp), as the rest of the mod uses
 local mostPoints, highestRPM, highestTorque = 400, 100000, 1000000 -- more than this is no engine
 local sameShare = 0.005 -- of the peak torque; two measurements of one engine differ by less
+local startSteps = 16 -- of the arc below firstRPM
+local slopeLength = 25 -- RPM; the arc ends as steep as the curve goes on over this distance
 
 local checked = setmetatable({}, {__mode = "k"}) -- curve as the car sent it -> curve, or false if it is no use
 
 local function isBetween(value, lowest, highest)
   return type(value) == "number" and value >= lowest and value <= highest
+end
+
+-- The car sends the curve of a combustion engine from its idle speed up, as it does not run any slower.
+-- (Further down the game's own numbers are zero, with a sudden step.) An arc leads the lines of
+-- the chart from there down to zero, without a bend. It is only there for the looks.
+local function addStart(curve)
+  local first, torque = curve.rpm[1], curve.torque[1]
+  curve.firstRPM = first
+  if first <= 0 then return end
+  local slope = ((M.readAt(curve, "torque", first + slopeLength) or torque) - torque) / slopeLength * first
+  slope = math.max(0, math.min(slope, torque * 2)) -- so that the arc never goes down again
+  for i = startSteps - 1, 0, -1 do
+    local share = i / startSteps
+    local value = share * (2 * torque - slope + (slope - torque) * share)
+    table.insert(curve.rpm, 1, first * share)
+    table.insert(curve.torque, 1, value)
+    table.insert(curve.power, 1, value * first * share * hpPerNmRPM)
+  end
+  curve.count = curve.count + startSteps
 end
 
 -- The car's numbers come as text and any of them can be missing, so a point without both of
@@ -32,7 +53,9 @@ local function check(sent)
       if torque > curve.peakTorque then curve.peakTorque, curve.peakTorqueRPM = torque, rpm end
     end
   end
-  return curve.count > 1 and curve.peakPower > 0 and curve
+  if curve.count < 2 or curve.peakPower <= 0 then return false end
+  addStart(curve)
+  return curve
 end
 
 -- sent: a result or the stock info of the car (see bridge.lua). Returns nil without a usable curve.
@@ -43,7 +66,7 @@ function M.get(sent)
   return checked[raw] or nil
 end
 
--- The value of a curve between its points. key: "power" or "torque". Nil where the engine does not run.
+-- The value of a curve between its points. key: "power" or "torque". Nil beyond its ends.
 function M.readAt(curve, key, rpm)
   if rpm < curve.rpm[1] then return nil end
   local values = curve[key]
@@ -53,10 +76,11 @@ function M.readAt(curve, key, rpm)
   end
 end
 
--- True if every point of one curve lies on the other one.
+-- True if every point of one curve lies on the other one, as far as the car's own numbers go.
 local function isOn(curve, other, tolerance)
+  local first = math.max(curve.firstRPM, other.firstRPM)
   for i = 1, curve.count do
-    local torque = M.readAt(other, "torque", curve.rpm[i])
+    local torque = curve.rpm[i] >= first and M.readAt(other, "torque", curve.rpm[i])
     if torque and math.abs(torque - curve.torque[i]) > tolerance then return false end
   end
   return true

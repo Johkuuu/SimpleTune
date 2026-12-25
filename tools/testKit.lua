@@ -429,7 +429,7 @@ end
 -- away the oldest quarter of a long log, so a place in the file means nothing later on.
 local function collectLogTrouble()
   local newest = logSeconds
-  for line in readLog():gmatch("[^\r\n]+") do
+  for line in readLog():gmatch("([^\r\n]+)[\r\n]") do -- the last line may not be whole yet
     local seconds = tonumber(line:match("^%s*(%d+%.%d+)|"))
     if seconds and seconds > logSeconds then
       newest = math.max(newest, seconds)

@@ -17,6 +17,8 @@ local nodesPerZone = 8
 local minSpeed = 3            -- m/s
 local minDragArea, maxDragArea = 0.4, 9 -- m^2, from a small car to a truck
 
+M.limits = {drag = {0, 20}} -- see settingLimits.lua; downforce depends on the car's weight
+
 local zones      -- {front = {node IDs}, rear = {node IDs}}
 local dragArea   -- m^2, estimated drag coefficient times frontal area
 local current    -- last settings applied
@@ -50,6 +52,9 @@ function M.init()
   local front, rear = bodyNodes.readAxles()
   zones = {front = front and readZone(nodes, front), rear = rear and readZone(nodes, rear)}
   dragArea = estimateDragArea()
+  local mass = bodyNodes.readWheelMass()
+  for _, node in ipairs(nodes) do mass = mass + node.mass end
+  M.limits.downforce = {0, mass}
   current = nil
 end
 
@@ -63,7 +68,8 @@ end
 -- settings: see simpleTune/bodyTuner.lua on the GE side
 function M.apply(settings)
   local hasAero = (settings.downforceFront or 0) > 0 or (settings.downforceRear or 0) > 0 or (settings.drag or 1) ~= 1
-  current = hasAero and settings or nil
+  local hasZone = zones ~= nil and (zones.front ~= nil or zones.rear ~= nil) -- nothing to push on without one
+  current = hasAero and hasZone and settings or nil
 end
 
 -- Pushes every node of a zone down by "downforce" and back by "drag" newtons.
@@ -81,7 +87,7 @@ local function getDownforce(ids, kilograms, speedFactor)
 end
 
 function M.update(dt)
-  if not current or not zones then return end
+  if not current then return end
   local speed = obj:getAirflowSpeed()
   if speed < minSpeed then return end
   local speedFactor = (speed / referenceSpeed) ^ 2

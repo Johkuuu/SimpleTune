@@ -110,17 +110,17 @@ function estimators.supercharger(supercharger)
 end
 
 -- Sets "gain" on every whole turbo and supercharger: 0.25 means about 25 % more power.
--- A unit that can't be read gets none. Units from the cache are already rated.
+-- A unit that can't be read gets none, and another try with the next scan. Units from the cache are
+-- already rated.
 -- Must run inside a core_jobsystem job.
 function M.addTo(parts, job)
   for _, part in ipairs(parts) do
     if part.isWholeUnit and not part.isRated and estimators[part.category] then
-      part.isRated = true
       local ok, gain = pcall(function()
         return estimators[part.category](boostKit.build(part.category, part))
       end)
       if ok and gain == gain and math.abs(gain) ~= math.huge then
-        part.gain = math.floor(gain * 1000 + 0.5) / 1000
+        part.gain, part.isRated = math.floor(gain * 1000 + 0.5) / 1000, true
       else
         log("W", logTag, string.format("Could not estimate the gain of %s: %s", tostring(part.id), tostring(gain)))
       end

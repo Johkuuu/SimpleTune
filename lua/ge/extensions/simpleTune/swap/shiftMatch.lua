@@ -63,6 +63,8 @@ local function scale(section, key, factor, minRPM)
   end
 end
 
+-- A key the donor doesn't have goes as well: the car's own value came with its own gearbox, and what a
+-- gearbox leaves out it leaves to the game. A value of the old one can keep the new one in first gear.
 local function replace(controller, donor, keys)
   for _, key in ipairs(keys) do controller[key] = deepcopy(donor[key]) end
 end
@@ -146,12 +148,22 @@ local function fillLaunch(controller, redline, minRPM)
   controller.clutchLaunchTargetRPM = controller.clutchLaunchTargetRPM or math.max(launchTarget * redline, minRPM)
 end
 
--- donor: see gearboxDonor.lua. stats: see engineStats.lua.
-function M.apply(vehicle, donor, stats, keepsCoupling)
+-- For a gearbox of the same type that says nothing at all about shifting. None of the game's is like
+-- that. The car then goes on shifting its own way, only the revs of single gears don't fit any more.
+local function keepOwnWay(controller)
+  controller.lowShiftDownRPM, controller.lowShiftUpRPM = getAverage(controller.lowShiftDownRPM), getAverage(controller.lowShiftUpRPM)
+end
+
+-- donor: see gearboxDonor.lua. stats: see engineStats.lua. ownType: type of the car's own gearbox.
+function M.apply(vehicle, donor, stats, keepsCoupling, ownType)
   vehicle.vehicleController = vehicle.vehicleController or {}
   local controller, donorController = vehicle.vehicleController, donor.sections.vehicleController
   local ownShiftUp, ownHighShift = getAverage(controller.lowShiftUpRPM), getOwnHighShift(controller)
-  replace(controller, donorController, gearboxKeys)
+  if next(donorController) == nil and ownType == donor.gearbox.type then
+    keepOwnWay(controller)
+  else
+    replace(controller, donorController, gearboxKeys)
+  end
   if not keepsCoupling then replace(controller, donorController, lockupKeys) end
 
   local ratios = getForwardRatios(vehicle.gearbox)

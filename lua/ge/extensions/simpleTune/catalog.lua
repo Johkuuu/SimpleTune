@@ -74,10 +74,10 @@ local function getEngineFigures(engine)
   return string.format("%d|%s|%s|%s", engine.powerKW, tostring(engine.torque), tostring(engine.maxRPM), tostring(engine.fuel))
 end
 
+-- Without known ratios there is no telling whether two are the same. A stepless gearbox has none.
 local function getGearboxFigures(gearbox)
-  -- Without known ratios there is no telling whether two are the same.
-  if gearbox.gears and not gearbox.ratios then return gearbox.id end
-  return gearbox.gearboxType .. " " .. table.concat(gearbox.ratios or {}, " ")
+  if not gearbox.ratios then return gearbox.id end
+  return gearbox.gearboxType .. " " .. table.concat(gearbox.ratios, " ")
 end
 
 -- A mod can bring a part under a name that is already taken in the same folder. The game

@@ -205,6 +205,7 @@ local function onUpdate()
     if not ok then
       log("E", "simpleTune", "Pinned gauge " .. key .. " failed and was taken off the screen: " .. tostring(err))
       pins[key] = nil
+      save(key, nil) -- or it would be back, and fail again, the next time the game is started
     end
   end
   im.PopStyleColor()

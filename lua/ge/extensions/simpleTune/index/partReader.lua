@@ -11,7 +11,8 @@ local engineDevice = "mainEngine" -- every combustion engine of the game uses th
 local sectionPrefixes = {engineDevice, "turbocharger", "supercharger"}
 
 -- First match wins. "key" is looked up in the part's mainEngine section,
--- "slot" is searched for in its slot type.
+-- "slot" is searched for in its slot type, also inside a word ("oilcooler"). "word" has to stand on
+-- its own there ("covet_engine_ecu", "petrol_ecuN52"): "ecu" is a part of "security" too.
 local categoryRules = {
   {category = "nitrous", key = "nitrousOxideInjection"},
   {category = "internals", key = "$*maxTorqueRating"},
@@ -23,7 +24,7 @@ local categoryRules = {
   {category = "oilpan", key = "oilpanMaximumSafeG"},
   {category = "nitrous", slot = "n2o"},
   {category = "internals", slot = "internals"},
-  {category = "ecu", slot = "ecu"},
+  {category = "ecu", word = "ecu"},
   {category = "intake", slot = "intake"},
   {category = "exhaust", slot = "header"},
   {category = "exhaust", slot = "exhaust"},
@@ -59,6 +60,9 @@ local function affectsEngine(part)
   return false
 end
 
+-- Neither behind a letter nor in front of a small one.
+local function hasWord(text, word) return text:find("%f[%a]" .. word .. "%f[^%l]") ~= nil end
+
 local function getCategory(part, slotTypes)
   if hasSection(part, "turbocharger") then return "turbocharger" end
   if hasSection(part, "supercharger") then return "supercharger" end
@@ -67,6 +71,7 @@ local function getCategory(part, slotTypes)
   for _, rule in ipairs(categoryRules) do
     if rule.key and engine[rule.key] ~= nil then return rule.category end
     if rule.slot and slots:find(rule.slot, 1, true) then return rule.category end
+    if rule.word and hasWord(slots, rule.word) then return rule.category end
   end
   return "other"
 end

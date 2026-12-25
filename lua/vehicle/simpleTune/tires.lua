@@ -5,11 +5,15 @@
 local M = {}
 
 local driveline = require("simpleTune/driveline")
+local settingLimits = require("simpleTune/settingLimits")
 
 local logTag = "simpleTune"
 local pascalPerPSI = 6894.757
 local seaLevelPressure = 101325 -- the game counts tire pressure from here
 local settleTime = 0.5 -- seconds
+
+local limits = {grip = {0.1, 5}} -- see settingLimits.lua; the pressure depends on the tires
+local lowestPressure, highestPressure = 0.2, 3 -- times the stock pressure
 
 local axles          -- {front = list of tires, rear = list of tires}
 local settings       -- last settings received, see simpleTune/tireTuner.lua on the GE side
@@ -34,6 +38,12 @@ local function readTire(wheelId, wheel)
   }
 end
 
+local function getStockPressure(tires)
+  for _, tire in ipairs(tires) do
+    if tire.pressure then return tire.pressure end
+  end
+end
+
 -- Must run before anything is changed.
 function M.init()
   axles = {front = {}, rear = {}}
@@ -42,11 +52,9 @@ function M.init()
       table.insert(driveline.isFrontWheel(wheel.name) and axles.front or axles.rear, readTire(wheelId, wheel))
     end
   end
-end
-
-local function getStockPressure(tires)
-  for _, tire in ipairs(tires) do
-    if tire.pressure then return tire.pressure end
+  for axle, name in pairs({front = "Front", rear = "Rear"}) do
+    local stock = getStockPressure(axles[axle])
+    limits["pressure" .. name] = stock and {stock * lowestPressure, stock * highestPressure} or nil
   end
 end
 
@@ -111,6 +119,7 @@ end
 
 -- Settings are applied on the next frame. Untouched tires are left alone.
 function M.apply(newSettings)
+  newSettings = settingLimits.clean(newSettings, limits)
   isPending = axles ~= nil and (settings ~= nil or not tableIsEmpty(newSettings))
   if isPending then settings = newSettings end
 end

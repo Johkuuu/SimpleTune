@@ -10,13 +10,16 @@ local upvalues = require("simpleTune/upvalues")
 
 local pascalPerPSI = 6894.757
 
+local engine
 local starts -- the game's own list: gear -> pressure (Pa) at which the wastegate begins to open; nil if it can't be set
 local ranges -- the game's own list: gear -> how much further it takes to open fully
 local stockStarts
 local highestStart, highestRange -- what the game uses for a gear that is not in the lists
 
+-- Called again for the same engine it keeps what it has read, as the lists can be tuned by then.
 function M.init(device)
-  starts = nil
+  if starts and engine == device then return end
+  engine, starts = device, nil
   local turbo = device.turbocharger
   if not turbo.isExisting then return end
   local update = turbo.updateGFX

@@ -4,8 +4,12 @@
 -- A module has init(), getInfo() and apply(settings, isSettled), and may have update(dt, isSettled),
 -- which is called every frame once the car has settings. isSettled is false for a second or so after
 -- a spawn or reset, as long as the game is still putting the car together.
+-- Its "limits" say which settings it takes, see settingLimits.lua. They can depend on the car, so
+-- they are read after init().
 
 local M = {}
+
+local settingLimits = require("simpleTune/settingLimits")
 
 local logTag = "simpleTune"
 local shortestSettleTime = 1.5 -- seconds
@@ -29,7 +33,8 @@ end
 -- modules: name -> module
 function M.new(modules)
   local runner = {}
-  local settings       -- last settings received
+  local settings       -- last settings received, without those the car can't take
+  local limits = {}    -- of all modules together
   local isPending = false
   local settleTimer = 0 -- seconds until the settings are applied once more
   local startTime, age = 0, 0 -- since the last spawn or reset: os.clock() then, seconds of the game's time
@@ -65,6 +70,7 @@ function M.new(modules)
   function runner.init()
     startTime, age = os.clock(), 0
     callAll("init")
+    for _, module in pairs(modules) do tableMerge(limits, module.limits or {}) end
     local ok, time = pcall(findSettleTime)
     if ok then
       settleTime = time
@@ -89,6 +95,7 @@ function M.new(modules)
 
   -- Settings are applied on the next frame. An untouched vehicle is left alone.
   function runner.apply(newSettings)
+    newSettings = settingLimits.clean(newSettings, limits)
     if settings or not tableIsEmpty(newSettings) then settings = newSettings end
     schedule()
   end

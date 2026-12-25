@@ -36,7 +36,9 @@ local function isFinite(value)
 end
 
 -- The gears from the lowest reverse gear up, with a 0 for neutral between reverse and first.
--- One that is missing or wrong would stop the car's own code in the middle of its start.
+-- One that is missing or wrong would stop the car's own code in the middle of its start. The 0 is
+-- not optional either: the game takes whatever comes first after the reverse gears for neutral, so
+-- without it the car would drive off in neutral and lack its first gear.
 local function checkRatios(gearbox, deviceType)
   local ratios = gearbox.gearRatios
   if deviceType == "cvtGearbox" and ratios == nil then

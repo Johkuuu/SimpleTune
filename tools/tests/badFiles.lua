@@ -59,7 +59,8 @@ return {
     for _, path in ipairs(findCopies()) do
       if not tableContains(playersCopies, path) then count = count + 1 FS:removeFile(path) end
     end
-    t.check("the damaged files were copied aside", count > 0, count)
+    -- One copy for each file that was read with a loss, also of those saved within the same second.
+    t.check("the damaged files were copied aside", count >= 6, count)
   end},
   {name = "Bad files: part files of a broken mod", run = function(t)
     t.loadCatalog()

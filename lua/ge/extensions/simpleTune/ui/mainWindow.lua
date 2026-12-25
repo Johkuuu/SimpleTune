@@ -16,6 +16,7 @@ local infoCard = require("simpleTune/ui/infoCard")
 local scrollKeeper = require("simpleTune/ui/scrollKeeper")
 local segments = require("simpleTune/ui/segments")
 local sidebar = require("simpleTune/ui/sidebar")
+local tabErrors = require("simpleTune/ui/tabErrors")
 local tabGroups = require("simpleTune/ui/tabGroups")
 local tabRegistry = require("simpleTune/ui/tabRegistry")
 local theme = require("simpleTune/ui/theme")
@@ -31,7 +32,6 @@ local initialSize, minSize, maxSize = im.ImVec2(0, 0), im.ImVec2(0, 0), im.ImVec
 local fillSize = im.ImVec2(0, 0) -- the rest of the window
 
 local windowOpen = im.BoolPtr(false)
-local tabErrors = {} -- tab id -> error message, so a broken tab is logged once
 local partErrors = {} -- frame part name -> last error message, so it is logged once
 local activeTabId = "quickTune" -- the page the window opens with, until the player goes to another one
 local shownTabs = {} -- reused every frame
@@ -63,16 +63,6 @@ end
 -- Esc closes a list that is open first, and the window only after that.
 local function close()
   if isOnShow() and not widgets.closeList() then setOpen(false) end
-end
-
-local function drawTab(tab, state)
-  if not tabErrors[tab.id] then
-    local ok, err = pcall(tab.draw, state)
-    if ok then return end
-    tabErrors[tab.id] = tostring(err)
-    log("E", logTag, "Tab " .. tab.id .. " failed: " .. tabErrors[tab.id])
-  end
-  widgets.errorText("This page ran into a problem. See the console for details.")
 end
 
 -- Runs one part of the window's frame (menu, header, page choice, info card). An error is
@@ -139,7 +129,7 @@ local function drawRightSide(state, activeTab, groups, group, clickedGroup)
   pageNeedsLive = activeTab ~= nil and activeTab.needsLive == true
   -- Nothing between BeginChild and EndChild can raise an error: each part has its own guard.
   if im.BeginChild1("simpleTuneTab", fillSize, true) and activeTab then
-    drawPart("page", drawTab, activeTab, state)
+    drawPart("page", tabErrors.draw, activeTab, state)
     drawPart("scroll position", scrollKeeper.afterPage, activeTab.id)
   end
   im.EndChild()
@@ -213,11 +203,6 @@ local function onDrawOnMinimap()
   if windowOrder.hasMinimapComeToFront() and isOnShow() then windowOrder.raise(windowName) end
 end
 
--- The car has changed or was rebuilt, so a tab that failed gets another try.
-local function onSimpleTuneEngineReady()
-  if next(tabErrors) then table.clear(tabErrors) end
-end
-
 local function onSerialize()
   return {open = windowOpen[0], tab = activeTabId}
 end
@@ -238,7 +223,7 @@ M.onUpdate = onUpdate
 M.onExtensionUnloaded = onExtensionUnloaded
 M.onSerialize = onSerialize
 M.onDeserialized = onDeserialized
-M.onSimpleTuneEngineReady = onSimpleTuneEngineReady
+M.onSimpleTuneEngineReady = tabErrors.forget
 
 M.onDrawOnMinimap = onDrawOnMinimap
 

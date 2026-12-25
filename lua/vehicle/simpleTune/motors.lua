@@ -96,12 +96,21 @@ function M.applyPower(power, regen, rearShare)
   end
 end
 
--- Damage from before is not repaired; a vehicle reset does that.
+-- Damage from before is not repaired; a vehicle reset does that. Switching off only puts a method
+-- back if ours is still in place, so that another mod's change is not undone (see durability.lua).
 function M.protect(enabled)
   if enabled == isProtected then return end
   isProtected = enabled
   for _, motor in ipairs(motors) do
-    for name, method in pairs(motor.stock.methods) do motor.device[name] = enabled and nop or method end
+    local device, methods = motor.device, motor.stock.methods
+    for name in pairs(methods) do
+      if enabled then
+        if device[name] ~= nop then methods[name] = device[name] end
+        device[name] = nop
+      elseif device[name] == nop then
+        device[name] = methods[name]
+      end
+    end
   end
 end
 

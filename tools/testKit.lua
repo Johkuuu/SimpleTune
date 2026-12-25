@@ -338,9 +338,12 @@ function t.windowSize(width, height)
   t.frames(4)
 end
 
--- Turns the wheel once in the middle of an area.
+-- Turns the wheel once in the middle of an area. For a moment ImGui gives every turn to the window that
+-- got the last one, also when another page is on show by then, until the mouse has moved.
 function t.wheel(area, notches)
   mouse = mouse or {}
+  mouse.x, mouse.y = area[1] + 1, area[2] + 1
+  t.frames(2)
   mouse.x, mouse.y = area[1] + (area[3] - area[1]) * 0.985, (area[2] + area[4]) / 2
   t.frames(1)
   im.ImGuiIO_AddMouseWheelEvent(im.GetIO(), 0, notches)

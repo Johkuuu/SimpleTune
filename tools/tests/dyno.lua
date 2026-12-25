@@ -14,6 +14,7 @@ local function checkNow(t, what)
   t.near(what .. ": peak power", curve.peakPower, figures.power, 0.005)
   t.near(what .. ": peak torque", curve.peakTorque, figures.torque, 0.005)
   t.check(what .. ": enough points", curve.count > 20 and curve.count < 130, curve.count)
+  t.check(what .. ": starts at 0 RPM without power", curve.rpm[1] == 0 and curve.power[1] == 0, curve.rpm[1])
 end
 
 -- Drives with gear changes and a lift, and notes on every frame the revs on the chart and the
@@ -54,6 +55,7 @@ return {
     t.tab("dyno")
     local stock, before = getCurves(t)
     checkNow(t, "stock")
+    t.equal("a combustion engine has no torque at 0 RPM", stock.torque[1], 0)
     t.check("nothing to compare with yet", before == nil)
     t.shot("dyno stock car")
     t.tune({power = 1.5})
@@ -105,6 +107,7 @@ return {
     t.spawn("vivace", "vivace_E")
     t.tab("dyno")
     checkNow(t, "electric")
+    t.check("an electric motor has torque at 0 RPM", getCurves(t).torque[1] > 0, getCurves(t).torque[1])
     t.check("the last car is forgotten", select(2, getCurves(t)) == nil)
     t.tune({power = 1.3})
     checkDrive(t, "electric")

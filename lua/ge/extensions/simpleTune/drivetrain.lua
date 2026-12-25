@@ -14,6 +14,7 @@ local carParts = require("simpleTune/parts/carParts")
 local counterpart = require("simpleTune/drivetrain/counterpart")
 local driveCheck = require("simpleTune/drivetrain/driveCheck")
 local group = require("simpleTune/parts/partGroup").new("drivetrain")
+local slotTree = require("simpleTune/parts/slotTree")
 
 local logTag = "simpleTune"
 
@@ -132,6 +133,14 @@ local function rememberDrive(slot)
   end
 end
 
+-- A part without drive is taken out, and the slots inside it go with it. If a part comes back there,
+-- they are new ones.
+local function forgetInside(before, path)
+  for other in pairs(before.known) do
+    if other ~= path and slotTree.isInside(other, path) then before.known[other], before.done[other] = nil, nil end
+  end
+end
+
 -- One of the car's own gearboxes takes the place of a swapped one, see swapper.lua.
 local function dropSwappedGearbox(entry) entry.gearbox = nil end
 
@@ -165,7 +174,10 @@ function M.onUpdate()
   if before.rounds >= maxRounds then pending = nil end -- a fitted part can bring new slots
   for _, fit in ipairs(fits) do
     before.done[fit.slot.path] = fit.isMatch
-    if not fit.isMatch then before.noDrive[fit.slot.path] = true end
+    if not fit.isMatch then
+      before.noDrive[fit.slot.path] = true
+      forgetInside(before, fit.slot.path)
+    end
   end
   group.fitAll("Matching the drivetrain parts to the new one", fits)
 end

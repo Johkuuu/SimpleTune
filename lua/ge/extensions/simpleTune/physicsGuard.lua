@@ -1,6 +1,6 @@
 -- SimpleTune: what happens if the physics of a tuned car blow up.
 -- Responsibility: put the car's body weight back to stock and tell the player. That goes for every
--- car whose weight was changed, also one that is parked or driven by the AI by now.
+-- car tuned or entered since the game's Lua was started, also one that is parked or driven by the AI by now.
 --
 -- The game resets a car whose physics became unstable, and deletes it if that happens again within
 -- a second. A body that is too light for its springs would do just that. nodeLoads.lua keeps the

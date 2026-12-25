@@ -3,6 +3,12 @@
 
 -- What the car was sent since it was built, by kind.
 local readApplied = [[return require("simpleTune/upvalues").find(simpleTuneVlua.applyTune, "applied")]]
+-- Pressure at which the wastegate opens in 1st gear and in the others, and how hard the exhaust drives the turbine.
+local readTurbo = [[
+  local upvalues, turbo = require("simpleTune/upvalues"), powertrain.getDevice("mainEngine").turbocharger
+  local curve = upvalues.find(turbo.updateFixedStep, "turbo").turboExhaustCurve
+  return {start = upvalues.find(turbo.updateGFX, "wastegateStart")[1], drive = curve[3000],
+    stockStart = upvalues.find(turbo.updateGFX, "maxWastegateStart")}]]
 local getMass = "local mass = 0 for _, node in pairs(v.data.nodes) do mass = mass + obj:getNodeMass(node.cid) end return mass"
 
 local function changeAll()
@@ -89,6 +95,22 @@ return {
     t.sleep(2)
     checkAll(t, "after", ask(t, first, readApplied))
   end},
+  {name = "Rebuild: a car left right after a swap doesn't get what was made for its old engine", run = function(t)
+    local first, second = leaveTunedCar(t)
+    t.loadCatalog()
+    t.rebuild("back in the first", function() be:enterVehicle(0, first) end)
+    t.sleep(1)
+    t.rebuild("a swap and out of it at once", function()
+      simpleTune_swapper.swap(first:getID(), t.pickEngine())
+      be:enterVehicle(0, second)
+    end)
+    t.sleep(2)
+    local applied = ask(t, first, readApplied)
+    t.check("nothing is sent back", applied.tune == nil and applied.body == nil, jsonEncode(applied))
+    t.rebuild("back in it", function() be:enterVehicle(0, first) end)
+    t.sleep(1)
+    checkAll(t, "with the player in it", t.car(readApplied))
+  end},
   {name = "Rebuild: the physics of a car the player is not in blow up", run = function(t)
     local first, second = leaveTunedCar(t)
     simpleTune_bodyTuner.change({weight = 1.1})
@@ -157,6 +179,17 @@ return {
       return {before, boost.getRanges().turbo}]])
     t.equal("another start doesn't take the tuned boost for stock", ranges[2].stock, ranges[1].stock)
     t.near("the boost works as before", t.tune({power = 1.01}).power, tuned * 1.01, 0.005)
+    t.tune({exhaust = "straight", boostGear1 = 0.5})
+    local first = t.car(readTurbo)
+    t.car([[
+      local engine = powertrain.getDevice("mainEngine")
+      for _, name in ipairs({"gearBoost", "exhaustTurbo"}) do require("simpleTune/" .. name).init(engine) end]])
+    t.tune({power = 1.02})
+    local second = t.car(readTurbo)
+    t.check("a gear has less boost", first.start < first.stockStart * 0.9, first.start)
+    t.near("and still as much as before", second.start, first.start, 0.001)
+    t.near("the straight pipe drives the turbine as before", second.drive, first.drive, 0.001)
+    simpleTune_tuner.setAll({}) -- the button below leaves these two alone
     t.near("and goes back to stock", t.tune(nil).power, stockPower, 0.002)
     t.equal("without anything left of it", t.car('return require("simpleTune/turboBoost").getOffset()'), 0)
   end}

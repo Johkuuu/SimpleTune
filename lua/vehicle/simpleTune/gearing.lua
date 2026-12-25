@@ -85,7 +85,8 @@ local function setLimits()
   gearbox.minGearRatio, gearbox.maxGearRatio = lowest, highest
 end
 
--- What the gearbox uses at this moment follows a change of the settings.
+-- What the gearbox uses at this moment follows a change of the settings. It is changed by the same share
+-- and not read from the table, as it can lie between two gears in the middle of a shift.
 local function changeCurrent(newOverall, newFactors)
   for field, indexField in pairs(currentFields) do
     local gear = gearbox[indexField]

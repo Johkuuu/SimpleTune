@@ -60,7 +60,9 @@ local function getBoostSpeed(data)
   return lastRPM and lastRPM > 0 and lastRPM * rpmToAV or nil
 end
 
+-- Called again for the same turbo it keeps what it has read, as the turbine's drive can be tuned by then.
 function M.init(device)
+  if turbo and turbo == device.turbocharger then return end
   turbo = nil
   if not device.turbocharger or device.turbocharger.isExisting ~= true then return end
   engine, turbo = device, device.turbocharger

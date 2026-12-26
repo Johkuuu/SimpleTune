@@ -59,7 +59,9 @@ Two Lua worlds that share nothing but messages:
 - **Vehicle Lua**: `lua/vehicle/`. One VM per car, recreated on every respawn or part change.
   - `extensions/simpleTuneVlua.lua`: entry point, loaded by the bridge.
   - `simpleTune/*.lua`: one module per effect (torque curve, rev limiter, boost,
-    exhaust, tires, chassis, body...). `dynoCurve.lua` picks the points of the torque curve that
+    exhaust, tires, chassis, body...). The straight pipe's sound: `exhaustSound.lua` runs it, `exhaustVoices.lua`
+    holds which of the game's sounds an engine gets and its tone (numbers measured outside the game, don't guess
+    new ones), `exhaustCrackle.lua` makes the pops (`test exhaustSound`). `dynoCurve.lua` picks the points of the torque curve that
     are sent with the peaks. `boost.lua` only passes on to `turboBoost.lua` and
     `superchargerBoost.lua`. Damping, sway bars and boost belong to the car's drive modes too:
     a tune is a factor or an offset on top of what the mode sets (`adaptiveSuspension.lua`).

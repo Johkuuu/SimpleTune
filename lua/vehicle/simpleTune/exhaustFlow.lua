@@ -6,21 +6,23 @@
 -- exhausts keep a quarter to a half of the stock loss. A bare pipe still rubs on the
 -- gas, so it keeps a part of the loss of the exhaust that is fitted, and never less
 -- than the game's most open exhausts lose (about 3 % of the engine's torque at full
--- revs). On top of a race exhaust it therefore adds next to nothing. On real cars that
--- is worth about 2 to 5 % at high revs, more with a turbo, whose boost multiplies it.
--- An engine without boost also loses a little pull at low revs, because the slow gas
--- in a wide open pipe no longer helps to empty the cylinders.
+-- revs). On top of a race exhaust it therefore adds next to nothing.
+-- Back pressure grows with the square of the gas flow, so there is little to win at low revs
+-- and most near the rev limit. Published dyno runs (links in docs/DEVELOPMENT.md) show 2 to 6 % at the
+-- power peak without boost and 6 to 10 % with a turbo, whose boost multiplies it.
+-- An engine without boost also loses a little pull in the middle of its revs, because the wide
+-- open pipe helps to empty the cylinders at other revs than the one it was built with. How much is a guess.
 
 local M = {}
 
 local keptLoss = 0.4      -- share of the fitted exhaust's loss that a bare pipe still has
 local pipeLoss = 0.03     -- of the peak torque, at full revs: what any pipe costs
-local biggestGain = 0.1   -- of the torque at that engine speed
-local lowEndLoss = 0.02   -- of the torque, at a standstill, without boost
-local lowEndShare = 0.4   -- of the rev range; above it nothing is lost
+local biggestGain, biggestBoostedGain = 0.04, 0.1 -- of the torque at that engine speed, without and with boost
+local dip = 0.02          -- of the torque, lost in the middle of the dip, without boost
+local dipMiddle, dipWidth = 0.45, 0.2 -- of the rev range, the width to each side
 local fullRelief = 0.04   -- a gain of this share of the torque counts as a fully restrictive exhaust
 
-local engine
+local limitRPM = 1 -- the rev limit the engine came with: moving it changes nothing at the same revs
 local points = {} -- list of {rpm, loss in Nm}, sorted by rpm
 local hasBoost = false
 local peakTorque = 0
@@ -48,19 +50,19 @@ local function getLoss(rpm)
   return points[count][2]
 end
 
--- Torque the straight pipe gives back, in Nm.
+-- Torque the straight pipe gives back, in Nm. The game's losses grow evenly with the revs, back pressure
+-- with their square.
 local function getGain(rpm)
-  local fitted = getLoss(rpm)
-  local bare = math.max(fitted * keptLoss, pipeLoss * peakTorque * rpm / math.max(engine.maxRPM, 1))
-  return math.max(fitted - bare, 0)
+  local fitted, revs = getLoss(rpm), math.min(rpm / limitRPM, 1)
+  local bare = math.max(fitted * keptLoss, pipeLoss * peakTorque * revs)
+  return math.max(fitted - bare, 0) * revs
 end
 
--- torque: what the engine makes at that speed with the fitted exhaust. Returns Nm.
+-- torque: what the engine gives at that speed with the fitted exhaust, 0 or more. Returns Nm.
 function M.getChange(rpm, torque)
-  torque = math.max(torque, 0)
-  local change = math.min(getGain(rpm), biggestGain * torque)
-  local edge = lowEndShare * engine.maxRPM
-  if not hasBoost and rpm < edge then change = change - lowEndLoss * torque * (1 - rpm / edge) end
+  local change = math.min(getGain(rpm), (hasBoost and biggestBoostedGain or biggestGain) * torque)
+  local distance = math.abs(rpm / limitRPM - dipMiddle) / dipWidth
+  if not hasBoost and distance < 1 then change = change - dip * torque * math.cos(distance * math.pi / 2) ^ 2 end
   return change
 end
 
@@ -75,7 +77,7 @@ end
 
 -- Must run before the torque curve is changed.
 function M.init(device)
-  engine, points = device, {}
+  points, limitRPM = {}, math.max(device.maxRPM, 1)
   hasBoost = device.turbocharger.isExisting == true or device.supercharger.isExisting == true
   peakTorque = 0
   for rpm, torque in pairs(device.torqueCurve) do

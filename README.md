@@ -8,7 +8,7 @@ A BeamNG.drive mod for engine swaps, gearbox swaps and simple tuning, in one in-
 | | Version | Where to get it |
 |---|---|---|
 | **Released** | **1.2.0** | [GitHub release](https://github.com/Johkuuu/SimpleTune/releases/latest) or the [BeamNG mod repository](https://www.beamng.com/resources/simpletune.40837/), once the BeamNG team has checked it there |
-| **In development** | nothing at the moment | [what may come later](docs/DEVELOPMENT.md) |
+| **In development** | the next version | [what it has so far](docs/DEVELOPMENT.md) |
 
 **Quick start**
 
@@ -186,8 +186,8 @@ and they are listed here so that nobody mistakes them for data.
   The whistle is about three times as loud, so that you hear it over the exhaust. That is a choice,
   not physics.
 - **Sound.** No recording is replaced: the pipe ends are opened and the game's exhaust equalizer is
-  changed. The pipe is up to 6.4 dB louder than the engine's own recording, which is more than the
-  game allows itself.
+  changed. The pipe is up to 6.4 dB louder than the game's own sound for the engine, which is more than
+  the game allows itself.
 - **Looks.** The pipe changes the sound and the power, not the looks of the car.
 - **What the sound is based on.** How loudness and rasp rise with the revs comes from published
   measurements of a 1.5 l four cylinder
@@ -336,13 +336,13 @@ for BeamNG.drive **0.41**, the only version it was tested on:
 
 ## What comes next
 
-No newer version is being made at the moment, so the `main` branch is the same as 1.2.0.
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) says what is planned, and it will list what the next version
-gets once the work on it begins.
+The `main` branch is ahead of 1.2.0. So far the next version has a new sound for the Straight Pipe: recordings
+of real engines with open pipes where the game has them, a tone matched to them for the other engines, and
+a crackle when you lift off. [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) describes it and says what is planned.
 
 ## Code layout
 
-This describes the `main` branch: about 16,800 lines of Lua in small files, one job each.
+This describes the `main` branch: about 17,200 lines of Lua in small files, one job each.
 
 - `lua/ge/extensions/simpleTune.lua` and `simpleTune/`: the game-side code. Scanning and caching
   parts (`index/`), engine and gearbox swaps (`swap/`), part lists (`parts/`), build codes (`share/`),

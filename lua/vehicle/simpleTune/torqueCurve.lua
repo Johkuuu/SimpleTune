@@ -78,32 +78,26 @@ local function newBoostLookup()
   end
 end
 
--- Scales what reaches the gearbox. Friction stays the same, so it has to be
--- left out, and a weak setting can't stall the engine.
-local function multiply(curve, multiplier)
+-- Adds getChange(rpm, useful) to the curve. useful is what reaches the gearbox. Friction stays the same, so it
+-- has to be left out, and a weak setting can't stall the engine.
+local function add(curve, getChange)
   local getBoostFactor = newBoostLookup()
   for rpm, torque in pairs(curve) do
     if type(rpm) == "number" then
       local useful = torque - getFriction(rpm) / getBoostFactor(rpm)
-      curve[rpm] = torque + (multiplier - 1) * max(useful, 0)
+      curve[rpm] = torque + getChange(rpm, max(useful, 0))
     end
   end
 end
 
--- For a part that adds or takes torque, like the straight pipe.
-local function add(curve, getChange)
-  for rpm, torque in pairs(curve) do
-    if type(rpm) == "number" then curve[rpm] = torque + getChange(rpm, torque) end
-  end
-end
-
 -- Call this after the rev limit and boost are set: the peak figures depend on both.
--- getChange(rpm, torque) is optional and returns the Nm to add at that engine speed.
+-- getChange(rpm, torque) is for a part that adds or takes torque, like the straight pipe. It is optional and
+-- returns the Nm to add at that engine speed.
 function M.apply(multiplier, limitRPM, getChange)
   local isStock = multiplier == 1 and limitRPM <= stock.limitRPM and not getChange
   engine.torqueCurve = isStock and stock.curve or buildStretched(limitRPM)
   if getChange then add(engine.torqueCurve, getChange) end
-  if multiplier ~= 1 then multiply(engine.torqueCurve, multiplier) end
+  if multiplier ~= 1 then add(engine.torqueCurve, function(_, torque) return (multiplier - 1) * torque end) end
   engine.idleTorque = engine.idleRPM and engine.torqueCurve[floor(engine.idleRPM)] or stock.idleTorque
 
   engine.torqueData = engine:getTorqueData()

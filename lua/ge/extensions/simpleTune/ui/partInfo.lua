@@ -23,9 +23,9 @@ M.engine = {
   exhaust = {
     text = "A freer exhaust adds a little power and noise.", tag = "rebuild",
     points = {
-      {"Straight Pipe", "One open pipe with no muffler, catalyst or resonator, for every engine. Much louder and raspier, with a boom at "
-        .. "certain revs and pops when you lift off. A diesel stays deep."},
-      {"Power", "A few percent more at high revs. An engine without boost loses a little pull at low revs."},
+      {"Straight Pipe", "One open pipe with no muffler, catalyst or resonator, for every engine. Much louder, with the sound of an open "
+        .. "exhaust for your kind of engine and a crackle when you lift off at high revs. A diesel stays deep and doesn't crackle."},
+      {"Power", "A few percent more at high revs. An engine without boost loses a little pull in the middle of its revs."},
       {"Turbo", "Spools up earlier and whistles louder. It still quiets the exhaust a little, a small turbo more than a big one."}
     },
     note = "The straight pipe changes no part, so the car is not rebuilt and looks the same. Its power shows in the output at the top right."

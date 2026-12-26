@@ -189,7 +189,7 @@ function M.update(dt)
     if not ok then stop("durability", err) end
   end
   if usable.exhaustSound then
-    local ok, err = pcall(exhaustSound.update)
+    local ok, err = pcall(exhaustSound.update, dt)
     if not ok then stop("exhaustSound", err) end
   end
   if usable.launchControl then
